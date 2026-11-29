@@ -10,5 +10,9 @@ service firebase.storage {
    allow read: if signedIn();
    allow write: if signedIn() && request.auth.uid == uid && request.resource.size < 50 * 1024 * 1024 && request.resource.contentType.matches('(image|video)/.*');
   }
+  match /reels/{uid}/{file} {
+   allow read: if signedIn();
+   allow write: if signedIn() && request.auth.uid == uid && request.resource.size < 50 * 1024 * 1024 && request.resource.contentType.matches('video/.*');
+  }
  }
 }
