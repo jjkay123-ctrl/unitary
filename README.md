@@ -36,3 +36,13 @@ Groups are currently public and any signed-in user can join. Group membership is
 Firebase web configuration is public client configuration, not an admin secret. Security depends on correctly deployed Firebase rules and operational safeguards. Never commit service-account JSON, private keys or admin credentials. Messages and call signaling are not end-to-end encrypted. Review policies and obtain appropriate legal/privacy advice before public launch.
 
 Saved posts are stored in the current browser only. Search scans a limited set of recent posts. Messaging and calls require the other person's Firebase UID.
+
+
+## Group voice/video calling integration
+- Added the group-call controls and LiveKit browser client module. Rooms are configured for a maximum of 50 participants.
+- The group-call token endpoint is implemented in `functions/index.js`. It verifies Firebase Authentication tokens and checks Firestore group membership before issuing a short-lived LiveKit room token.
+- Before group calls can run, deploy Firebase Functions, set the `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` secrets, create a LiveKit project, and set `LIVEKIT_URL` in the function environment. Never place LiveKit secrets in browser code or GitHub.
+- Firebase Functions deployment may require a billing-enabled Firebase plan. Have the project owner/adult administrator review billing and provider terms before enabling it.
+- Group calling is not live until the server endpoint and LiveKit credentials are configured and tested with multiple devices.
+- Reels now include per-user like/unlike controls.
+- Firestore group membership rules now allow a user to add only themselves; users cannot add other accounts to a group by manipulating the client.
