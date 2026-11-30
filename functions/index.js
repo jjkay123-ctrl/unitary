@@ -8,6 +8,7 @@ admin.initializeApp();
 const db = admin.firestore();
 const LIVEKIT_API_KEY = defineSecret("LIVEKIT_API_KEY");
 const LIVEKIT_API_SECRET = defineSecret("LIVEKIT_API_SECRET");
+const LIVEKIT_URL = defineString("LIVEKIT_URL");
 
 exports.createGroupCallToken = onRequest({
   region: "us-central1",
@@ -33,7 +34,7 @@ exports.createGroupCallToken = onRequest({
     }
     const apiKey = LIVEKIT_API_KEY.value();
     const apiSecret = LIVEKIT_API_SECRET.value();
-    const serverUrl = process.env.LIVEKIT_URL;
+    const serverUrl = LIVEKIT_URL.value();
     if (!serverUrl || !apiKey || !apiSecret) return res.status(503).json({ error: "Group calling service is not configured yet." });
     const roomName = "unitary-group-" + groupId;
     const roomService = new RoomServiceClient(serverUrl, apiKey, apiSecret);
