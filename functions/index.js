@@ -1,6 +1,6 @@
 const functions = require("firebase-functions");
 const { onRequest } = require("firebase-functions/v2/https");
-const { defineSecret } = require("firebase-functions/params");
+const { defineSecret, defineString } = require("firebase-functions/params");
 const admin = require("firebase-admin");
 const { AccessToken, RoomServiceClient } = require("livekit-server-sdk");
 
