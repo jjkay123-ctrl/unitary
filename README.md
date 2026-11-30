@@ -46,3 +46,15 @@ Saved posts are stored in the current browser only. Search scans a limited set o
 - Group calling is not live until the server endpoint and LiveKit credentials are configured and tested with multiple devices.
 - Reels now include per-user like/unlike controls.
 - Firestore group membership rules now allow a user to add only themselves; users cannot add other accounts to a group by manipulating the client.
+
+
+### Deploying the group-call service
+1. An adult project administrator should create/configure the LiveKit project and keep its API key and secret private.
+2. From the repository root, run `firebase login` and `firebase use unitary-ce608` with the Firebase CLI.
+3. Set the two private secrets: `firebase functions:secrets:set LIVEKIT_API_KEY` and `firebase functions:secrets:set LIVEKIT_API_SECRET`.
+4. Deploy the token endpoint with `firebase deploy --only functions:createGroupCallToken`. When prompted for `LIVEKIT_URL`, enter the LiveKit server URL (the `wss://...` address from the LiveKit project).
+5. Deploy the updated database rules separately with `firebase deploy --only firestore:rules`, or publish the complete contents of `firestore.rules` in Firebase Console → Firestore Database → Rules.
+6. Deploy Storage rules separately with `firebase deploy --only storage` only if the Storage rules have changed.
+7. Test calls with several separate signed-in accounts/devices. A code commit alone does not deploy Firebase rules or Cloud Functions.
+
+Do not paste API secrets into ChatGPT, browser code, GitHub files, or public messages. Use an adult project administrator for provider accounts, billing decisions, and secret configuration.
