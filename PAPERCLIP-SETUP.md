@@ -2,7 +2,7 @@
 
 **Status: PREPARED — DISABLED**
 
-This file records the planned Paperclip integration for Unitary. It does not install, launch, or connect Paperclip.
+This file records the planned Paperclip integration and future business/revenue requirements for Unitary. It does not install, launch, or connect Paperclip, and it does not implement payment or monetisation features.
 
 ## Current state
 
@@ -12,6 +12,16 @@ This file records the planned Paperclip integration for Unitary. It does not ins
 - No GitHub Actions workflow, webhook, app installation, token, API key, or secret has been added.
 - The Unitary website does not load or depend on Paperclip.
 - Existing Unitary application files and Firebase configuration are not changed by this plan.
+
+## Owner-only Paperclip control
+
+- The Paperclip dashboard and all agent controls must be private and accessible only to the Unitary owner.
+- Ordinary Unitary members, creators, and business accounts must not see Paperclip, its dashboard, agent names, internal task boards, logs, or management controls.
+- Keep Paperclip on a separate private host, not inside the public Unitary interface.
+- Use strong account protection and the minimum permissions needed.
+- Agents may work only on owner-approved background tasks. Require the owner's approval before code is merged, production is changed, a deployment occurs, money is spent, or user/business data is accessed.
+- Agents must never change the owner's account, remove the owner's access, change payment settings, issue refunds, set prices, or transfer funds on their own.
+- Routine behind-the-scenes maintenance does not need to be presented as a human action. However, if users directly interact with AI or AI-generated content is presented as human-created, do not mislead users about that.
 
 ## Activation gate
 
@@ -33,8 +43,54 @@ Potential roles, to be configured only after approval:
 - Code reviewer: review proposed changes and report risks.
 - Test assistant: suggest and run approved tests.
 - Maintenance assistant: identify updates and create review tasks.
+- Business insights assistant: prepare reports on business-account activity and revenue performance using only approved, privacy-safe, aggregated data.
 
-Agents must not independently deploy, change production data, change access controls, or publish releases.
+Agents must not independently deploy, change production data, change access controls, publish releases, change commercial terms, or perform financial transactions.
+
+## Business accounts and revenue plan
+
+Unitary should support dedicated **Business Accounts** for shops, service providers, organisations, and other legitimate businesses. This is a planned product requirement, not a feature implemented by this document.
+
+### Business account features
+
+- A business profile with business name, description, category, logo/profile image, contact details, location where voluntarily provided, opening hours, and links.
+- A clear Business Account label so members can distinguish businesses from ordinary personal accounts.
+- Optional business verification with a review process and clear rules; never imply that an unverified account is verified.
+- Business posts, product/service showcases, photos and videos, offers, and announcements.
+- A contact or enquiry button so interested members can reach the business.
+- Basic insights such as profile visits, post reach, clicks, and enquiries, with privacy safeguards.
+- A business dashboard to manage its profile, posts, campaigns, and billing information.
+- Business accounts must follow platform rules and must not be allowed to spam members or impersonate other organisations.
+
+### Possible ways Unitary can earn revenue
+
+Introduce these gradually, after the platform is stable and users have clear value:
+
+1. **Business subscriptions:** optional monthly plans for enhanced business tools, extra profile features, analytics, and campaign management.
+2. **Promoted business posts:** businesses pay to promote posts or offers. Clearly label these as sponsored/promoted content.
+3. **Advertising:** sell clearly labelled ad placements to suitable advertisers. Give users appropriate privacy controls; do not sell personal data.
+4. **Featured business listings:** businesses may pay for clearly labelled featured placement in relevant discovery areas.
+5. **Marketplace fees:** if Unitary later supports transactions between buyers and sellers, consider a clearly disclosed service fee. Do not launch payment collection until legal, safety, dispute, refund, tax, and payment-provider requirements are reviewed.
+6. **Creator tools:** consider optional creator subscriptions or fan-support features later, with transparent fees and eligibility rules.
+7. **Event and campaign promotion:** businesses and organisations may pay to promote eligible events or campaigns.
+
+No revenue source is guaranteed. Test demand with a small, transparent pilot before introducing charges. Keep ordinary core social features usable without requiring a paid business subscription.
+
+### Payments, records, and trust
+
+- Consider locally suitable payment methods such as M-Pesa alongside card payments only after checking provider availability, fees, security, and legal requirements.
+- Use a reputable payment provider; do not store card numbers or payment credentials in Unitary.
+- Show prices, billing periods, fees, renewal terms, cancellation steps, and refund rules before a customer pays.
+- Keep accurate transaction records and provide receipts and a way to contact support.
+- Do not use deceptive ads, hidden charges, fake engagement, or sell members' personal information.
+- Any business contracts, payment-provider onboarding, tax obligations, and financial accounts must be handled with appropriate adult support and professional guidance where required.
+
+### Owner-only revenue oversight
+
+- Provide a private owner dashboard showing revenue by source, business subscriptions, advertising sales, campaign performance, fees, refunds, and payout status.
+- Restrict this financial dashboard to the owner and explicitly authorised finance administrators.
+- Paperclip agents may prepare summaries and flag unusual trends using approved aggregated data, but must not set prices, approve advertisers, change billing, access full payment credentials, issue refunds, or move money.
+- Require the owner's explicit approval for pricing changes, new revenue programmes, advertiser approvals, payment-provider connections, and financial actions.
 
 ## Official project
 
@@ -44,4 +100,4 @@ Check the official documentation for current requirements and commands at activa
 
 ## Owner approval
 
-Activation is **not authorised by this preparation file**. Obtain explicit owner approval before installing or starting services, connecting accounts, adding credentials, or enabling agents.
+Activation is **not authorised by this preparation file**. Obtain explicit owner approval before installing or starting services, connecting accounts, adding credentials, enabling agents, or launching any paid feature.
