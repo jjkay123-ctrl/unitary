@@ -78,19 +78,25 @@ No revenue source is guaranteed. Test demand with a small, transparent pilot bef
 
 ### Payments, records, and trust
 
+- **Owner's preferred payout destination:** PayPal. Once the platform is eligible and the owner has a PayPal account that is legally permitted to receive commercial payments in the relevant country, configure Unitary's platform revenue payouts to that account. Do not assume PayPal availability, account eligibility, or automatic payout approval; verify current PayPal country features, fees, account requirements, and merchant terms before integration.
+- The PayPal account must belong to the lawful business/owner receiving the revenue. Do not use another person's account without their informed authorisation and proper legal arrangements. Account holders must meet PayPal's age and eligibility requirements; a minor must not open or use an account in breach of those requirements. A parent/guardian and qualified adult business owner must handle any required account or business arrangements.
+- Keep the PayPal email, account identifiers, API credentials, and payment secrets out of public code, GitHub commits, chat messages, and Paperclip agent prompts. Store required credentials only in secure server-side secret storage.
+- Use an approved, reputable payment integration and verify payment notifications server-side before recording revenue. Never trust a browser redirect or client-side message as proof of payment.
 - Consider locally suitable payment methods such as M-Pesa alongside card payments only after checking provider availability, fees, security, and legal requirements.
-- Use a reputable payment provider; do not store card numbers or payment credentials in Unitary.
 - Show prices, billing periods, fees, renewal terms, cancellation steps, and refund rules before a customer pays.
 - Keep accurate transaction records and provide receipts and a way to contact support.
 - Do not use deceptive ads, hidden charges, fake engagement, or sell members' personal information.
 - Any business contracts, payment-provider onboarding, tax obligations, and financial accounts must be handled with appropriate adult support and professional guidance where required.
 
-### Owner-only revenue oversight
+### Owner-only revenue oversight and payouts
 
-- Provide a private owner dashboard showing revenue by source, business subscriptions, advertising sales, campaign performance, fees, refunds, and payout status.
+- Provide a private owner dashboard showing revenue by source, business subscriptions, advertising sales, campaign performance, fees, refunds, payout status, and PayPal transfer references.
+- The intended destination for Unitary's net platform revenue is the owner's eligible PayPal account, after payment-provider fees, refunds, chargebacks, taxes, and other lawful obligations are accounted for.
+- Show gross revenue, deductions, net available balance, and payout history separately. Do not label gross sales as withdrawable profit.
 - Restrict this financial dashboard to the owner and explicitly authorised finance administrators.
 - Paperclip agents may prepare summaries and flag unusual trends using approved aggregated data, but must not set prices, approve advertisers, change billing, access full payment credentials, issue refunds, or move money.
 - Require the owner's explicit approval for pricing changes, new revenue programmes, advertiser approvals, payment-provider connections, and financial actions.
+- Any automated payout must be explicitly enabled by the owner, use a verified payment provider integration, have clear limits and audit logs, and comply with provider rules. Keep payouts manual until thoroughly tested.
 
 ## Official project
 
