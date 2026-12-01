@@ -221,8 +221,7 @@ service cloud.firestore {
           && chatId.split('_').hasAny([request.auth.uid]);
       }
 
-      allow read: if chatMember()
-        && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid);
+      allow read: if chatMember();
       allow create: if chatMember()
         && validMessage(request.resource.data)
         && request.resource.data.to is string
