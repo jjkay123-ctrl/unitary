@@ -34,22 +34,28 @@
     window.auth = firebase.auth();
     window.db = firebase.firestore();
     window.storage = firebase.storage();
+    window.UNITARY_FIREBASE_READY = true;
 
-    if (!window.supabase || typeof window.supabase.createClient !== "function") {
-      throw new Error("Supabase JavaScript SDK was not loaded before config.js.");
-    }
-
-    window.supabaseClient = window.supabase.createClient(
-      "https://xyjpstrnyeiqhbajkxbs.supabase.co",
-      "sb_publishable_ivrgL8JNJQSWOGZCnihbMw_qbcf2bKD",
-      {
-        accessToken: async () => {
-          const currentUser = window.auth.currentUser;
-          return currentUser ? await currentUser.getIdToken(false) : null;
-        }
+    try {
+      if (!window.supabase || typeof window.supabase.createClient !== "function") {
+        throw new Error("Supabase JavaScript SDK was not loaded before config.js.");
       }
-    );
-    window.UNITARY_SUPABASE_READY = true;
+
+      window.supabaseClient = window.supabase.createClient(
+        "https://xyjpstrnyeiqhbajkxbs.supabase.co",
+        "sb_publishable_ivrgL8JNJQSWOGZCnihbMw_qbcf2bKD",
+        {
+          accessToken: async () => {
+            const currentUser = window.auth.currentUser;
+            return currentUser ? await currentUser.getIdToken(false) : null;
+          }
+        }
+      );
+      window.UNITARY_SUPABASE_READY = true;
+    } catch (supabaseError) {
+      window.UNITARY_SUPABASE_ERROR = supabaseError;
+      console.error("Unitary Supabase initialization failed:", supabaseError);
+    }
 
     window.UNITARY_AUTH_PERSISTENCE =
       window.auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL)
@@ -58,7 +64,6 @@
           throw error;
         });
 
-    window.UNITARY_FIREBASE_READY = true;
   } catch (error) {
     window.UNITARY_FIREBASE_ERROR = error;
     window.UNITARY_SUPABASE_ERROR = error;
