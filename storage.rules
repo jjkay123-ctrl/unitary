@@ -1,18 +1,50 @@
 rules_version = '2';
 service firebase.storage {
- match /b/{bucket}/o {
-  function signedIn(){return request.auth != null;}
-  match /profiles/{uid}/{file} {
-   allow read: if signedIn();
-   allow write: if signedIn() && request.auth.uid == uid && request.resource.size < 10 * 1024 * 1024 && request.resource.contentType.matches('image/.*');
+  match /b/{bucket}/o {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function validImage(maxBytes) {
+      return request.resource != null
+        && request.resource.size <= maxBytes
+        && request.resource.contentType.matches('image/.*');
+    }
+
+    function validPostMedia() {
+      return request.resource != null
+        && request.resource.size <= 50 * 1024 * 1024
+        && request.resource.contentType.matches('(image|video)/.*');
+    }
+
+    function validReel() {
+      return request.resource != null
+        && request.resource.size <= 50 * 1024 * 1024
+        && request.resource.contentType.matches('video/.*');
+    }
+
+    match /profiles/{uid}/{fileName} {
+      allow read: if signedIn();
+      allow create, update: if signedIn()
+        && request.auth.uid == uid
+        && validImage(10 * 1024 * 1024);
+      allow delete: if signedIn() && request.auth.uid == uid;
+    }
+
+    match /posts/{uid}/{fileName} {
+      allow read: if signedIn();
+      allow create, update: if signedIn()
+        && request.auth.uid == uid
+        && validPostMedia();
+      allow delete: if signedIn() && request.auth.uid == uid;
+    }
+
+    match /reels/{uid}/{fileName} {
+      allow read: if signedIn();
+      allow create, update: if signedIn()
+        && request.auth.uid == uid
+        && validReel();
+      allow delete: if signedIn() && request.auth.uid == uid;
+    }
   }
-  match /posts/{uid}/{file} {
-   allow read: if signedIn();
-   allow write: if signedIn() && request.auth.uid == uid && request.resource.size < 50 * 1024 * 1024 && request.resource.contentType.matches('(image|video)/.*');
-  }
-  match /reels/{uid}/{file} {
-   allow read: if signedIn();
-   allow write: if signedIn() && request.auth.uid == uid && request.resource.size < 50 * 1024 * 1024 && request.resource.contentType.matches('video/.*');
-  }
- }
 }
