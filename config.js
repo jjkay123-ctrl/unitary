@@ -19,7 +19,11 @@
 
   window.UNITARY_FIREBASE_READY = false;
   window.UNITARY_FIREBASE_ERROR = null;
-  // GIPHY API keys are used by the browser for GIPHY Search API requests.\n  // Add your Web API key below; do not use a private service credential here.\n  window.UNITARY_GIPHY_API_KEY = "ADD_GIPHY_API_KEY_HERE";\n\n  window.UNITARY_SUPABASE_READY = false;
+  // GIPHY API keys are used by the browser for GIPHY Search API requests.
+  // Add your Web API key below; do not use a private service credential here.
+  window.UNITARY_GIPHY_API_KEY = "ADD_GIPHY_API_KEY_HERE";
+
+  window.UNITARY_SUPABASE_READY = false;
   window.UNITARY_SUPABASE_ERROR = null;
 
   try {
