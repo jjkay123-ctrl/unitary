@@ -28,7 +28,7 @@
     for (const [k,raw] of Object.entries(obj || {})) {
       if (k === "id" || k === "author" || k === "members" || k === "likes" ||
           k === "media" || k === "photoURL" && table !== "profiles") continue;
-      const key = aliases[k] || k;
+      let key = aliases[k] || k; if (table === "profiles" && k === "uid") continue; if (table === "groups" && k === "owner") key = "owner_id";
       out[key] = timeValue(raw);
     }
     if (table === "posts") {
@@ -106,6 +106,7 @@
   }
   class Query {
     constructor(path, filters=[], order=null, max=null) { this.path=path;this.filters=filters;this.order=order;this.max=max; }
+    async add(value) { const ref=new DocRef(this.path+"/"+uuid()); await ref.set(value); return ref; }
     where(field,op,value) { if(op!=="==") throw new Error("Only equality filters are supported."); return new Query(this.path,[...this.filters,[field,value]],this.order,this.max); }
     orderBy(field,direction="asc") { return new Query(this.path,this.filters,[field,direction],this.max); }
     limit(n) { return new Query(this.path,this.filters,this.order,Math.min(1000,Math.max(1,n))); }
