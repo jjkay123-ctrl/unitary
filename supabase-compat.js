@@ -183,12 +183,17 @@
       if(table==="reels" && row.user_id===undefined && mode==="insert") row.user_id=(await sb.auth.getUser()).data.user.id;
       if(table==="communities" && row.creator_id===undefined && mode==="insert") row.creator_id=(await sb.auth.getUser()).data.user.id;
       if(table==="messages"){row.sender_id=row.sender_id||value.from;row.receiver_id=row.receiver_id||value.to;row.content=row.content??value.text;row.message_type=value.message_type||"text";}
+      if(table==="group_messages") row.group_id=p.parent;
+      if(table==="call_ice_candidates") row.call_id=p.parent;
+      if(table==="post_comments") row.post_id=p.parent;
+      if(table==="reel_comments") row.reel_id=p.parent;
+      if(table==="comment_replies" || table==="reel_comment_replies") row.comment_id=p.parent;
       if(table==="group_messages"){row.sender_id=row.sender_id||value.from;row.content=row.content??value.text;}
       if(table==="call_ice_candidates"){row.sender_id=row.sender_id||value.from;row.candidate=row.candidate||value.candidate;}
       if(table==="calls"){row.caller_id=row.caller_id||value.caller;row.callee_id=row.callee_id||value.callee;row.call_type=row.call_type||value.type;}
       if(table==="post_comments"||table==="reel_comments"){row.user_id=row.user_id||value.uid;row.content=row.content??value.text;}
       if(table==="comment_replies"||table==="reel_comment_replies"){row.user_id=row.user_id||value.uid;row.content=row.content??value.text;}
-      if(table==="profiles"){row.id=this.id;}
+      if(table==="profiles"){row.id=this.id;delete row.user_id;}
       if(table==="posts"||table==="reels"){delete row.author;}
       if(mode==="update"){const {error}=await sb.from(table).update(row).eq("id",this.id);if(error)throw error;}
       else {row.id=this.id;const {error}=await sb.from(table).insert(row);if(error)throw error;}
@@ -201,11 +206,13 @@
   const db = () => ({ collection: name => new Query(name) });
   window.db = db();
   window.storage = null;
-  const userShape = u => u ? Object.assign({},u,{uid:u.id,displayName:u.user_metadata?.display_name||u.user_metadata?.full_name||"",updateProfile:async profile=>{const {data,error}=await sb.auth.updateUser({data:{display_name:profile.displayName}});if(error)throw error;Object.assign(S.user||{}, {displayName:profile.displayName});return data;},sendEmailVerification:async()=>({})}) : null;
+  const userShape = u => u ? Object.assign({},u,{uid:u.id,displayName:u.user_metadata?.display_name||u.user_metadata?.full_name||"",updateProfile:async profile=>{const session=await sb.auth.getSession();if(!session.data.session){currentUser.displayName=profile.displayName;return {};}const {data,error}=await sb.auth.updateUser({data:{display_name:profile.displayName}});if(error)throw error;currentUser.displayName=profile.displayName;return data;},sendEmailVerification:async()=>({})}) : null;
   let currentUser=null;
   const authFacade = {
     get currentUser(){return currentUser;},
-    createUserWithEmailAndPassword:async(email,password)=>{const {data,error}=await sb.auth.signUp({email,password,options:{data:{display_name:""}}});if(error)throw error;currentUser=userShape(data.user);return {user:currentUser};},
+    createUserWithEmailAndPassword:async(email,password)=>{const displayName=(document.getElementById("authDisplayName")?.value||"").trim();
+        const username=displayName.toLowerCase().replace(/[^a-z0-9_]/g,"").slice(0,24)||("user_"+uuid().slice(0,8));
+        const {data,error}=await sb.auth.signUp({email,password,options:{data:{display_name:displayName,username}}});if(error)throw error;currentUser=userShape(data.user);return {user:currentUser};},
     signInWithEmailAndPassword:async(email,password)=>{const {data,error}=await sb.auth.signInWithPassword({email,password});if(error)throw error;currentUser=userShape(data.user);return {user:currentUser};},
     sendPasswordResetEmail:async email=>{const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});if(error)throw error;},
     signOut:async()=>{const {error}=await sb.auth.signOut();if(error)throw error;currentUser=null;},
