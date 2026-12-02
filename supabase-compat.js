@@ -170,13 +170,13 @@
         const user=(await sb.auth.getUser()).data.user?.id;
         const existing=await sb.from(likeTable).select("user_id").eq(key,this.id).eq("user_id",user).maybeSingle();
         const wants=value.likes;
-        if(wants.__unitaryArray==="union"&&!existing.data) await sb.from(likeTable).insert({[key]:this.id,user_id:user});
-        if(wants.__unitaryArray==="remove"&&existing.data) await sb.from(likeTable).delete().eq(key,this.id).eq("user_id",user);
+        if(wants.__unitaryArray==="union"&&!existing.data) { const {error}=await sb.from(likeTable).insert({[key]:this.id,user_id:user}); if(error)throw error; }
+        if(wants.__unitaryArray==="remove"&&existing.data) { const {error}=await sb.from(likeTable).delete().eq(key,this.id).eq("user_id",user); if(error)throw error; }
         value={...value};delete value.likes;
       }
       if(table==="groups" && value.members?.__unitaryArray){
         const user=(await sb.auth.getUser()).data.user.id;
-        if(value.members.__unitaryArray==="union") await sb.from("group_members").upsert({group_id:this.id,user_id:user});
+        if(value.members.__unitaryArray==="union") { const {error}=await sb.from("group_members").upsert({group_id:this.id,user_id:user}); if(error)throw error; }
         value={...value};delete value.members;
       }
       const row=normalize(table,value);
