@@ -16,10 +16,11 @@ service cloud.firestore {
         && data[field].size() <= maxLength;
     }
 
-    function validPostComment() {
+    function validComment() {
       return signedIn()
         && request.resource.data.uid == request.auth.uid
-        && validText(request.resource.data, 'text', 1000);
+        && validText(request.resource.data, 'text', 1000)
+        && request.resource.data.keys().hasOnly(['uid', 'author', 'text', 'createdAt']);
     }
 
     function groupMember(groupId) {
@@ -35,32 +36,59 @@ service cloud.firestore {
         );
     }
 
-    function validMessage(data) {
+    function validChatAttachment(data) {
+      return data.attachment == null
+        || (
+          data.attachment is map
+          && data.attachment.keys().hasOnly(['path', 'name', 'type'])
+          && data.attachment.path is string
+          && data.attachment.path.matches('^chat-files/' + request.auth.uid + '/.*$')
+          && data.attachment.path.size() <= 1024
+          && data.attachment.name is string
+          && data.attachment.name.size() <= 255
+          && data.attachment.type is string
+          && data.attachment.type.size() <= 150
+        );
+    }
+
+    function validPrivateMessage(data) {
       return signedIn()
+        && data.keys().hasOnly(['from', 'to', 'text', 'attachment', 'createdAt'])
         && data.from == request.auth.uid
-        && data.keys().hasOnly(['from', 'to', 'author', 'text', 'kind', 'gifUrl', 'gifProvider', 'createdAt'])
-        && (
-          (data.keys().hasAll(['text']) && data.text is string
-            && data.text.size() > 0 && data.text.size() <= 2000
-            && (!data.keys().hasAny(['kind']) || data.kind == 'text'))
-          ||
-          (data.kind == 'gif'
-            && data.gifUrl is string
-            && data.gifUrl.matches('https://.*')
-            && data.gifUrl.size() <= 2048
-            && (!data.keys().hasAny(['text']) || data.text == ''))
+        && data.to is string
+        && data.to.size() > 0
+        && data.to != request.auth.uid
+        && data.text is string
+        && data.text.size() <= 2000
+        && data.attachment != null || (
+          signedIn()
+          && data.keys().hasOnly(['from', 'to', 'text', 'attachment', 'createdAt'])
+          && data.from == request.auth.uid
+          && data.to is string
+          && data.to.size() > 0
+          && data.to != request.auth.uid
+          && data.text is string
+          && data.text.size() <= 2000
+          && data.attachment == null
+          && data.text.size() > 0
+          && validChatAttachment(data)
         );
     }
 
     match /users/{uid} {
       allow read: if signedIn();
-      allow create, update, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid);
+      allow delete: if false;
     }
 
     match /posts/{postId} {
       allow read: if signedIn();
       allow create: if signedIn()
         && request.resource.data.uid == request.auth.uid
+        && request.resource.data.author is string
+        && request.resource.data.text is string
+        && request.resource.data.text.size() <= 3000
+        && request.resource.data.media is list
         && request.resource.data.likes is list;
       allow update: if signedIn() && (
         resource.data.uid == request.auth.uid
@@ -74,12 +102,12 @@ service cloud.firestore {
 
       match /comments/{commentId} {
         allow read: if signedIn();
-        allow create: if validPostComment();
+        allow create: if validComment();
         allow update, delete: if signedIn() && resource.data.uid == request.auth.uid;
 
         match /replies/{replyId} {
           allow read: if signedIn();
-          allow create: if validPostComment();
+          allow create: if validComment();
           allow update, delete: if signedIn() && resource.data.uid == request.auth.uid;
         }
       }
@@ -91,7 +119,8 @@ service cloud.firestore {
         && request.resource.data.owner == request.auth.uid
         && request.resource.data.name is string
         && request.resource.data.name.size() > 0
-        && request.resource.data.name.size() <= 60;
+        && request.resource.data.name.size() <= 60
+        && request.resource.data.keys().hasOnly(['name', 'owner', 'createdAt']);
       allow update, delete: if signedIn() && resource.data.owner == request.auth.uid;
     }
 
@@ -104,15 +133,18 @@ service cloud.firestore {
         && request.auth.uid in request.resource.data.members
         && request.resource.data.name is string
         && request.resource.data.name.size() > 0
-        && request.resource.data.name.size() <= 60;
+        && request.resource.data.name.size() <= 60
+        && request.resource.data.keys().hasOnly(['name', 'owner', 'members', 'createdAt']);
 
       allow update: if signedIn() && (
         (
           resource.data.owner == request.auth.uid
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'description'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0
+          && request.resource.data.name.size() <= 60
         )
-        ||
-        (
+        || (
           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members'])
           && resource.data.members is list
           && request.resource.data.members is list
@@ -128,19 +160,11 @@ service cloud.firestore {
         allow read: if groupMember(groupId);
         allow create: if groupMember(groupId)
           && request.resource.data.from == request.auth.uid
-          && request.resource.data.keys().hasOnly(['from', 'author', 'text', 'kind', 'gifUrl', 'gifProvider', 'createdAt'])
-          && (
-            (request.resource.data.keys().hasAll(['text'])
-              && request.resource.data.text is string
-              && request.resource.data.text.size() > 0
-              && request.resource.data.text.size() <= 2000
-              && (!request.resource.data.keys().hasAny(['kind']) || request.resource.data.kind == 'text'))
-            ||
-            (request.resource.data.kind == 'gif'
-              && request.resource.data.gifUrl is string
-              && request.resource.data.gifUrl.matches('https://.*')
-              && request.resource.data.gifUrl.size() <= 2048)
-          );
+          && request.resource.data.author is string
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 2000
+          && request.resource.data.keys().hasOnly(['from', 'author', 'text', 'createdAt']);
         allow update, delete: if false;
       }
     }
@@ -150,30 +174,29 @@ service cloud.firestore {
       allow create: if signedIn()
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.url is string
-        && request.resource.data.url.matches('https://.*')
+        && request.resource.data.url.matches('^post-media/' + request.auth.uid + '/.*$')
+        && request.resource.data.url.size() <= 1024
         && request.resource.data.caption is string
+        && request.resource.data.caption.size() <= 500
         && request.resource.data.duration is number
         && request.resource.data.duration > 0
         && request.resource.data.duration <= 90
-        && request.resource.data.likes is list;
-      allow update: if signedIn() && (
-        resource.data.uid == request.auth.uid
-        || (
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes'])
-          && request.resource.data.likes is list
-          && request.resource.data.likes.size() <= 100000
-        )
-      );
+        && request.resource.data.likes is list
+        && request.resource.data.likes.size() == 0;
+      allow update: if signedIn()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes'])
+        && request.resource.data.likes is list
+        && request.resource.data.likes.size() <= 100000;
       allow delete: if signedIn() && resource.data.uid == request.auth.uid;
 
       match /comments/{commentId} {
         allow read: if signedIn();
-        allow create: if validPostComment();
+        allow create: if validComment();
         allow update, delete: if signedIn() && resource.data.uid == request.auth.uid;
 
         match /replies/{replyId} {
           allow read: if signedIn();
-          allow create: if validPostComment();
+          allow create: if validComment();
           allow update, delete: if signedIn() && resource.data.uid == request.auth.uid;
         }
       }
@@ -189,16 +212,30 @@ service cloud.firestore {
         && request.resource.data.type in ['voice', 'video']
         && request.resource.data.status == 'ringing'
         && request.resource.data.offer is map
+        && request.resource.data.offer.type == 'offer'
         && request.resource.data.offer.sdp is string;
       allow update: if callParticipant(callId) && (
         (
           resource.data.callee == request.auth.uid
+          && resource.data.status == 'ringing'
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['answer', 'status', 'endedAt'])
-          && request.resource.data.status in ['active', 'declined', 'ended']
+          && (
+            (request.resource.data.status == 'active'
+              && request.resource.data.answer is map
+              && request.resource.data.answer.type == 'answer'
+              && request.resource.data.answer.sdp is string)
+            || request.resource.data.status == 'declined'
+          )
         )
-        ||
-        (
+        || (
+          resource.data.callee == request.auth.uid
+          && resource.data.status in ['ringing', 'active']
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'endedAt'])
+          && request.resource.data.status == 'ended'
+        )
+        || (
           resource.data.caller == request.auth.uid
+          && resource.data.status in ['ringing', 'active']
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'endedAt'])
           && request.resource.data.status == 'ended'
         )
@@ -209,7 +246,8 @@ service cloud.firestore {
         allow read: if callParticipant(callId);
         allow create: if callParticipant(callId)
           && request.resource.data.from == request.auth.uid
-          && request.resource.data.candidate is map;
+          && request.resource.data.candidate is map
+          && request.resource.data.candidate.candidate is string;
         allow update, delete: if false;
       }
     }
@@ -217,15 +255,15 @@ service cloud.firestore {
     match /chats/{chatId}/messages/{messageId} {
       function chatMember() {
         return signedIn()
-          && chatId.split('_').size() == 2
-          && chatId.split('_').hasAny([request.auth.uid]);
+          && (
+            chatId.matches('^' + request.auth.uid + '_.*$')
+            || chatId.matches('^.*_' + request.auth.uid + '$')
+          );
       }
 
       allow read: if chatMember();
       allow create: if chatMember()
-        && validMessage(request.resource.data)
-        && request.resource.data.to is string
-        && request.resource.data.to != request.auth.uid
+        && validPrivateMessage(request.resource.data)
         && (
           chatId == request.auth.uid + '_' + request.resource.data.to
           || chatId == request.resource.data.to + '_' + request.auth.uid
@@ -236,6 +274,10 @@ service cloud.firestore {
     match /notifications/{notificationId} {
       allow read: if signedIn() && resource.data.uid == request.auth.uid;
       allow create, update, delete: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }
