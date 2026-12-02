@@ -4,12 +4,12 @@ Unitary is a responsive social-networking web MVP built with HTML, CSS, JavaScri
 
 ## Implemented in the web client
 - Email/password sign-up, sign-in, sign-out and password reset
-- Profile editing and profile picture uploads
+- Profile editing and profile picture uploads (Supabase Storage)
 - Text, image and video posts
 - Feed, likes, local saved-post bookmarks and basic search
 - Community creation/listing
 - Public groups with join, member list count and group text chat
-- Short-video Reels (maximum 90 seconds checked in the browser; Firebase Storage upload limit 50 MB)
+- Short-video Reels (maximum 90 seconds checked in the browser; Supabase Storage upload limit 50 MB)
 - Direct text messages addressed using a recipient Firebase UID
 - One-to-one personal voice and video call signaling using WebRTC, with incoming accept/decline, mute, camera toggle, end-call and call history
 - Responsive layout and light/dark theme
@@ -26,10 +26,10 @@ Groups are currently public and any signed-in user can join. Group membership is
 
 ## Firebase setup and required rules deployment
 1. Enable Email/Password under Firebase Authentication → Sign-in method.
-2. Create Firestore Database and Firebase Storage in the same project.
+2. Create Firestore Database in the Firebase project. Media files remain in Supabase Storage.
 3. Ensure `config.js` contains the Firebase web app config.
 4. Add `jjkay123-ctrl.github.io` to Firebase Authentication → Settings → Authorized domains.
-5. **Deploy the updated `firestore.rules` and `storage.rules` from this repository in Firebase Console.** GitHub Pages does not deploy Firebase rules automatically. Until these rules are deployed, new Groups, Reels and calling may fail with permission errors.
+5. **Deploy the updated `firestore.rules` from this repository in Firebase Console.** Supabase Storage access is controlled by the existing Supabase bucket policies; leave those policies in Supabase. GitHub Pages does not deploy database rules automatically.
 6. In GitHub, set Pages to deploy from `main` and the repository root.
 
 ## Security and privacy
