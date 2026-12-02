@@ -196,7 +196,7 @@
       if(table==="comment_replies"||table==="reel_comment_replies"){row.user_id=row.user_id||value.uid;row.content=row.content??value.text;}
       if(table==="profiles"){row.id=this.id;delete row.user_id;}
       if(table==="posts"||table==="reels"){delete row.author;}
-      if(mode==="update"){const {error}=await sb.from(table).update(row).eq("id",this.id);if(error)throw error;}
+      if(mode==="update"){if(Object.keys(row).length){const {error}=await sb.from(table).update(row).eq("id",this.id);if(error)throw error;}}
       else {row.id=this.id;const {error}=await sb.from(table).insert(row);if(error)throw error;}
       return {id:this.id};
     }
@@ -206,13 +206,13 @@
   }
   const db = () => ({ collection: name => new Query(name) });
   window.db = db();
-  window.storage = null;
+  window.storage = {};
   const userShape = u => u ? Object.assign({},u,{uid:u.id,displayName:u.user_metadata?.display_name||u.user_metadata?.full_name||"",updateProfile:async profile=>{const session=await sb.auth.getSession();if(!session.data.session){currentUser.displayName=profile.displayName;return {};}const {data,error}=await sb.auth.updateUser({data:{display_name:profile.displayName}});if(error)throw error;currentUser.displayName=profile.displayName;return data;},sendEmailVerification:async()=>({})}) : null;
   let currentUser=null;
   const authFacade = {
     get currentUser(){return currentUser;},
     createUserWithEmailAndPassword:async(email,password)=>{const displayName=(document.getElementById("authDisplayName")?.value||"").trim();
-        const username=displayName.toLowerCase().replace(/[^a-z0-9_]/g,"").slice(0,24)||("user_"+uuid().slice(0,8));
+        const base=displayName.toLowerCase().replace(/[^a-z0-9_]/g,"").slice(0,15)||"member"; const username=base+"_"+uuid().slice(0,6);
         const {data,error}=await sb.auth.signUp({email,password,options:{data:{display_name:displayName,username}}});if(error)throw error;currentUser=userShape(data.user);return {user:currentUser};},
     signInWithEmailAndPassword:async(email,password)=>{const {data,error}=await sb.auth.signInWithPassword({email,password});if(error)throw error;currentUser=userShape(data.user);return {user:currentUser};},
     sendPasswordResetEmail:async email=>{const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});if(error)throw error;},
