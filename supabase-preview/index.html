@@ -13,4 +13,36 @@
 <section data-section-panel="saved" class="hidden"><p class="eyebrow">BOOKMARKED BY YOU</p><h2>Saved posts</h2><div id="savedContainer" class="stack"></div></section>
 <section data-section-panel="profile" class="hidden"><p class="eyebrow">YOUR ACCOUNT</p><h2>My profile</h2><form id="profileForm" class="panel profile-form"><div class="profile-top"><img id="profileAvatar" alt="Profile picture" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs="><div><b id="profileEmail"></b><small id="userIdLabel" class="muted"></small></div></div><label>Display name<input id="displayName" maxlength="50" required></label><label>Username<input id="username" maxlength="24" pattern="[A-Za-z0-9_]{3,24}" required></label><label>Bio<textarea id="bio" maxlength="250" rows="3"></textarea></label><label class="file-label">Change profile picture<input id="profilePicture" type="file" accept="image/*"></label><button class="btn">Save profile</button></form></section></div></section></main>
 <footer><span>© <span id="year"></span> Unitary</span><a href="policies.html">Policies & safety</a></footer>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="config.js?v=supabase-v2"></script><script src="supabase-compat.js?v=supabase-v2"></script><script src="app.js?v=supabase-v2"></script><script src="group-calls.js?v=supabase-v2"></script></body></html>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="config.js?v=supabase-v3"></script><script src="supabase-compat.js?v=supabase-v3"></script><script src="app.js?v=supabase-v3"></script><script src="group-calls.js?v=supabase-v3"></script><!-- UNITARY_DIRECT_SIGNUP_HANDLER --><script>
+(function(){
+  const button=document.getElementById("submitBtn");
+  if(!button)return;
+  button.addEventListener("click",async function(event){
+    const heading=document.getElementById("authHeading");
+    if(!heading||heading.textContent.trim()!=="Create your account")return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    const status=document.getElementById("authStatus");
+    const show=(message,isError)=>{status.textContent=message;status.classList.toggle("error",!!isError)};
+    const name=(document.getElementById("authDisplayName").value||"").trim();
+    const email=(document.getElementById("email").value||"").trim();
+    const password=document.getElementById("password").value||"";
+    const confirm=document.getElementById("confirmPassword").value||"";
+    const strong=/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9\s])\S{8,}$/;
+    if(name.length<2){show("Please enter a display name with at least 2 characters.",true);return}
+    if(!strong.test(password)){show("Password must be at least 8 characters and include uppercase and lowercase letters, a number and a special symbol, with no spaces.",true);return}
+    if(password!==confirm){show("The passwords do not match.",true);return}
+    if(!email){show("Please enter a valid email address.",true);return}
+    if(!window.supabaseClient){show("Unitary could not connect to Supabase. Reload the page and try again.",true);return}
+    button.disabled=true;button.textContent="Creating account…";show("Submitting your registration…",false);
+    try{
+      const base=name.toLowerCase().replace(/[^a-z0-9_]/g,"").slice(0,15)||"member";
+      const username=base+"_"+Math.random().toString(36).slice(2,8);
+      const {data,error}=await window.supabaseClient.auth.signUp({email,password,options:{data:{display_name:name,username}}});
+      if(error)throw error;
+      show(data.session?"Account created. Opening Unitary…":"Registration submitted. Check your email for a confirmation link if email confirmation is enabled.",false);
+    }catch(error){show(error&&error.message?error.message:"Registration failed. Please try again.",true)}
+    finally{button.disabled=false;button.textContent="Create account"}
+  },true);
+})();
+</script></body></html>
