@@ -19,3 +19,6 @@
 
 /* Animated GIFs in private conversations */
 .chat-gif{display:block;width:auto;max-width:min(100%,420px);max-height:360px;object-fit:contain;border-radius:10px;margin:8px 0;background:var(--surface)}
+
+/* Always-visible private chat attachment control */
+.chat-attachment-picker{display:inline-flex;align-items:center;justify-content:center;gap:8px;flex:0 0 auto;margin:0;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--accent);font-weight:700;font-size:.88rem;cursor:pointer}.chat-attachment-picker input{display:block;width:190px;max-width:100%;margin:0;padding:0;border:0;background:transparent;color:var(--text);font-size:.78rem}.chat-attachment-picker span{white-space:nowrap}@media(max-width:760px){.chat-attachment-picker{width:100%;justify-content:flex-start}.chat-attachment-picker input{width:auto;flex:1}}
