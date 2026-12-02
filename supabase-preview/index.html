@@ -13,8 +13,28 @@
 <section data-section-panel="saved" class="hidden"><p class="eyebrow">BOOKMARKED BY YOU</p><h2>Saved posts</h2><div id="savedContainer" class="stack"></div></section>
 <section data-section-panel="profile" class="hidden"><p class="eyebrow">YOUR ACCOUNT</p><h2>My profile</h2><form id="profileForm" class="panel profile-form"><div class="profile-top"><img id="profileAvatar" alt="Profile picture" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs="><div><b id="profileEmail"></b><small id="userIdLabel" class="muted"></small></div></div><label>Display name<input id="displayName" maxlength="50" required></label><label>Username<input id="username" maxlength="24" pattern="[A-Za-z0-9_]{3,24}" required></label><label>Bio<textarea id="bio" maxlength="250" rows="3"></textarea></label><label class="file-label">Change profile picture<input id="profilePicture" type="file" accept="image/*"></label><button class="btn">Save profile</button></form></section></div></section></main>
 <footer><span>© <span id="year"></span> Unitary</span><a href="policies.html">Policies & safety</a></footer>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="config.js?v=supabase-v3"></script><script src="supabase-compat.js?v=supabase-v3"></script><script src="app.js?v=supabase-v3"></script><script src="group-calls.js?v=supabase-v3"></script><!-- UNITARY_DIRECT_SIGNUP_HANDLER --><script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="config.js?v=supabase-v4"></script><script src="supabase-compat.js?v=supabase-v4"></script><script src="app.js?v=supabase-v4"></script><script src="group-calls.js?v=supabase-v4"></script><!-- UNITARY_DIRECT_SIGNUP_HANDLER --><script>
 (function(){
+  document.addEventListener("click",function(event){
+    const trigger=event.target.closest("#openSignup");
+    if(!trigger)return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    window.UNITARY_SIGNUP_MODE=true;
+    document.getElementById("publicHome").classList.add("hidden");
+    document.getElementById("appSection").classList.add("hidden");
+    document.getElementById("authSection").classList.remove("hidden");
+    document.getElementById("authHeading").textContent="Create your account";
+    document.getElementById("nameLabel").classList.remove("hidden");
+    document.getElementById("confirmLabel").classList.remove("hidden");
+    document.getElementById("authDisplayName").required=true;
+    document.getElementById("confirmPassword").required=true;
+    document.getElementById("submitBtn").textContent="Create account";
+    document.getElementById("loginTab").classList.remove("active");
+    document.getElementById("signupTab").classList.add("active");
+    document.getElementById("resetPasswordBtn").classList.add("hidden");
+    document.getElementById("authStatus").textContent="";
+  },true);
   const button=document.getElementById("submitBtn");
   if(!button)return;
   button.addEventListener("click",async function(event){
