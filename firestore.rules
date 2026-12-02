@@ -54,25 +54,15 @@ service cloud.firestore {
     function validPrivateMessage(data) {
       return signedIn()
         && data.keys().hasOnly(['from', 'to', 'text', 'attachment', 'createdAt'])
+        && data.keys().hasAll(['from', 'to', 'text', 'attachment'])
         && data.from == request.auth.uid
         && data.to is string
         && data.to.size() > 0
         && data.to != request.auth.uid
         && data.text is string
         && data.text.size() <= 2000
-        && data.attachment != null || (
-          signedIn()
-          && data.keys().hasOnly(['from', 'to', 'text', 'attachment', 'createdAt'])
-          && data.from == request.auth.uid
-          && data.to is string
-          && data.to.size() > 0
-          && data.to != request.auth.uid
-          && data.text is string
-          && data.text.size() <= 2000
-          && data.attachment == null
-          && data.text.size() > 0
-          && validChatAttachment(data)
-        );
+        && validChatAttachment(data)
+        && (data.text.size() > 0 || data.attachment != null);
     }
 
     match /users/{uid} {
