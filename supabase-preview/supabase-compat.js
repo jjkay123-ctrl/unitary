@@ -213,7 +213,7 @@
     get currentUser(){return currentUser;},
     createUserWithEmailAndPassword:async(email,password)=>{const displayName=(document.getElementById("authDisplayName")?.value||"").trim();
         const base=displayName.toLowerCase().replace(/[^a-z0-9_]/g,"").slice(0,15)||"member"; const username=base+"_"+uuid().slice(0,6);
-        const {data,error}=await sb.auth.signUp({email,password,options:{data:{display_name:displayName,username}}});if(error)throw error;currentUser=userShape(data.user);return {user:currentUser};},
+        const {data,error}=await sb.auth.signUp({email,password,options:{data:{display_name:displayName,username},emailRedirectTo:window.location.origin+window.location.pathname}});if(error)throw error;currentUser=userShape(data.user);return {user:currentUser};},
     signInWithEmailAndPassword:async(email,password)=>{const {data,error}=await sb.auth.signInWithPassword({email,password});if(error)throw error;currentUser=userShape(data.user);return {user:currentUser};},
     sendPasswordResetEmail:async email=>{const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});if(error)throw error;},
     signOut:async()=>{const {error}=await sb.auth.signOut();if(error)throw error;currentUser=null;},
