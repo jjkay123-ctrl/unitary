@@ -60,6 +60,7 @@ async function loadReels(){
    card.append(stage,commentsSection("reels",d.id));box.append(card);
   }
  }catch(e){error(e)}
+}
 
 async function startGroupCall(type){if(!currentGroup)return msg("Open a group before starting a call.",true);if(!window.UnitaryGroupCalls)return msg("Group calling module is still loading. Refresh and try again.",true);try{await window.UnitaryGroupCalls.join(currentGroup,type,S.user);$("groupCallStage").classList.remove("hidden");$("groupCallStatus").textContent=type==="video"?"Joining group video call…":"Joining group voice call…";$("startGroupVoiceBtn").disabled=true;$("startGroupVideoBtn").disabled=true}catch(e){error(e)}}
 async function endGroupCall(){try{if(window.UnitaryGroupCalls)await window.UnitaryGroupCalls.leave()}catch(e){console.warn(e)}$("groupCallStage").classList.add("hidden");$("groupCallStatus").textContent="You left the group call.";$("groupCallMedia").replaceChildren();$("startGroupVoiceBtn").disabled=false;$("startGroupVideoBtn").disabled=false}
