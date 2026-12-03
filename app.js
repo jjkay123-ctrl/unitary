@@ -77,6 +77,7 @@ async function downloadWatermarkedReel(videoUrl,author,button){
   const drawFrame=()=>{
    if(!video||video.readyState<2)return;
    ctx.drawImage(video,0,0,canvas.width,canvas.height);
+   if(Number.isFinite(video.duration)&&video.duration-video.currentTime<=3){
    const pad=Math.max(12,canvas.width*.025),fontSize=Math.max(18,canvas.width*.045);
    ctx.font="bold "+fontSize+"px Arial";
    const label="UNITARY",wordWidth=ctx.measureText(label).width,icon=fontSize*1.18,gap=fontSize*.34,total=icon+gap+wordWidth;
@@ -94,6 +95,7 @@ async function downloadWatermarkedReel(videoUrl,author,button){
    ctx.fillText(label,left+pad+icon+gap,top+fontSize*.48);
    ctx.font=Math.max(11,fontSize*.42)+"px Arial";ctx.textAlign="right";ctx.textBaseline="bottom";
    ctx.fillText("@"+String(author||"Unitary").replace(/^@/,"").slice(0,28),canvas.width-pad,canvas.height-pad-fontSize*.95);
+   }
   };
   let frameLoop=true;
   const animate=()=>{if(!frameLoop)return;drawFrame();raf=requestAnimationFrame(animate)};
