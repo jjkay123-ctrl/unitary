@@ -42,7 +42,8 @@ async function downloadWatermarkedReel(videoUrl,author,button){
   if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream)throw Error("Watermarked video export is not supported in this browser. Try an updated Chrome browser.");
   if(button){button.disabled=true;button.textContent="Preparing download…"}
   msg("Preparing the complete Reel for download…");
-  const response=await fetch(videoUrl);
+  const controller=new AbortController(),fetchTimer=setTimeout(()=>controller.abort(),90000);
+  let response;try{response=await fetch(videoUrl,{signal:controller.signal})}finally{clearTimeout(fetchTimer)}
   if(!response.ok)throw Error("Could not retrieve this Reel. Check your connection and try again.");
   const blob=await response.blob();
   if(!blob.type.startsWith("video/"))throw Error("The Reel file could not be read as a video.");
@@ -55,12 +56,12 @@ async function downloadWatermarkedReel(videoUrl,author,button){
    video.load();
   });
   const width=video.videoWidth||720,height=video.videoHeight||1280;
-  const scale=Math.min(1,1280/Math.max(width,height));
+  const scale=Math.min(1,720/Math.max(width,height));
   const canvas=document.createElement("canvas");
   canvas.width=Math.max(2,Math.round(width*scale));canvas.height=Math.max(2,Math.round(height*scale));
   const ctx=canvas.getContext("2d");
   if(!ctx)throw Error("Video export is unavailable.");
-  const stream=canvas.captureStream(30);
+  const stream=canvas.captureStream(24);
   if(typeof video.captureStream==="function"){
    const audioStream=video.captureStream();
    audioStream.getAudioTracks().forEach(track=>stream.addTrack(track));
@@ -97,8 +98,8 @@ async function downloadWatermarkedReel(videoUrl,author,button){
    ctx.fillText("@"+String(author||"Unitary").replace(/^@/,"").slice(0,28),canvas.width-pad,canvas.height-pad-fontSize*.95);
    }
   };
-  let frameLoop=true;
-  const animate=()=>{if(!frameLoop)return;drawFrame();raf=requestAnimationFrame(animate)};
+  let frameLoop=true,lastProgress=-1;
+  const animate=()=>{if(!frameLoop)return;drawFrame();const elapsed=Math.floor(video.currentTime||0);if(elapsed!==lastProgress){lastProgress=elapsed;msg("Preparing download… "+elapsed+" / "+Math.ceil(video.duration||0)+" seconds")}raf=requestAnimationFrame(animate)};
   const ended=new Promise((resolve,reject)=>{
    video.onended=resolve;
    video.onerror=()=>reject(Error("Video playback failed during export."));
@@ -157,7 +158,8 @@ async function loadReels(){
   const own=ownSnap.exists?ownSnap.data():{},following=Array.isArray(own.following)?own.following:[];
   box.replaceChildren();
   if(snap.empty){box.append(txt("p","No Reels yet. Share the first short video."));return}
-  const reelDocs=snap.docs.slice(0,15);const reelUrls=await Promise.all(reelDocs.map(async doc=>({doc,url:await mediaUrl(doc.data().url)})));
+  const reelDocs=snap.docs.slice(0,15);const reelResults=await Promise.all(reelDocs.map(async doc=>{try{return {doc,url:await mediaUrl(doc.data().url)}}catch(err){console.warn("Skipping Reel with unavailable media",doc.id,err);return null}}));const reelUrls=reelResults.filter(Boolean);
+  if(!reelUrls.length){box.append(txt("p","Reels could not be loaded. Check your connection and try Refresh."));return}
   for(const entry of reelUrls){
    const d=entry.doc;
    const x=d.data(),card=document.createElement("article");card.className="reel-card";card.id="reel-"+d.id;
