@@ -82,12 +82,14 @@ async function loadReels(){
    const rail=document.createElement("div");rail.className="reel-rail";
    const liked=(x.likes||[]).includes(S.user.uid);
    const like=safeButton((liked?"♥":"♡")+"\n"+((x.likes||[]).length),()=>toggleReelLike(d.id,x.likes||[]),"reel-action");
+   const commentPanel=commentsSection("reels",d.id);commentPanel.classList.add("reel-comments-panel","hidden");
+   const commentToggle=safeButton("Comment",()=>commentPanel.classList.toggle("hidden"),"reel-action");
    const share=safeButton("↗\nShare",()=>shareReel(d.id),"reel-action");
    const more=document.createElement("details");more.className="reel-more";
    const summary=txt("summary","⋯");summary.setAttribute("aria-label","More Reel options");
    const download=safeButton("Download",()=>{mediaUrl(x.url).then(url=>downloadWatermarkedReel(url,x.author,download)).catch(error);more.open=false},"reel-download-option");
-   more.append(summary,download);rail.append(like,share,more);overlay.append(info,rail);stage.append(v,overlay);
-   card.append(stage,commentsSection("reels",d.id));box.append(card);
+   more.append(summary,download);rail.append(like,commentToggle,share,more);overlay.append(info,rail);stage.append(v,overlay,commentPanel);
+   card.append(stage);box.append(card);
   }
   if(location.hash.startsWith("#reel-")){
    const target=document.getElementById(decodeURIComponent(location.hash.slice(1)));
