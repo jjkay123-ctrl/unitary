@@ -48,3 +48,13 @@
 .reel-follow-btn{border:1px solid #ffffffb0;border-radius:18px;padding:5px 12px;background:#ffffff20;color:#fff;font-size:.82rem;font-weight:800;cursor:pointer;backdrop-filter:blur(8px)}
 .reel-follow-btn:active{transform:scale(.97)}
 .reel-download-option{font-size:.9rem}
+
+
+/* Reel comments open as an overlay inside the video, like short-video apps */
+.reel-stage>.reel-comments-panel{position:absolute;z-index:6;left:10px;right:10px;bottom:10px;max-height:56%;overflow-y:auto;overscroll-behavior:contain;border:1px solid #ffffff24;border-radius:16px;padding:12px 14px;background:rgba(18,18,18,.96);color:#fff;box-shadow:0 8px 30px #0008;pointer-events:auto}
+.reel-stage>.reel-comments-panel h4{color:#fff}
+.reel-stage>.reel-comments-panel .comment-item{background:#292929;color:#fff}
+.reel-stage>.reel-comments-panel .comment-reply{background:#202020;color:#fff}
+.reel-stage>.reel-comments-panel .comment-compose input{background:#292929;color:#fff;border:1px solid #ffffff35}
+.reel-stage>.reel-comments-panel .comment-compose input::placeholder{color:#c7c7c7}
+.reel-stage>.reel-comments-panel .comment-compose button{flex-shrink:0}
