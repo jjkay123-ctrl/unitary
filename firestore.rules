@@ -113,7 +113,7 @@ service cloud.firestore {
 
 
     match /timeCapsules/{id} {
-      allow read: if signedIn() && resource.data.uid == request.auth.uid;
+      allow read: if signedIn() && resource.data.uid == request.auth.uid && resource.data.revealAt <= request.time;
       allow create: if signedIn() && request.resource.data.uid == request.auth.uid
         && request.resource.data.text is string && request.resource.data.text.size() > 0
         && request.resource.data.text.size() <= 1500 && request.resource.data.revealAt is timestamp
@@ -139,7 +139,7 @@ service cloud.firestore {
         && request.resource.data.votes is map && request.resource.data.votes.size() == 0
         && request.resource.data.keys().hasOnly(['uid','question','options','votes','createdAt']);
       allow update: if signedIn() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['votes'])
-        && request.resource.data.votes is map && request.resource.data.votes.keys().hasOnly([request.auth.uid])
+        && request.resource.data.votes is map && request.resource.data.votes.diff(resource.data.votes).affectedKeys().hasOnly([request.auth.uid])
         && request.resource.data.votes[request.auth.uid] is int
         && request.resource.data.votes[request.auth.uid] >= 0
         && request.resource.data.votes[request.auth.uid] < resource.data.options.size();
