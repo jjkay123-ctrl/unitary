@@ -166,7 +166,7 @@ async function loadReels(){
    const d=entry.doc;
    const x=d.data(),card=document.createElement("article");card.className="reel-card";card.id="reel-"+d.id;
    const stage=document.createElement("div");stage.className="reel-stage";
-   const v=document.createElement("video");v.src=entry.url;v.controls=true;v.playsInline=true;v.preload="none";v.loading="lazy";v.loop=true;
+   const v=document.createElement("video");v.src=entry.url;v.controls=true;v.playsInline=true;v.preload="none";v.loading="lazy";v.loop=true;v.addEventListener("play",()=>{box.querySelectorAll("video").forEach(other=>{if(other!==v&&!other.paused)other.pause()})});
    const overlay=document.createElement("div");overlay.className="reel-overlay";
    const info=document.createElement("div");info.className="reel-info";
    const poster=document.createElement("div");poster.className="reel-poster";
@@ -189,7 +189,7 @@ async function loadReels(){
    more.append(summary,download);rail.append(like,commentToggle,share,more);overlay.append(info,rail);stage.append(v,overlay,commentPanel);
    card.append(stage);box.append(card);
   }
-  if("IntersectionObserver" in window){reelObserver=new IntersectionObserver(entries=>{entries.forEach(entry=>{const video=entry.target;if(!entry.isIntersecting&&!video.paused)video.pause()})},{threshold:0.15,rootMargin:"100px"});box.querySelectorAll("video").forEach(video=>reelObserver.observe(video))}
+  if("IntersectionObserver" in window){reelObserver=new IntersectionObserver(entries=>{entries.forEach(entry=>{const video=entry.target;if(!entry.isIntersecting&&!video.paused)video.pause();if(entry.isIntersecting&&entry.intersectionRatio>=0.6){box.querySelectorAll("video").forEach(other=>{if(other!==video&&!other.paused)other.pause()})}})},{threshold:0.15,rootMargin:"100px"});box.querySelectorAll("video").forEach(video=>reelObserver.observe(video))}
   if(location.hash.startsWith("#reel-")){
    const target=document.getElementById(decodeURIComponent(location.hash.slice(1)));
    if(target)target.scrollIntoView({behavior:"smooth",block:"start"});
