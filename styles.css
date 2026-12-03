@@ -94,3 +94,9 @@
   }
   #reelsContainer .reel-card{border-radius:0}
 }
+
+/* Status updates */
+.status-card{display:grid;gap:8px}
+.status-author{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.status-author small{color:var(--muted);font-size:.78rem}
+.status-media{display:block;max-width:100%;max-height:520px;object-fit:contain;margin:8px auto;border-radius:12px;background:var(--bg)}
