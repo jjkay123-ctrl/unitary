@@ -58,3 +58,39 @@
 .reel-stage>.reel-comments-panel .comment-compose input{background:#292929;color:#fff;border:1px solid #ffffff35}
 .reel-stage>.reel-comments-panel .comment-compose input::placeholder{color:#c7c7c7}
 .reel-stage>.reel-comments-panel .comment-compose button{flex-shrink:0}
+
+
+/* One-Reel-at-a-time vertical swipe feed */
+#reelsContainer.reels-grid{
+  display:flex;
+  flex-direction:column;
+  align-items:stretch;
+  gap:0;
+  height:calc(100dvh - 150px);
+  max-height:900px;
+  min-height:420px;
+  overflow-y:auto;
+  overflow-x:hidden;
+  overscroll-behavior-y:contain;
+  scroll-snap-type:y mandatory;
+  scroll-padding-top:0;
+  -webkit-overflow-scrolling:touch;
+}
+#reelsContainer .reel-card{
+  flex:0 0 100%;
+  min-height:100%;
+  scroll-snap-align:start;
+  scroll-snap-stop:always;
+  display:flex;
+  flex-direction:column;
+}
+#reelsContainer .reel-stage{flex:1;min-height:0;height:100%}
+@media(max-width:760px){
+  #reelsContainer.reels-grid{
+    height:calc(100dvh - 170px);
+    min-height:420px;
+    max-height:none;
+    margin:8px 0;
+  }
+  #reelsContainer .reel-card{border-radius:0}
+}
