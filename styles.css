@@ -179,3 +179,15 @@ input:focus,textarea:focus{outline:2px solid color-mix(in srgb,var(--unitary-vio
  .composer{border-radius:17px!important}
  .post{border-radius:17px}
 }
+
+
+/* Profile-first publishing controls */
+.profile-publishing{display:grid;gap:12px;margin:18px 0}
+.profile-publishing>h3{margin:8px 0 0}
+.profile-publish-form{padding:18px;margin:0;border-radius:20px}
+.profile-publish-form h4{margin:0 0 10px}
+#miniAvatar{background-position:center;background-size:cover;background-repeat:no-repeat}
+#profileAvatar{width:82px;height:82px;object-fit:cover;border-radius:50%;border:3px solid transparent;background:linear-gradient(var(--surface),var(--surface)) padding-box,linear-gradient(135deg,#ff8a32,#ff3d8d,#8157ff,#18c6d9) border-box;box-shadow:0 8px 22px #8157ff30}
+.profile-form .file-label{display:flex;flex-direction:column;gap:7px}
+.profile-form .file-label input{max-width:100%}
+@media(max-width:760px){.profile-publish-form{padding:15px}.profile-publishing{gap:10px}}
