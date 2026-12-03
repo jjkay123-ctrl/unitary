@@ -1,5 +1,5 @@
 /* Unitary Firebase web client */
-(()=>{"use strict";const $=id=>document.getElementById(id),S={user:null,mode:"login",theme:"light"},db=()=>window.db,auth=()=>window.auth,storage=()=>window.storage;
+(()=>{"use strict";const $=id=>document.getElementById(id),S={user:null,mode:"login",theme:"light"},db=()=>window.db,auth=()=>window.auth,storage=()=>window.storage;let reelObserver=null;
 const msg=(t,err=false)=>{const el=$("appSection")&&!$("appSection").classList.contains("hidden")?$("dashboardStatus"):$("authStatus");if(el){el.textContent=t;el.classList.toggle("error",err)}},val=id=>($(id)?.value||"").trim(),txt=(tag,t)=>{const e=document.createElement(tag);e.textContent=t||"";return e},stamp=()=>firebase.firestore.FieldValue.serverTimestamp(),chat=(a,b)=>[a,b].sort().join("_");
 function page(id){["publicHome","authSection","appSection"].forEach(x=>$(x).classList.toggle("hidden",x!==id))}
 function mode(m){S.mode=m;let up=m==="signup";$("authHeading").textContent=up?"Create your account":"Welcome back";$("nameLabel").classList.toggle("hidden",!up);$("confirmLabel").classList.toggle("hidden",!up);$("authDisplayName").required=up;$("confirmPassword").required=up;$("submitBtn").textContent=up?"Create account":"Log in";$("loginTab").classList.toggle("active",!up);$("signupTab").classList.toggle("active",up);$("resetPasswordBtn").classList.toggle("hidden",up);$("authStatus").textContent=""}
@@ -149,6 +149,8 @@ async function shareReel(id){
 }
 async function loadReels(){
  const box=$("reelsContainer");if(!box)return;
+ if(reelObserver){reelObserver.disconnect();reelObserver=null}
+ box.querySelectorAll("video").forEach(v=>{try{v.pause()}catch(e){}});
  box.replaceChildren(txt("p","Loading Reels…"));
  try{
   const [snap,ownSnap]=await Promise.all([
@@ -158,7 +160,7 @@ async function loadReels(){
   const own=ownSnap.exists?ownSnap.data():{},following=Array.isArray(own.following)?own.following:[];
   box.replaceChildren();
   if(snap.empty){box.append(txt("p","No Reels yet. Share the first short video."));return}
-  const reelDocs=snap.docs.slice(0,15);const reelResults=await Promise.all(reelDocs.map(async doc=>{try{return {doc,url:await mediaUrl(doc.data().url)}}catch(err){console.warn("Skipping Reel with unavailable media",doc.id,err);return null}}));const reelUrls=reelResults.filter(Boolean);
+  const reelDocs=snap.docs.slice(0,8);const reelResults=await Promise.all(reelDocs.map(async doc=>{try{return {doc,url:await mediaUrl(doc.data().url)}}catch(err){console.warn("Skipping Reel with unavailable media",doc.id,err);return null}}));const reelUrls=reelResults.filter(Boolean);
   if(!reelUrls.length){box.append(txt("p","Reels could not be loaded. Check your connection and try Refresh."));return}
   for(const entry of reelUrls){
    const d=entry.doc;
@@ -187,6 +189,7 @@ async function loadReels(){
    more.append(summary,download);rail.append(like,commentToggle,share,more);overlay.append(info,rail);stage.append(v,overlay,commentPanel);
    card.append(stage);box.append(card);
   }
+  if("IntersectionObserver" in window){reelObserver=new IntersectionObserver(entries=>{entries.forEach(entry=>{const video=entry.target;if(!entry.isIntersecting&&!video.paused)video.pause()})},{threshold:0.15,rootMargin:"100px"});box.querySelectorAll("video").forEach(video=>reelObserver.observe(video))}
   if(location.hash.startsWith("#reel-")){
    const target=document.getElementById(decodeURIComponent(location.hash.slice(1)));
    if(target)target.scrollIntoView({behavior:"smooth",block:"start"});
