@@ -271,3 +271,40 @@ body.reels-mode #reelsContainer .reel-avatar-button[data-following="true"] .reel
 .unitary-loader i:nth-child(3){top:35px;left:40px;background:#16c5d4;box-shadow:0 2px 9px #16c5d455}
 @keyframes unitary-orbit{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.unitary-loader{animation-duration:3s}.unitary-splash{transition:none}}
+
+
+/* Purple decorative opening screen */
+.unitary-splash{
+  isolation:isolate;
+  overflow:hidden;
+  background:
+    radial-gradient(ellipse at 18% 18%,#d58bff55 0,transparent 34%),
+    radial-gradient(ellipse at 86% 24%,#ff70c455 0,transparent 30%),
+    radial-gradient(ellipse at 72% 88%,#7c5cff66 0,transparent 36%),
+    linear-gradient(140deg,#260653 0%,#4b1687 48%,#24104f 100%);
+}
+.unitary-splash:before,.unitary-splash:after{
+  content:"";
+  position:absolute;
+  z-index:0;
+  pointer-events:none;
+  border:1px solid #ffffff26;
+  border-radius:50%;
+}
+.unitary-splash:before{
+  width:min(88vw,650px);height:min(88vw,650px);
+  box-shadow:0 0 0 28px #ffffff08,0 0 0 58px #ffffff06,0 0 90px #d78bff22;
+  transform:translate(-5%,2%) rotate(-18deg);
+}
+.unitary-splash:after{
+  width:min(65vw,440px);height:min(65vw,440px);
+  border-style:dashed;border-color:#ffc5f044;
+  transform:translate(15%,-4%) rotate(28deg);
+}
+.splash-inner{position:relative;z-index:1}
+.splash-logo{filter:drop-shadow(0 16px 32px #12002f88) drop-shadow(0 0 22px #e7baff55)}
+.splash-inner p{color:#f2e6ff;text-shadow:0 2px 12px #16002e99}
+.unitary-loader i{box-shadow:0 0 15px currentColor,0 3px 12px #13002e99}
+.unitary-loader i:nth-child(1){background:#e4a5ff;color:#e4a5ff}
+.unitary-loader i:nth-child(2){background:#ff75bd;color:#ff75bd}
+.unitary-loader i:nth-child(3){background:#65e7ef;color:#65e7ef}
