@@ -1,8 +1,8 @@
-import { Room, RoomEvent, Track } from "https://esm.sh/livekit-client@2.15.6";
+import { Room, RoomEvent, Track } from "https://esm.sh/livekit-client@2.9.6";
 
 let room = null;
 const byId = id => document.getElementById(id);
-const endpoint = "https://us-central1-unitary-ce608.cloudfunctions.net/createGroupCallToken";
+const endpoint = "https://xyjpstrnyeiqhbajkxbs.supabase.co/functions/v1/livekit-token";
 
 async function join(groupId, type, user) {
   if (!user) throw new Error("Sign in before joining a group call.");
