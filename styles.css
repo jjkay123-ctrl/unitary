@@ -308,3 +308,13 @@ body.reels-mode #reelsContainer .reel-avatar-button[data-following="true"] .reel
 .unitary-loader i:nth-child(1){background:#e4a5ff;color:#e4a5ff}
 .unitary-loader i:nth-child(2){background:#ff75bd;color:#ff75bd}
 .unitary-loader i:nth-child(3){background:#65e7ef;color:#65e7ef}
+
+.splash-tagline{
+  margin:0 0 2px!important;
+  color:#fff!important;
+  font-size:clamp(.95rem,3.2vw,1.18rem)!important;
+  font-weight:850!important;
+  letter-spacing:.2em!important;
+  text-transform:uppercase;
+  text-shadow:0 2px 16px #f0caff88;
+}
