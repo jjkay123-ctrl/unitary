@@ -82,7 +82,7 @@ async function sendGroupMessage(e){e.preventDefault();let t=val("groupMessageInp
 async function publishReel(e){e.preventDefault();const form=$("reelForm"),button=form.querySelector("button[type=submit],button:not([type])");if(button)button.disabled=true;try{const file=$("reelFile").files[0],caption=val("reelCaption");if(!file||!file.type.startsWith("video/"))throw Error("Choose a video file.");if(file.size>50*1024*1024)throw Error("Video must be 50 MB or smaller.");msg("Checking video details…");const objectUrl=URL.createObjectURL(file);let duration;try{duration=await new Promise((resolve,reject)=>{const v=document.createElement("video");v.preload="metadata";const timeout=setTimeout(()=>reject(Error("This phone could not read the video details. Try a different MP4 video.")),15000);v.onloadedmetadata=()=>{clearTimeout(timeout);resolve(v.duration)};v.onerror=()=>{clearTimeout(timeout);reject(Error("Could not read this video. Try a different MP4 video."))};v.src=objectUrl;v.load()})}finally{URL.revokeObjectURL(objectUrl)}if(!Number.isFinite(duration)||duration>90)throw Error("Reels must be 90 seconds or shorter.");msg("Uploading Reel video…");const url=await upload(file,"reels",50);msg("Saving your Reel…");await db().collection("reels").add({uid:S.user.uid,author:S.user.displayName||"Unitary member",caption,url,duration,createdAt:stamp(),likes:[]});form.reset();msg("Reel published successfully.");await loadReels()}catch(e){error(e)}finally{if(button)button.disabled=false}}
 async function toggleReelLike(id,likes){try{let op=(likes||[]).includes(S.user.uid)?"arrayRemove":"arrayUnion";await db().collection("reels").doc(id).update({likes:firebase.firestore.FieldValue[op](S.user.uid)});await loadReels()}catch(e){error(e)}}
 async function downloadWatermarkedReel(videoUrl,author,button){
- let sourceUrl="",video=null,recorder=null,raf=0;
+ let sourceUrl="",video=null,recorder=null,raf=0,markImage=null;
  try{
   if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream)throw Error("Watermarked video export is not supported in this browser. Try an updated Chrome browser.");
   if(button){button.disabled=true;button.textContent="Preparing download…"}
@@ -92,88 +92,54 @@ async function downloadWatermarkedReel(videoUrl,author,button){
   if(!response.ok)throw Error("Could not retrieve this Reel. Check your connection and try again.");
   const blob=await response.blob();
   if(!blob.type.startsWith("video/"))throw Error("The Reel file could not be read as a video.");
-  sourceUrl=URL.createObjectURL(blob);
-  video=document.createElement("video");
+  sourceUrl=URL.createObjectURL(blob);video=document.createElement("video");
   video.src=sourceUrl;video.muted=true;video.playsInline=true;video.preload="auto";
-  await new Promise((resolve,reject)=>{
-   video.onloadedmetadata=resolve;
-   video.onerror=()=>reject(Error("This video format cannot be processed on this device."));
-   video.load();
-  });
-  const width=video.videoWidth||720,height=video.videoHeight||1280;
-  const scale=Math.min(1,720/Math.max(width,height));
-  const canvas=document.createElement("canvas");
-  canvas.width=Math.max(2,Math.round(width*scale));canvas.height=Math.max(2,Math.round(height*scale));
-  const ctx=canvas.getContext("2d");
-  if(!ctx)throw Error("Video export is unavailable.");
+  await new Promise((resolve,reject)=>{video.onloadedmetadata=resolve;video.onerror=()=>reject(Error("This video format cannot be processed on this device."));video.load()});
+  markImage=new Image();markImage.src="unitary-mark.svg";
+  await new Promise((resolve,reject)=>{markImage.onload=resolve;markImage.onerror=()=>reject(Error("The Unitary logo could not be loaded for this download."))});
+  const width=video.videoWidth||720,height=video.videoHeight||1280,scale=Math.min(1,720/Math.max(width,height));
+  const canvas=document.createElement("canvas");canvas.width=Math.max(2,Math.round(width*scale));canvas.height=Math.max(2,Math.round(height*scale));
+  const ctx=canvas.getContext("2d");if(!ctx)throw Error("Video export is unavailable.");
   const stream=canvas.captureStream(24);
-  if(typeof video.captureStream==="function"){
-   const audioStream=video.captureStream();
-   audioStream.getAudioTracks().forEach(track=>stream.addTrack(track));
-  }
+  if(typeof video.captureStream==="function"){const audioStream=video.captureStream();audioStream.getAudioTracks().forEach(track=>stream.addTrack(track))}
   const mime=["video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"].find(type=>MediaRecorder.isTypeSupported(type));
   if(!mime)throw Error("This browser cannot export a watermarked video.");
-  const chunks=[];
-  recorder=new MediaRecorder(stream,{mimeType:mime});
+  const chunks=[];recorder=new MediaRecorder(stream,{mimeType:mime});
   recorder.ondataavailable=event=>{if(event.data&&event.data.size)chunks.push(event.data)};
-  const stopped=new Promise((resolve,reject)=>{
-   recorder.onstop=resolve;
-   recorder.onerror=()=>reject(Error("Video export failed while recording."));
-  });
-  const drawFrame=()=>{
-   if(!video||video.readyState<2)return;
-   ctx.drawImage(video,0,0,canvas.width,canvas.height);
-   if(Number.isFinite(video.duration)&&video.duration-video.currentTime<=3){
-   const pad=Math.max(12,canvas.width*.025),fontSize=Math.max(18,canvas.width*.045);
-   ctx.font="bold "+fontSize+"px Arial";
-   const label="UNITARY",wordWidth=ctx.measureText(label).width,icon=fontSize*1.18,gap=fontSize*.34,total=icon+gap+wordWidth;
-   const left=canvas.width-total-pad*2,top=canvas.height-fontSize-pad*1.7;
-   ctx.fillStyle="rgba(0,0,0,.58)";ctx.fillRect(left,top,total+pad*2,fontSize+pad*1.35);
-   ctx.strokeStyle="#fff";ctx.lineWidth=Math.max(2,fontSize*.15);ctx.lineCap="round";ctx.lineJoin="round";
-   ctx.beginPath();ctx.moveTo(left+pad+icon*.2,top+fontSize*.16);ctx.lineTo(left+pad+icon*.2,top+fontSize*.66);
-   ctx.quadraticCurveTo(left+pad+icon*.2,top+fontSize*.94,left+pad+icon*.5,top+fontSize*.94);
-   ctx.quadraticCurveTo(left+pad+icon*.8,top+fontSize*.94,left+pad+icon*.8,top+fontSize*.66);
-   ctx.lineTo(left+pad+icon*.8,top+fontSize*.16);ctx.stroke();
-   ctx.fillStyle="#fff";ctx.beginPath();ctx.moveTo(left+pad+icon*.82,top+fontSize*.02);
-   ctx.lineTo(left+pad+icon*.94,top+fontSize*.2);ctx.lineTo(left+pad+icon*.82,top+fontSize*.38);
-   ctx.lineTo(left+pad+icon*.7,top+fontSize*.2);ctx.closePath();ctx.fill();
-   ctx.fillStyle="#fff";ctx.textAlign="left";ctx.textBaseline="middle";
-   ctx.fillText(label,left+pad+icon+gap,top+fontSize*.48);
-   ctx.font=Math.max(11,fontSize*.42)+"px Arial";ctx.textAlign="right";ctx.textBaseline="bottom";
-   ctx.fillText("@"+String(author||"Unitary").replace(/^@/,"").slice(0,28),canvas.width-pad,canvas.height-pad-fontSize*.95);
-   }
+  const stopped=new Promise((resolve,reject)=>{recorder.onstop=resolve;recorder.onerror=()=>reject(Error("Video export failed while recording."))});
+  const drawWatermark=()=>{
+   const pad=Math.max(12,canvas.width*.025),size=Math.max(30,canvas.width*.075),font=Math.max(13,canvas.width*.026);
+   const name="@"+String(author||"Unitary").replace(/^@/,"").slice(0,24);
+   ctx.font="bold "+font+"px Arial";const textWidth=ctx.measureText(name).width;
+   const total=size+8+textWidth+pad*2,left=canvas.width-total-pad*.35,top=canvas.height-size-pad*1.25;
+   ctx.fillStyle="rgba(0,0,0,.48)";ctx.beginPath();ctx.roundRect(left,top,total,size+pad*.45,Math.max(8,size*.2));ctx.fill();
+   ctx.drawImage(markImage,left+pad,top+size*.08,size*.84,size*.84);
+   ctx.fillStyle="#fff";ctx.textAlign="left";ctx.textBaseline="middle";ctx.fillText(name,left+pad+size,top+size*.52);
   };
+  const drawFrame=()=>{if(video&&video.readyState>=2){ctx.drawImage(video,0,0,canvas.width,canvas.height);drawWatermark()}};
   let frameLoop=true,lastProgress=-1;
   const animate=()=>{if(!frameLoop)return;drawFrame();const elapsed=Math.floor(video.currentTime||0);if(elapsed!==lastProgress){lastProgress=elapsed;msg("Preparing download… "+elapsed+" / "+Math.ceil(video.duration||0)+" seconds")}raf=requestAnimationFrame(animate)};
-  const ended=new Promise((resolve,reject)=>{
-   video.onended=resolve;
-   video.onerror=()=>reject(Error("Video playback failed during export."));
-  });
-  recorder.start(500);
-  await video.play();
-  drawFrame();
-  animate();
-  await ended;
+  const ended=new Promise((resolve,reject)=>{video.onended=resolve;video.onerror=()=>reject(Error("Video playback failed during export."))});
+  recorder.start(500);await video.play();drawFrame();animate();await ended;
   frameLoop=false;if(raf)cancelAnimationFrame(raf);
-  drawFrame();
-  if(recorder.state!=="inactive")recorder.stop();
-  await stopped;
-  const out=new Blob(chunks,{type:mime});
-  if(!out.size)throw Error("The video export was empty. Please try again.");
-  const outUrl=URL.createObjectURL(out),link=document.createElement("a");
-  link.href=outUrl;link.download="unitary-reel-"+Date.now()+".webm";
-  document.body.appendChild(link);link.click();link.remove();
-  setTimeout(()=>URL.revokeObjectURL(outUrl),60000);
-  msg("Complete Reel exported. Save the video file to your device.");
- }catch(e){
-  if(recorder&&recorder.state!=="inactive"){try{recorder.stop()}catch{}}
-  error(e);
- }finally{
-  if(raf)cancelAnimationFrame(raf);
-  if(video){video.pause();video.removeAttribute("src");video.load()}
-  if(sourceUrl)URL.revokeObjectURL(sourceUrl);
-  if(button){button.disabled=false;button.textContent="Download"}
- }
+  const holdStart=performance.now();
+  await new Promise(resolve=>{
+   const endCard=()=>{
+    const gradient=ctx.createLinearGradient(0,0,canvas.width,canvas.height);gradient.addColorStop(0,"#190b3e");gradient.addColorStop(.55,"#5520a8");gradient.addColorStop(1,"#160b35");
+    ctx.fillStyle=gradient;ctx.fillRect(0,0,canvas.width,canvas.height);
+    const markSize=Math.min(canvas.width*.62,canvas.height*.43),x=(canvas.width-markSize)/2,y=canvas.height*.18;
+    ctx.drawImage(markImage,x,y,markSize,markSize*.86);
+    ctx.fillStyle="#fff";ctx.textAlign="center";ctx.textBaseline="middle";ctx.font="800 "+Math.max(28,canvas.width*.105)+"px Arial";ctx.fillText("Unitary",canvas.width/2,canvas.height*.72);
+    if(performance.now()-holdStart<2400)requestAnimationFrame(endCard);else resolve();
+   };endCard();
+  });
+  if(recorder.state!=="inactive")recorder.stop();await stopped;
+  const out=new Blob(chunks,{type:mime});if(!out.size)throw Error("The video export was empty. Please try again.");
+  const outUrl=URL.createObjectURL(out),link=document.createElement("a");link.href=outUrl;link.download="unitary-reel-"+Date.now()+".webm";
+  document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(outUrl),60000);
+  msg("Reel exported with the Unitary end screen and creator watermark.");
+ }catch(e){if(recorder&&recorder.state!=="inactive"){try{recorder.stop()}catch{}}error(e)}
+ finally{if(raf)cancelAnimationFrame(raf);if(video){video.pause();video.removeAttribute("src");video.load()}if(sourceUrl)URL.revokeObjectURL(sourceUrl);if(button){button.disabled=false;button.textContent="Download"}}
 }
 async function toggleReelFollow(uid){
  if(!uid||uid===S.user.uid)return msg("This is your Reel.",true);
@@ -281,5 +247,5 @@ async function loadFeatureSettings(){if(!S.user)return;try{const [c,u]=await Pro
 
 function theme(t){S.theme=t;document.body.classList.toggle("dark",t==="dark");try{localStorage.setItem("unitary_theme",t)}catch(e){}}
 function events(){$("openSignup").onclick=()=>{page("authSection");mode("signup")};$("openLogin").onclick=()=>{page("authSection");mode("login")};$("backHome").onclick=()=>page("publicHome");$("loginTab").onclick=()=>mode("login");$("signupTab").onclick=()=>mode("signup");$("authForm").onsubmit=e=>{e.preventDefault();S.mode==="signup"?signup():login()};$("authDisplayName").addEventListener("input",()=>{if(S.mode==="signup")usernameIdeas()});$("signupUsername").addEventListener("focus",()=>{if(!$("usernameSuggestions").children.length)usernameIdeas()});$("resetPasswordBtn").onclick=reset;$("logoutBtn").onclick=()=>auth().signOut().catch(error);$("themeBtn").onclick=()=>theme(S.theme==="dark"?"light":"dark");$("createPostForm").onsubmit=publish;$("profileForm").onsubmit=saveProfile;$("statusForm").onsubmit=publishStatus;$("communityForm").onsubmit=makeCommunity;$("groupForm").onsubmit=createGroup;$("groupMessageForm").onsubmit=sendGroupMessage;$("closeGroupChat").onclick=()=>{$("groupChatPanel").classList.add("hidden");currentGroup=null;if(groupUnsub){groupUnsub();groupUnsub=null}};$("reelForm").onsubmit=publishReel;$("capsuleForm").onsubmit=createCapsule;$("skillForm").onsubmit=shareSkill;$("pollForm").onsubmit=createPoll;$("memoryForm").onsubmit=addMemory;$("circleForm").onsubmit=saveCircle;$("legacyForm").onsubmit=saveLegacy;$("startGroupVoiceBtn").onclick=()=>startGroupCall("voice");$("startGroupVideoBtn").onclick=()=>startGroupCall("video");$("leaveGroupCallBtn").onclick=endGroupCall;$("voiceCallBtn").onclick=()=>startPersonalCall("voice");$("videoCallBtn").onclick=()=>startPersonalCall("video");$("endCallBtn").onclick=endPersonalCall;$("muteCallBtn").onclick=()=>{if(callStream){let t=callStream.getAudioTracks()[0];if(t){t.enabled=!t.enabled;$("muteCallBtn").textContent=t.enabled?"Mute":"Unmute"}}};$("cameraCallBtn").onclick=()=>{if(callStream){let t=callStream.getVideoTracks()[0];if(t){t.enabled=!t.enabled;$("cameraCallBtn").textContent=t.enabled?"Camera off":"Camera on"}}};$("messageForm").onsubmit=send;$("openGiphyPicker").onclick=()=>{let panel=$("giphyPicker");panel.classList.toggle("hidden");if(!panel.classList.contains("hidden"))loadGiphy("trending")};$("giphySearchBtn").onclick=()=>loadGiphy("search");$("giphySearch").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();loadGiphy("search")}};$("loadMessagesBtn").onclick=loadMessages;$("searchBtn").onclick=search;$("searchInput").onkeydown=e=>{if(e.key==="Enter")search()};$("refreshFeed").onclick=posts;document.querySelectorAll("[data-section]").forEach(b=>b.onclick=()=>nav(b.dataset.section));$("exitReelsBtn").onclick=()=>nav("home")}
-async function start(){$("year").textContent=new Date().getFullYear();try{theme(localStorage.getItem("unitary_theme")||"light")}catch(e){theme("light")}events();mode("login");if(!window.UNITARY_FIREBASE_READY||!window.auth||!window.db||!window.storage){page("publicHome");console.error("Firebase setup error",window.UNITARY_FIREBASE_ERROR);return}try{if(window.UNITARY_AUTH_PERSISTENCE)await window.UNITARY_AUTH_PERSISTENCE}catch(e){console.error(e)}auth().onAuthStateChanged(async u=>{S.user=u||null;$("logoutBtn").classList.toggle("hidden",!u);if(!u){if(incomingUnsub){incomingUnsub();incomingUnsub=null}if(groupUnsub){groupUnsub();groupUnsub=null}cleanupCall(true);page("publicHome");return}page("appSection");nav("home");listenIncomingCalls();await profile()})}
+async function start(){$("year").textContent=new Date().getFullYear();setTimeout(()=>{$("unitarySplash")?.classList.add("splash-hidden")},2400);try{theme(localStorage.getItem("unitary_theme")||"light")}catch(e){theme("light")}events();mode("login");if(!window.UNITARY_FIREBASE_READY||!window.auth||!window.db||!window.storage){page("publicHome");console.error("Firebase setup error",window.UNITARY_FIREBASE_ERROR);return}try{if(window.UNITARY_AUTH_PERSISTENCE)await window.UNITARY_AUTH_PERSISTENCE}catch(e){console.error(e)}auth().onAuthStateChanged(async u=>{S.user=u||null;$("logoutBtn").classList.toggle("hidden",!u);if(!u){if(incomingUnsub){incomingUnsub();incomingUnsub=null}if(groupUnsub){groupUnsub();groupUnsub=null}cleanupCall(true);page("publicHome");return}page("appSection");nav("home");listenIncomingCalls();await profile()})}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",start);else start()})();
