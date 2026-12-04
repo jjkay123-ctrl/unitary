@@ -249,3 +249,12 @@ body.reels-mode #reelsContainer .reel-follow-badge{
  border-radius:50%;background:#ff3e72;color:#fff;font-size:17px;font-weight:800;line-height:1;
 }
 body.reels-mode #reelsContainer .reel-avatar-button[data-following="true"] .reel-follow-badge{display:none}
+
+
+/* Unitary profile statistics */
+.profile-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0 8px;padding:15px 10px;border:1px solid var(--border,rgba(128,128,128,.22));border-radius:16px;background:var(--panel,rgba(255,255,255,.72));box-shadow:0 8px 22px rgba(20,20,40,.07);text-align:center}
+.profile-stat{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:0}
+.profile-stat strong{font-size:1.35rem;font-weight:850;line-height:1.2;font-variant-numeric:tabular-nums}
+.profile-stat span{font-size:.78rem;font-weight:650;opacity:.78}
+.profile-stats-note{margin:0 2px 12px;font-size:.75rem}
+@media(max-width:420px){.profile-stats{gap:4px;padding:13px 5px}.profile-stat strong{font-size:1.15rem}.profile-stat span{font-size:.7rem}}
