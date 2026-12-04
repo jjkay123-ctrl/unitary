@@ -220,15 +220,90 @@ async function startGroupCall(type){if(!currentGroup)return msg("Open a group be
 async function endGroupCall(){try{if(window.UnitaryGroupCalls)await window.UnitaryGroupCalls.leave()}catch(e){console.warn(e)}$("groupCallStage").classList.add("hidden");$("groupCallStatus").textContent="You left the group call.";$("groupCallMedia").replaceChildren();$("startGroupVoiceBtn").disabled=false;$("startGroupVideoBtn").disabled=false}
 function callRef(id){return db().collection("calls").doc(id)}
 function setCallStatus(t){if($("callStatus"))$("callStatus").textContent=t}
-function attachCallMedia(type){$("activeCall").classList.remove("hidden");$("localVideo").srcObject=callStream;$("localVideo").classList.toggle("hidden",type!=="video");$("remoteVideo").classList.toggle("hidden",type!=="video");}
-async function setupPeer(type){let constraints=type==="video"?{audio:true,video:true}:{audio:true,video:false};callStream=await navigator.mediaDevices.getUserMedia(constraints);callPC=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"}]});callStream.getTracks().forEach(t=>callPC.addTrack(t,callStream));callPC.ontrack=e=>{if(e.streams&&e.streams[0]){if(type==="video")$("remoteVideo").srcObject=e.streams[0];else $("remoteAudio").srcObject=e.streams[0]}};callPC.onconnectionstatechange=()=>{if(callPC&&callPC.connectionState==="connected")setCallStatus("Connected");if(callPC&&["failed","disconnected"].includes(callPC.connectionState))setCallStatus("Connection interrupted")};callPC.onicecandidate=e=>{if(e.candidate&&callDocId)callRef(callDocId).collection("candidates").add({from:S.user.uid,candidate:e.candidate.toJSON(),createdAt:stamp()}).catch(error)};attachCallMedia(type)}
-async function watchCandidates(){if(candidateUnsub)candidateUnsub();candidateUnsub=callRef(callDocId).collection("candidates").onSnapshot(s=>s.docChanges().forEach(ch=>{let x=ch.doc.data();if(ch.type!=="added"||x.from===S.user.uid)return;let c=new RTCIceCandidate(x.candidate);if(callPC&&callPC.remoteDescription)callPC.addIceCandidate(c).catch(error);else pendingIce.push(c)}),error)}
-async function drainIce(){for(let c of pendingIce.splice(0)){try{await callPC.addIceCandidate(c)}catch(e){console.warn(e)}}}
-async function startPersonalCall(type){let to=val("callRecipientUid");if(!to||to===S.user.uid)return msg("Enter another user's valid ID.",true);if(!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection)return msg("This browser does not support voice/video calls.",true);try{await setupPeer(type);let ref=db().collection("calls").doc();callDocId=ref.id;callRole="caller";let offer=await callPC.createOffer();await ref.set({caller:S.user.uid,callee:to,type,status:"ringing",offer:{type:offer.type,sdp:offer.sdp},createdAt:stamp()});await callPC.setLocalDescription(offer);$("callTitle").textContent=type==="video"?"Personal video call":"Personal voice call";setCallStatus("Calling… Waiting for the other person.");await watchCandidates();callUnsub=ref.onSnapshot(async snap=>{if(!snap.exists)return;let d=snap.data();if(d.answer&&callPC&&!callPC.remoteDescription){await callPC.setRemoteDescription(new RTCSessionDescription(d.answer));await drainIce();setCallStatus("Connecting…")}if(["declined","ended"].includes(d.status)){setCallStatus(d.status==="declined"?"Call declined.":"Call ended.");cleanupCall(false)}})}catch(e){cleanupCall(false);error(e)}}
-async function acceptPersonalCall(id){try{let ref=callRef(id),snap=await ref.get();if(!snap.exists)throw Error("This call is no longer available.");let d=snap.data();if(d.callee!==S.user.uid||d.status!=="ringing")throw Error("This call is no longer ringing.");callDocId=id;callRole="callee";await setupPeer(d.type);await callPC.setRemoteDescription(new RTCSessionDescription(d.offer));await drainIce();let answer=await callPC.createAnswer();await callPC.setLocalDescription(answer);await ref.update({answer:{type:answer.type,sdp:answer.sdp},status:"active"});$("callTitle").textContent=d.type==="video"?"Personal video call":"Personal voice call";setCallStatus("Connecting…");await watchCandidates();callUnsub=ref.onSnapshot(s=>{if(s.exists&&["declined","ended"].includes(s.data().status)){setCallStatus("Call ended.");cleanupCall(false)}})}catch(e){cleanupCall(false);error(e)}}
+let liveKitRoom=null;
+let liveKitModulePromise=null;
+function getLiveKit(){if(!liveKitModulePromise)liveKitModulePromise=import("https://esm.sh/livekit-client@2.9.6");return liveKitModulePromise}
+async function getLiveKitToken(id){
+ const firebaseToken=await S.user.getIdToken(true);
+ const response=await fetch("https://xyjpstrnyeiqhbajkxbs.supabase.co/functions/v1/livekit-token",{
+  method:"POST",
+  headers:{"Authorization":"Bearer "+firebaseToken,"Content-Type":"application/json"},
+  body:JSON.stringify({callId:id})
+ });
+ const data=await response.json().catch(()=>({}));
+ if(!response.ok)throw Error(data.error||"Could not securely join the call.");
+ if(!data.token||!data.serverUrl||!data.roomName)throw Error("The calling service returned an incomplete response.");
+ return data;
+}
+function attachLiveKitTrack(track,publication,participant){
+ const element=track.attach();
+ if(track.kind==="video"){
+  element.autoplay=true;element.playsInline=true;element.className="livekit-remote-video";
+  const remote=$("remoteVideo");if(remote){remote.replaceWith(element);element.id="remoteVideo";}
+ }else{
+  element.autoplay=true;element.className="livekit-remote-audio";
+  const remote=$("remoteAudio");if(remote){remote.replaceWith(element);element.id="remoteAudio";}
+ }
+}
+async function joinLiveKitRoom(id,type){
+ const {Room,RoomEvent,Track}=await getLiveKit();
+ const data=await getLiveKitToken(id);
+ const room=new Room({adaptiveStream:true,dynacast:true});
+ liveKitRoom=room;
+ room.on(RoomEvent.TrackSubscribed,(track,publication,participant)=>attachLiveKitTrack(track,publication,participant));
+ room.on(RoomEvent.TrackUnsubscribed,(track)=>{track.detach().forEach(el=>el.remove())});
+ room.on(RoomEvent.Disconnected,()=>{if(liveKitRoom===room)setCallStatus("Call disconnected.")});
+ await room.connect(data.serverUrl,data.token);
+ await room.localParticipant.setMicrophoneEnabled(true);
+ if(type==="video"){
+  await room.localParticipant.setCameraEnabled(true);
+  const pub=[...room.localParticipant.videoTrackPublications.values()].find(p=>p.track);
+  if(pub?.track){const el=pub.track.attach($("localVideo"));el.muted=true;el.autoplay=true;el.playsInline=true;}
+ }
+ $("activeCall").classList.remove("hidden");
+ $("localVideo").classList.toggle("hidden",type!=="video");
+ $("remoteVideo").classList.toggle("hidden",type!=="video");
+ setCallStatus("Connected securely through LiveKit.");
+ return room;
+}
+async function startPersonalCall(type){
+ const to=val("callRecipientUid");
+ if(!to||to===S.user.uid)return msg("Enter another user's valid ID.",true);
+ if(!navigator.mediaDevices?.getUserMedia)return msg("This browser does not support microphone or camera calls.",true);
+ try{
+  const ref=db().collection("calls").doc();callDocId=ref.id;callRole="caller";
+  await ref.set({caller:S.user.uid,callee:to,type,status:"ringing",createdAt:stamp()});
+  $("callTitle").textContent=type==="video"?"Personal video call":"Personal voice call";
+  $("activeCall").classList.remove("hidden");setCallStatus("Calling… Waiting for the other person.");
+  await joinLiveKitRoom(ref.id,type);
+  callUnsub=ref.onSnapshot(snap=>{if(!snap.exists)return;const status=snap.data().status;if(["declined","ended"].includes(status)){setCallStatus(status==="declined"?"Call declined.":"Call ended.");cleanupCall(false)}});
+ }catch(e){if(callDocId){try{await callRef(callDocId).update({status:"ended",endedAt:stamp()})}catch(_){}}cleanupCall(false);error(e)}
+}
+async function acceptPersonalCall(id){
+ try{
+  const ref=callRef(id),snap=await ref.get();
+  if(!snap.exists)throw Error("This call is no longer available.");
+  const d=snap.data();
+  if(d.callee!==S.user.uid||d.status!=="ringing")throw Error("This call is no longer ringing.");
+  callDocId=id;callRole="callee";
+  await ref.update({status:"active"});
+  $("callTitle").textContent=d.type==="video"?"Personal video call":"Personal voice call";
+  $("activeCall").classList.remove("hidden");setCallStatus("Joining call…");
+  await joinLiveKitRoom(id,d.type);
+  callUnsub=ref.onSnapshot(s=>{if(s.exists&&["declined","ended"].includes(s.data().status)){setCallStatus("Call ended.");cleanupCall(false)}});
+ }catch(e){cleanupCall(false);error(e)}
+}
 async function declinePersonalCall(id){try{await callRef(id).update({status:"declined",endedAt:stamp()})}catch(e){error(e)}}
 async function endPersonalCall(){if(callDocId){try{await callRef(callDocId).update({status:"ended",endedAt:stamp()})}catch(e){console.warn(e)}}cleanupCall(true)}
-function cleanupCall(hide=true){if(callUnsub){callUnsub();callUnsub=null}if(candidateUnsub){candidateUnsub();candidateUnsub=null}if(callPC){callPC.onicecandidate=null;callPC.close();callPC=null}if(callStream){callStream.getTracks().forEach(t=>t.stop());callStream=null}pendingIce=[];if($("localVideo"))$("localVideo").srcObject=null;if($("remoteVideo"))$("remoteVideo").srcObject=null;if($("remoteAudio"))$("remoteAudio").srcObject=null;if(hide)$("activeCall").classList.add("hidden");callDocId=null;callRole=null}
+function cleanupCall(hide=true){
+ if(callUnsub){callUnsub();callUnsub=null}
+ if(liveKitRoom){const room=liveKitRoom;liveKitRoom=null;room.disconnect().catch(e=>console.warn("LiveKit disconnect:",e))}
+ if($("localVideo")){$("localVideo").srcObject=null;$("localVideo").removeAttribute("src")}
+ if($("remoteVideo")){$("remoteVideo").srcObject=null;$("remoteVideo").removeAttribute("src")}
+ if($("remoteAudio")){$("remoteAudio").srcObject=null;$("remoteAudio").removeAttribute("src")}
+ if(hide)$("activeCall").classList.add("hidden");
+ callDocId=null;callRole=null
+}
 function listenIncomingCalls(){if(incomingUnsub)incomingUnsub();incomingUnsub=db().collection("calls").where("callee","==",S.user.uid).limit(50).onSnapshot(s=>{let box=$("incomingCalls");if(!box)return;box.replaceChildren();s.forEach(d=>{let x=d.data();if(x.status!=="ringing")return;let card=document.createElement("article");card.className="post";card.append(txt("b",(x.type==="video"?"Video":"Voice")+" call from "+x.caller));card.append(safeButton("Accept",()=>acceptPersonalCall(d.id),"btn"),safeButton("Decline",()=>declinePersonalCall(d.id)));box.append(card)})},e=>console.warn("Incoming call listener:",e))}
 async function loadCallHistory(){let box=$("callHistory");if(!box||!S.user)return;box.replaceChildren();try{let [a,b]=await Promise.all([db().collection("calls").where("caller","==",S.user.uid).limit(20).get(),db().collection("calls").where("callee","==",S.user.uid).limit(20).get()]);let all=[];a.forEach(d=>all.push({id:d.id,...d.data()}));b.forEach(d=>all.push({id:d.id,...d.data()}));all.sort((x,y)=>(y.createdAt?.toMillis?.()||0)-(x.createdAt?.toMillis?.()||0));if(!all.length)box.append(txt("p","No calls yet."));all.slice(0,20).forEach(x=>{let label=(x.type==="video"?"Video":"Voice")+" · "+(x.caller===S.user.uid?"Outgoing":"Incoming")+" · "+x.status;box.append(txt("article",label))})}catch(e){error(e)}}
 
