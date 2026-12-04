@@ -240,3 +240,12 @@ body.reels-mode #reelsContainer .reel-download-option{right:48px;bottom:0}
   body.reels-mode #reelsContainer .reel-action{width:44px;min-width:44px}
   body.reels-mode #reelsContainer .reel-action svg{width:29px;height:29px}
 }
+
+
+/* Reels interaction polish: automatic audio attempt and follow badge */
+body.reels-mode #reelsContainer .reel-stage video{cursor:pointer}
+body.reels-mode #reelsContainer .reel-follow-badge{
+ display:grid;place-items:center;width:20px;height:20px;border:2px solid #080808;
+ border-radius:50%;background:#ff3e72;color:#fff;font-size:17px;font-weight:800;line-height:1;
+}
+body.reels-mode #reelsContainer .reel-avatar-button[data-following="true"] .reel-follow-badge{display:none}
