@@ -258,3 +258,16 @@ body.reels-mode #reelsContainer .reel-avatar-button[data-following="true"] .reel
 .profile-stat span{font-size:.78rem;font-weight:650;opacity:.78}
 .profile-stats-note{margin:0 2px 12px;font-size:.75rem}
 @media(max-width:420px){.profile-stats{gap:4px;padding:13px 5px}.profile-stat strong{font-size:1.15rem}.profile-stat span{font-size:.7rem}}
+
+/* Unitary branded welcome screen and rotating three-colour loader */
+.unitary-splash{position:fixed;z-index:99999;inset:0;display:grid;place-items:center;background:radial-gradient(circle at 50% 38%,#f2eaff 0,#fff 58%,#f7f3ff 100%);opacity:1;visibility:visible;transition:opacity .45s ease,visibility .45s ease}
+.unitary-splash.splash-hidden{opacity:0;visibility:hidden;pointer-events:none}
+.splash-inner{display:flex;flex-direction:column;align-items:center;gap:18px;padding:24px;text-align:center}
+.splash-logo{display:block;width:min(76vw,390px);max-height:48vh;object-fit:contain;filter:drop-shadow(0 14px 24px #4b1c8c20)}
+.splash-inner p{margin:0;color:#6d4b91;font-size:.92rem;font-weight:650;letter-spacing:.03em}
+.unitary-loader{position:relative;width:54px;height:54px;animation:unitary-orbit 1.2s linear infinite}
+.unitary-loader i{position:absolute;width:13px;height:13px;border-radius:50%;top:0;left:20px;background:#8b35e8;box-shadow:0 2px 9px #8b35e855}
+.unitary-loader i:nth-child(2){top:35px;left:0;background:#ff4fa3;box-shadow:0 2px 9px #ff4fa355}
+.unitary-loader i:nth-child(3){top:35px;left:40px;background:#16c5d4;box-shadow:0 2px 9px #16c5d455}
+@keyframes unitary-orbit{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.unitary-loader{animation-duration:3s}.unitary-splash{transition:none}}
