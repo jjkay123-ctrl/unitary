@@ -318,3 +318,6 @@ body.reels-mode #reelsContainer .reel-avatar-button[data-following="true"] .reel
   text-transform:uppercase;
   text-shadow:0 2px 16px #f0caff88;
 }
+
+/* Required terms and privacy acceptance on the public entry screen */
+.terms-consent{margin:20px 0 12px;max-width:620px}.terms-consent label{display:flex;align-items:flex-start;gap:9px;font-size:.88rem;font-weight:600;line-height:1.45;cursor:pointer}.terms-consent input[type=checkbox]{width:16px;height:16px;flex:0 0 16px;margin:3px 0 0;accent-color:var(--accent)}.terms-consent .muted{font-size:.76rem;margin:5px 0 0 25px}.hero button:disabled{opacity:.48;cursor:not-allowed;filter:grayscale(.25)}
