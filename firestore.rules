@@ -186,7 +186,7 @@ service cloud.firestore {
         )
         && (
           !request.resource.data.diff(resource.data).affectedKeys().hasAny(['legacyPreference'])
-          || request.resource.data.legacyPreference in ['none', 'trusted-circle', ' memorial']
+          || request.resource.data.legacyPreference in ['none', 'remember', 'review']
         )
         && (
           !request.resource.data.diff(resource.data).affectedKeys().hasAny(['updatedAt'])
