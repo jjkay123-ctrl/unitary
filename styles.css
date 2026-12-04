@@ -194,3 +194,49 @@ input:focus,textarea:focus{outline:2px solid color-mix(in srgb,var(--unitary-vio
 
 .username-suggestions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.username-suggestions button{border:1px solid var(--line);border-radius:999px;padding:6px 10px;background:var(--surface)}.username-suggestions button.selected{outline:2px solid var(--unitary-violet)}
 .unitary-feature-hub{margin:24px 0;display:grid;gap:12px}.feature-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.feature-card{padding:16px;display:flex;flex-direction:column;gap:10px;min-width:0}.feature-card h4{margin:0}.feature-card .btn{align-self:flex-start}.feature-list{display:grid;gap:8px;margin-top:6px;max-height:260px;overflow:auto}.feature-entry{padding:10px;border-radius:12px;background:color-mix(in srgb,var(--surface) 86%,#bda9ff);border:1px solid color-mix(in srgb,var(--unitary-violet) 18%,var(--line))}.feature-entry p{margin:5px 0 0;overflow-wrap:anywhere}.feature-entry small{display:block;margin-top:4px}@media(max-width:760px){.feature-grid{grid-template-columns:1fr}.feature-card{padding:14px}}
+
+
+/* Reel layout inspired by the supplied Unitary sketch */
+body.reels-mode #reelsContainer .reel-overlay{
+  padding:calc(22px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) calc(30px + env(safe-area-inset-bottom)) 16px;
+  background:linear-gradient(transparent 48%,rgba(0,0,0,.12) 66%,rgba(0,0,0,.72) 100%);
+}
+body.reels-mode #reelsContainer .reel-info{max-width:calc(100% - 72px);padding:0 8px 6px 2px;pointer-events:auto}
+body.reels-mode #reelsContainer .reel-poster{display:block;margin-bottom:7px}
+body.reels-mode #reelsContainer .reel-poster b{font-size:.98rem;color:#fff}
+body.reels-mode #reelsContainer .reel-info p{max-width:100%;font-size:.9rem;line-height:1.35;color:#fff;text-shadow:0 1px 5px #000}
+body.reels-mode #reelsContainer .reel-rail{flex:0 0 52px;gap:17px;margin:0 0 2px;align-self:flex-end}
+body.reels-mode #reelsContainer .reel-avatar-button{
+  position:relative;display:grid;place-items:center;width:48px;height:48px;min-width:48px;min-height:48px;
+  padding:0;border:2px solid #fff;border-radius:50%;background:#252525;color:#fff;overflow:visible;
+  box-shadow:0 2px 12px #0008;cursor:pointer;
+}
+body.reels-mode #reelsContainer .reel-avatar-button>img{display:block;width:100%;height:100%;border-radius:50%;object-fit:cover}
+body.reels-mode #reelsContainer .reel-avatar-initial{font-size:1.05rem;font-weight:800}
+body.reels-mode #reelsContainer .reel-follow-badge{
+  position:absolute;right:-3px;bottom:-5px;display:grid;place-items:center;width:19px;height:19px;
+  border:2px solid #080808;border-radius:50%;background:#ff3e72;color:#fff;font-size:13px;font-weight:900;line-height:1;
+}
+body.reels-mode #reelsContainer .reel-action{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  width:48px;min-width:48px;min-height:40px;height:auto;padding:1px 0;border:0;border-radius:12px;
+  background:transparent;color:#fff;font-size:1rem;line-height:1;box-shadow:none;backdrop-filter:none;
+}
+body.reels-mode #reelsContainer .reel-action svg{display:block;width:31px;height:31px;overflow:visible;filter:drop-shadow(0 2px 3px #000a)}
+body.reels-mode #reelsContainer .reel-action-count{color:#fff;font-size:.72rem;font-weight:800;line-height:1.05;text-shadow:0 1px 4px #000}
+body.reels-mode #reelsContainer .reel-action.is-heart{color:#ff4268}
+body.reels-mode #reelsContainer .reel-action.is-bookmark{color:#ffd166}
+body.reels-mode #reelsContainer .reel-more>summary{
+  display:grid;place-items:center;width:44px;height:38px;min-width:44px;min-height:38px;
+  border:0;border-radius:12px;background:transparent;color:#fff;font-size:1.7rem;line-height:1;
+  text-shadow:0 2px 5px #000;cursor:pointer;
+}
+body.reels-mode #reelsContainer .reel-download-option{right:48px;bottom:0}
+.saved-reel-item{display:grid;gap:9px}
+.saved-reel-preview{display:block;width:min(100%,320px);max-height:480px;aspect-ratio:9/16;object-fit:contain;background:#080808;border-radius:12px}
+@media(max-width:480px){
+  body.reels-mode #reelsContainer .reel-rail{flex-basis:48px;gap:15px}
+  body.reels-mode #reelsContainer .reel-avatar-button{width:44px;height:44px;min-width:44px;min-height:44px}
+  body.reels-mode #reelsContainer .reel-action{width:44px;min-width:44px}
+  body.reels-mode #reelsContainer .reel-action svg{width:29px;height:29px}
+}
