@@ -448,46 +448,43 @@ service cloud.firestore {
     }
 
     // ------------------------------------------------------------
-    // One-to-one voice/video calls and WebRTC ICE candidates
+    // One-to-one voice/video calls using LiveKit
+    // Firestore stores invitation and call status only. LiveKit carries
+    // audio/video; no WebRTC offer, answer, or ICE data is stored here.
     // ------------------------------------------------------------
     match /calls/{callId} {
+      // Only the caller and intended recipient can read a call document.
       allow read: if signedIn()
         && (resource.data.caller == request.auth.uid
             || resource.data.callee == request.auth.uid);
 
+      // A caller can create a ringing invitation with the fields used by app.js.
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly([
-          'caller', 'callee', 'type', 'status', 'offer', 'createdAt'
+          'caller', 'callee', 'type', 'status', 'createdAt'
         ])
         && request.resource.data.keys().hasAll([
-          'caller', 'callee', 'type', 'status', 'offer', 'createdAt'
+          'caller', 'callee', 'type', 'status', 'createdAt'
         ])
         && request.resource.data.caller == request.auth.uid
         && request.resource.data.callee is string
         && request.resource.data.callee.size() > 0
+        && request.resource.data.callee.size() <= 128
         && request.resource.data.callee != request.auth.uid
         && request.resource.data.type in ['voice', 'video']
         && request.resource.data.status == 'ringing'
-        && request.resource.data.offer is map
-        && request.resource.data.offer.keys().hasOnly(['type', 'sdp'])
-        && request.resource.data.offer.type == 'offer'
-        && request.resource.data.offer.sdp is string
-        && request.resource.data.offer.sdp.size() <= 20000
         && request.resource.data.createdAt is timestamp;
 
+      // The recipient accepts a ringing call by changing only its status.
       allow update: if callParticipant(callId) && (
         (
           resource.data.callee == request.auth.uid
           && resource.data.status == 'ringing'
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['answer', 'status'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
           && request.resource.data.status == 'active'
-          && request.resource.data.answer is map
-          && request.resource.data.answer.keys().hasOnly(['type', 'sdp'])
-          && request.resource.data.answer.type == 'answer'
-          && request.resource.data.answer.sdp is string
-          && request.resource.data.answer.sdp.size() <= 20000
         )
         ||
+        // Only the recipient can decline an incoming ringing call.
         (
           resource.data.callee == request.auth.uid
           && resource.data.status == 'ringing'
@@ -496,8 +493,10 @@ service cloud.firestore {
           && request.resource.data.endedAt is timestamp
         )
         ||
+        // Either participant can end a ringing or active call.
         (
-          (resource.data.caller == request.auth.uid || resource.data.callee == request.auth.uid)
+          (resource.data.caller == request.auth.uid
+            || resource.data.callee == request.auth.uid)
           && resource.data.status in ['ringing', 'active']
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'endedAt'])
           && request.resource.data.status == 'ended'
@@ -505,20 +504,8 @@ service cloud.firestore {
         )
       );
 
+      // Call records cannot be deleted by client applications.
       allow delete: if false;
-
-      match /candidates/{candidateId} {
-        allow read: if callParticipant(callId);
-        allow create: if callParticipant(callId)
-          && request.resource.data.keys().hasOnly(['from', 'candidate', 'createdAt'])
-          && request.resource.data.keys().hasAll(['from', 'candidate', 'createdAt'])
-          && request.resource.data.from == request.auth.uid
-          && request.resource.data.candidate is map
-          && request.resource.data.candidate.candidate is string
-          && request.resource.data.candidate.candidate.size() <= 2000
-          && request.resource.data.createdAt is timestamp;
-        allow update, delete: if false;
-      }
     }
 
     // ------------------------------------------------------------
