@@ -97,11 +97,17 @@
   return tables.createRow({databaseId:CFG.databaseId,tableId:"unitary_documents",rowId,data:row,permissions});
  }
  function compare(v,op,target){
-  if(v&&v.toMillis)v=v.toMillis();if(target&&target[DATE])target=new Date(target[DATE]).getTime();else if(target&&target.toMillis)target=target.toMillis();
-  if(typeof v==="string"&&v.length>19&&v[4]==="-"&&v[7]==="-"&&v.includes("T"))return timestamp(v);
+  if(v&&v.toMillis)v=v.toMillis();
+  if(target&&target[DATE])target=new Date(target[DATE]).getTime();
+  else if(target&&target.toMillis)target=target.toMillis();
+  if(v instanceof Date)v=v.getTime();
+  if(typeof v==="string"&&v.length>19&&v[4]==="-"&&v[7]==="-"&&v.includes("T"))v=new Date(v).getTime();
   if(op==="==")return v===target||String(v)===String(target);
   if(op==="!=")return v!==target;
-  if(op===">")return v>target;if(op===">=")return v>=target;if(op==="<")return v<target;if(op==="<=")return v<=target;
+  if(op===">")return v>target;
+  if(op===">=")return v>=target;
+  if(op==="<")return v<target;
+  if(op==="<=")return v<=target;
   if(op==="array-contains")return Array.isArray(v)&&v.some(x=>String(x)===String(target));
   if(op==="in")return Array.isArray(target)&&target.some(x=>String(x)===String(v));
   return false;
