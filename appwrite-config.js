@@ -30,6 +30,7 @@
   for(let i=0;i<s.length;i++){h1=Math.imul(h1^s.charCodeAt(i),16777619);h2=Math.imul(h2^s.charCodeAt(i),3266489917);}
   return "d"+(h1>>>0).toString(36)+(h2>>>0).toString(36);
  };
+ const hashRowId=(name,id,parentId=null)=>hashId(String(name)+"|"+String(parentId||"")+"|"+String(id));
  const current=()=>window.UNITARY_CURRENT_USER||null;
  const publicCollections=new Set(["usernames","communities","groups","skillExchanges","unitaryPolls"]);
  const privateCollections=new Set(["messages","calls","chats","notifications","saved","timeCapsules","skillExchanges","unitaryPolls","memoryTimeline","trustedCircles"]);
@@ -62,7 +63,7 @@
   async get(){try{return new Snap(this.id,await getDoc(this.name,this.id,this.parentId));}catch(e){if(e.code===404||e.type==="row_not_found")return new Snap(this.id,null);throw e;}}
   async set(data,options={}){const prior=options.merge?await this.get():null;const merged=prior?.exists?mergeData(prior.data(),data):data;return saveDoc(this.name,this.id,merged,this.parentId,!!prior?.exists);}
   async update(data){const prior=await this.get();if(!prior.exists)throw Error("This item no longer exists.");return saveDoc(this.name,this.id,mergeData(prior.data(),data),this.parentId,true);}
-  async delete(){const id=hashId(this.id);return tables.deleteRow({databaseId:CFG.databaseId,tableId:"unitary_documents",rowId:id});}
+  async delete(){const id=hashRowId(this.name,this.id,this.parentId);return tables.deleteRow({databaseId:CFG.databaseId,tableId:"unitary_documents",rowId:id});}
   collection(name){return new CollectionRef(name,this.id);}
   onSnapshot(next,fail){return watch(this.name,this.id,this.parentId,next,fail);}
  }
@@ -87,15 +88,15 @@
   return out;
  }
  async function getDoc(name,id,parentId=null){
-  const row=await tables.getRow({databaseId:CFG.databaseId,tableId:"unitary_documents",rowId:hashId(id)});
+  const row=await tables.getRow({databaseId:CFG.databaseId,tableId:"unitary_documents",rowId:hashRowId(name,id,parentId)});
   if(row.collectionName!==name||String(row.parentId||"")!==String(parentId?hashId(parentId):""))throw Object.assign(new Error("Row not found"),{code:404});
   const stored=JSON.parse(row.payload||"{}");
   return stored.data||stored;
  }
  async function saveDoc(name,id,data,parentId=null,update=false){
   const safe=mergeData({},data||{}),owner=safe.uid||safe.userId||safe.ownerId||safe.from||safe.caller||safe.authorId||current()?.$id||"";
-  const rowId=hashId(id),payload=JSON.stringify(convertIn(safe)),permissions=await permissionsFor(name,safe,parentId);
-  const row={collectionName:name,firestoreId:hashId(id),parentId:parentId?hashId(parentId):null,ownerId:owner||null,visibility:publicCollections.has(name)?"public":"private",payload:JSON.stringify({__id:String(id),data:JSON.parse(payload)}),createdAt:(safe.createdAt?.[DATE]||safe.createdAt||new Date().toISOString())};
+  const rowId=hashRowId(name,id,parentId),payload=JSON.stringify(convertIn(safe)),permissions=await permissionsFor(name,safe,parentId);
+  const row={collectionName:name,firestoreId:rowId,parentId:parentId?hashId(parentId):null,ownerId:owner||null,visibility:publicCollections.has(name)?"public":"private",payload:JSON.stringify({__id:String(id),data:JSON.parse(payload)}),createdAt:(safe.createdAt?.[DATE]||safe.createdAt||new Date().toISOString())};
   if(update)return tables.updateRow({databaseId:CFG.databaseId,tableId:"unitary_documents",rowId,data:row,permissions});
   return tables.createRow({databaseId:CFG.databaseId,tableId:"unitary_documents",rowId,data:row,permissions});
  }
