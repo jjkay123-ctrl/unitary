@@ -20,7 +20,7 @@
  const convertOut=v=>{
   if(Array.isArray(v))return v.map(convertOut);
   if(v&&typeof v==="object"){const o={};Object.keys(v).forEach(k=>o[k]=convertOut(v[k]));return o;}
-  if(typeof v==="string"&&/^\\d{4}-\\d\\d-\\d\\dT/.test(v))return timestamp(v);
+  if(typeof v==="string"&&v.length>19&&v[4]==="-"&&v[7]==="-"&&v.includes("T"))return timestamp(v);
   return v;
  };
  const hashId=s=>{
@@ -98,7 +98,7 @@
  }
  function compare(v,op,target){
   if(v&&v.toMillis)v=v.toMillis();if(target&&target[DATE])target=new Date(target[DATE]).getTime();else if(target&&target.toMillis)target=target.toMillis();
-  if(v instanceof Date)v=v.getTime();if(typeof v==="string"&&/^\\d{4}-\\d\\d-\\d\\dT/.test(v))v=new Date(v).getTime();
+  if(typeof v==="string"&&v.length>19&&v[4]==="-"&&v[7]==="-"&&v.includes("T"))return timestamp(v);
   if(op==="==")return v===target||String(v)===String(target);
   if(op==="!=")return v!==target;
   if(op===">")return v>target;if(op===">=")return v>=target;if(op==="<")return v<target;if(op==="<=")return v<=target;
@@ -165,7 +165,7 @@
  window.UNITARY_SAVE_DOC=saveDoc;
  window.UNITARY_MEDIA_URL=async ref=>{
   if(!ref)return "";
-  if(/^https?:\\/\\//i.test(ref))return ref;
+  if(ref.startsWith("https://")||ref.startsWith("http://"))return ref;
   const parts=String(ref).split("/");
   if(parts[0]!=="unitary_media"||!parts[1])throw new Error("Unknown media reference.");
   return storage.getFileView({bucketId:CFG.bucketId,fileId:parts[1]}).toString();
