@@ -3,7 +3,7 @@ on:
   push:
     branches: [appwrite-rebuild]
   pull_request:
-    branches: [appwrite-rebuild]
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -23,7 +23,7 @@ jobs:
           node scripts/check-appwrite.js
       - name: Check no active Firebase or Supabase client references
         run: |
-          if grep -En 'firebase\\.(auth|firestore)|firebase-functions|firebaseapp\\.com|supabase\\.co|createClient\\(' app.js appwrite-config.js index.html; then
+          if grep -En 'firebase\.(auth|firestore)|firebase-functions|firebaseapp\.com|supabase\.co|createClient\(' app.js appwrite-config.js index.html; then
             echo "Legacy backend reference found."
             exit 1
           fi
