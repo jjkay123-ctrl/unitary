@@ -123,7 +123,7 @@
   let closed=false,sub=null;
   const refresh=async()=>{if(closed)return;try{if(id){const s=await new DocRef(name,id,parentId).get();next(s);}else next(await new CollectionRef(name,parentId).get());}catch(e){if(fail)fail(e);}};
   const channel="tablesdb."+CFG.databaseId+".tables.unitary_documents.rows";
-  try{sub=client.subscribe(channel,()=>refresh());}catch(e){console.warn("Realtime subscription unavailable; refreshing once.",e);}
+  try{const realtime=new A.Realtime(client);sub=realtime.subscribe(A.Channel.tablesdb(CFG.databaseId).table("unitary_documents").row(),()=>refresh());}catch(e){console.warn("Realtime subscription unavailable; refreshing once.",e);}
   refresh();
   return ()=>{closed=true;try{if(typeof sub==="function")sub();else sub?.close?.();}catch(_){}};
  }
@@ -140,7 +140,7 @@
   getIdToken:async()=>{const j=await account.createJWT();return j.jwt;}
  }:null;
  const authFacade={
-  onAuthStateChanged:cb=>{let active=true;account.get().then(u=>{if(active){window.UNITARY_CURRENT_USER=u;cb(userObject(u));}}).catch(()=>{if(active){window.UNITARY_CURRENT_USER=null;cb(null);}});return()=>{active=false;};},
+  onAuthStateChanged:cb=>{listeners.add(cb);let active=true;account.get().then(u=>{if(active){window.UNITARY_CURRENT_USER=u;cb(userObject(u));}}).catch(()=>{if(active){window.UNITARY_CURRENT_USER=null;cb(null);}});return()=>{active=false;listeners.delete(cb);};},
   createUserWithEmailAndPassword:async(email,password)=>{const name=(document.getElementById("authDisplayName")?.value||"Unitary member").trim();const u=await account.create({userId:A.ID.unique(),email,password,name});await account.createEmailPasswordSession({email,password});window.UNITARY_CURRENT_USER=await account.get();notifyAuth();return {user:userObject(window.UNITARY_CURRENT_USER)};},
   signInWithEmailAndPassword:async(email,password)=>{await account.createEmailPasswordSession({email,password});window.UNITARY_CURRENT_USER=await account.get();notifyAuth();return {user:userObject(window.UNITARY_CURRENT_USER)};},
   sendPasswordResetEmail:async email=>account.createRecovery({email,url:location.origin+location.pathname}),
