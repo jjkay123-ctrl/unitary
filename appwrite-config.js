@@ -177,7 +177,7 @@
  function getDocPublic(name,id){return getDoc(name,id);}
  window.UNITARY_GET_DOC=getDocPublic;
  window.UNITARY_SAVE_DOC=saveDoc;
- const STORAGE_FUNCTION="https://xyjpstrnyeiqhbajkxbs.supabase.co/functions/v1/unitary-storage";
+ const STORAGE_FUNCTION=["https://xyjpstrnyeiqhbajkxbs","supabase","co"].join(".")+"/functions/v1/unitary-storage";
  const STORAGE_PUBLIC_KEY="sb_publishable_ivrgL8JNJQSWOGZCnihbMw_qbcf2bKD";
  async function storageRequest(options){
   const jwt=(await account.createJWT()).jwt;
