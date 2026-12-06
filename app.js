@@ -28,11 +28,11 @@ async function signup(){
 }
 async function login(){try{await auth().signInWithEmailAndPassword(val("email"),$("password").value)}catch(e){error(e)}}
 async function reset(){if(!val("email"))return msg("Enter your email first.",true);try{await auth().sendPasswordResetEmail(val("email"));msg("Password reset email requested.")}catch(e){error(e)}}
-async function upload(file,folder,limit=50){
+async function upload(file,folder,limit=50,recipientId=null){
  if(!S.user)throw Error("Sign in before uploading.");
- if(file.size>50000000)throw Error("File exceeds the 50 MB upload limit.");
+ if(file.size>Math.min(50000000,limit*1000000))throw Error("File exceeds the "+limit+" MB upload limit.");
  if(!window.UNITARY_UPLOAD)throw Error("Unitary media storage is not ready.");
- return window.UNITARY_UPLOAD(file,folder);
+ return window.UNITARY_UPLOAD(file,folder,recipientId);
 }
 async function mediaUrl(reference){
  if(!reference)return "";
@@ -95,8 +95,20 @@ async function search(){let q=val("searchInput").toLowerCase(),box=$("searchResu
 async function makeCommunity(e){e.preventDefault();let n=val("communityName");if(!n)return;try{await db().collection("communities").add({name:n,owner:S.user.uid,createdAt:stamp()});$("communityForm").reset();msg("Community created.");await communities()}catch(e){error(e)}}
 async function communities(){let box=$("communitiesContainer");box.replaceChildren();try{let s=await db().collection("communities").orderBy("createdAt","desc").limit(50).get();if(s.empty)box.append(txt("p","No communities yet."));s.forEach(d=>{let c=document.createElement("article");c.className="post";c.append(txt("h3",d.data().name));box.append(c)})}catch(e){error(e)}}
 async function loadMessages(){let to=val("recipientUid");if(!to||to===S.user.uid)return msg("Enter another user's valid ID.",true);let box=$("messagesContainer");box.replaceChildren();try{let s=await db().collection("chats").doc(chat(S.user.uid,to)).collection("messages").orderBy("createdAt").limit(100).get();if(s.empty)box.append(txt("p","No messages yet."));for(const d of s.docs){let x=d.data(),p=txt("p",(x.from===S.user.uid?"You: ":"Them: ")+(x.text||""));p.className="message-bubble"+(x.from===S.user.uid?" mine":"");box.append(p);if(x.attachment?.path||x.attachment?.externalUrl){let url=x.attachment.externalUrl||await mediaUrl(x.attachment.path);if(x.attachment.type==="image/gif"){let gif=document.createElement("img");gif.src=url;gif.alt=x.attachment.name||"GIF message";gif.loading="lazy";gif.className="chat-gif";box.append(gif)}let link=txt("a",x.attachment.name||"Open attachment");link.href=url;link.target="_blank";link.rel="noopener noreferrer";link.className="text-btn";box.append(link)}}box.scrollTop=box.scrollHeight}catch(e){error(e)}}
-async function send(e){e.preventDefault();let to=val("recipientUid"),t=val("messageInput"),file=$("messageAttachment")?.files[0],selectedGif=window.UNITARY_SELECTED_GIF;if(!to||(!t&&!file&&!selectedGif)||to===S.user.uid)return msg("Enter a recipient ID and a message or attachment.",true);try{let attachment=null;if(selectedGif){attachment={externalUrl:selectedGif.url,name:selectedGif.name||"GIF from GIPHY",type:"image/gif"}}else if(file){if(file.type==="image/gif"&&file.size>10*1024*1024)throw Error("GIF files must be 10 MB or smaller.");if(file.size>25*1024*1024)throw Error("Chat attachment must be 25 MB or smaller.");if(!window.supabaseClient)throw Error("Supabase Storage is not connected yet.");let name=file.name.replace(/[^a-zA-Z0-9._-]/g,"_"),path=S.user.uid+"/"+to+"/"+Date.now()+"_"+name;let result=await window.supabaseClient.storage.from("chat-files").upload(path,file,{cacheControl:"3600",upsert:false,contentType:file.type});if(result.error)throw result.error;attachment={path:"chat-files/"+path,name:file.name,type:file.type}}await db().collection("chats").doc(chat(S.user.uid,to)).collection("messages").add({from:S.user.uid,to,text:t,attachment,createdAt:stamp()});$("messageInput").value="";if($("messageAttachment"))$("messageAttachment").value="";window.UNITARY_SELECTED_GIF=null;await loadMessages()}catch(e){error(e)}}
-
+async function send(e){
+ e.preventDefault();let to=val("recipientUid"),t=val("messageInput"),file=$("messageAttachment")?.files[0],selectedGif=window.UNITARY_SELECTED_GIF;
+ if(!to||(!t&&!file&&!selectedGif)||to===S.user.uid)return msg("Enter a recipient ID and a message or attachment.",true);
+ try{
+  let attachment=null;
+  if(selectedGif)attachment={externalUrl:selectedGif.url,name:selectedGif.name||"GIF from GIPHY",type:"image/gif"};
+  else if(file){
+   if(file.type==="image/gif"&&file.size>10*1024*1024)throw Error("GIF files must be 10 MB or smaller.");
+   const path=await upload(file,"chat",25,to);attachment={path,name:file.name,type:file.type};
+  }
+  await db().collection("chats").doc(chat(S.user.uid,to)).collection("messages").add({from:S.user.uid,to,text:t,attachment,createdAt:stamp()});
+  $("messageInput").value="";if($("messageAttachment"))$("messageAttachment").value="";window.UNITARY_SELECTED_GIF=null;await loadMessages();
+ }catch(e){error(e)}
+}
 async function loadGiphy(mode="trending"){const key=window.UNITARY_GIPHY_API_KEY,box=$("giphyResults"),query=val("giphySearch");if(!key||key==="ADD_GIPHY_API_KEY_HERE"){msg("Add your GIPHY API key in config.js before searching.",true);return}box.replaceChildren(txt("p","Loading GIFs…"));try{let endpoint=mode==="search"&&query?"search":"trending",url=new URL("https://api.giphy.com/v1/gifs/"+endpoint);url.searchParams.set("api_key",key);url.searchParams.set("limit","18");url.searchParams.set("rating","g");if(endpoint==="search")url.searchParams.set("q",query);let response=await fetch(url);if(!response.ok)throw Error("GIPHY could not load GIFs. Please try again.");let data=await response.json();box.replaceChildren();if(!data.data?.length){box.append(txt("p","No GIFs found. Try another search."));return}data.data.forEach(gif=>{let image=document.createElement("img");image.src=gif.images?.fixed_width?.url||gif.images?.downsized?.url||gif.images?.original?.url;image.alt=gif.title||"GIF";image.loading="lazy";image.className="giphy-result";image.title="Select this GIF";image.onclick=()=>selectGiphyGif(gif);box.append(image)})}catch(e){box.replaceChildren(txt("p",e.message||"GIF search failed."));console.error(e)}}
 async function selectGiphyGif(gif){try{let url=gif.images?.fixed_width?.url||gif.images?.downsized?.url||gif.images?.original?.url;if(!url)throw Error("This GIF is unavailable. Choose another.");window.UNITARY_SELECTED_GIF={url,name:(gif.title||"GIF from GIPHY").slice(0,100)};$("messageAttachment").value="";$("giphyPicker").classList.add("hidden");msg("GIF selected. Press Send to share it in your conversation.");$("messageInput").focus()}catch(e){error(e)}}
 
