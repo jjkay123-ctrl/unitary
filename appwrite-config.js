@@ -31,7 +31,7 @@
   return "d"+(h1>>>0).toString(36)+(h2>>>0).toString(36);
  };
  const current=()=>window.UNITARY_CURRENT_USER||null;
- const publicCollections=new Set(["users","usernames","posts","reels","statuses","comments","replies","communities","groups","group_members"]);
+ const publicCollections=new Set(["users","usernames","posts","reels","statuses","comments","replies","communities","groups","group_members","skillExchanges","unitaryPolls"]);
  const privateCollections=new Set(["messages","calls","chats","notifications","saved","timeCapsules","skillExchanges","unitaryPolls","memoryTimeline","trustedCircles"]);
  const roleUser=id=>id&&A.Role.user(String(id));
  async function permissionsFor(name,data,parentId){
