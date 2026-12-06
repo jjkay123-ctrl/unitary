@@ -357,3 +357,32 @@ body.reels-mode .reels-bottom-nav{flex:0 0 60px;height:60px;min-height:60px;box-
  body.reels-mode .reels-topbar{flex-basis:52px;height:52px;min-height:52px}
  body.reels-mode .reels-bottom-nav{flex-basis:60px;height:60px;min-height:60px}
 }
+
+/* Reels action rail placement: creator avatar and engagement controls stacked on the right */
+body.reels-mode #reelsContainer .reel-overlay{display:block}
+body.reels-mode #reelsContainer .reel-rail{
+ position:absolute;z-index:4;right:calc(10px + env(safe-area-inset-right,0px));
+ bottom:calc(92px + env(safe-area-inset-bottom,0px));
+ display:flex;flex-direction:column;align-items:center;justify-content:flex-end;
+ width:50px;gap:15px;margin:0;padding:0;flex:none;align-self:auto;pointer-events:auto;
+}
+body.reels-mode #reelsContainer .reel-avatar-button{flex:0 0 48px;width:48px;height:48px;min-width:48px;min-height:48px;margin-bottom:5px}
+body.reels-mode #reelsContainer .reel-action{
+ flex:0 0 auto;width:50px;min-width:50px;min-height:48px;height:auto;
+ display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+ padding:0;background:transparent;border:0;border-radius:10px;color:#fff;
+}
+body.reels-mode #reelsContainer .reel-action svg{width:32px;height:32px}
+body.reels-mode #reelsContainer .reel-action-count{font-size:.75rem;line-height:1.1;font-weight:800}
+body.reels-mode #reelsContainer .reel-more{width:50px;display:flex;justify-content:center}
+body.reels-mode #reelsContainer .reel-more>summary{width:48px;height:42px;min-width:48px;min-height:42px}
+body.reels-mode #reelsContainer .reel-info{
+ position:absolute;left:16px;right:76px;bottom:calc(22px + env(safe-area-inset-bottom,0px));
+ max-width:none;padding:0 0 4px 0;pointer-events:auto;
+}
+@media(max-height:650px){
+ body.reels-mode #reelsContainer .reel-rail{bottom:calc(76px + env(safe-area-inset-bottom,0px));gap:9px}
+ body.reels-mode #reelsContainer .reel-avatar-button{width:42px;height:42px;min-width:42px;min-height:42px;flex-basis:42px}
+ body.reels-mode #reelsContainer .reel-action{min-height:42px}
+ body.reels-mode #reelsContainer .reel-action svg{width:28px;height:28px}
+}
