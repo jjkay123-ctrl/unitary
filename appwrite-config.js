@@ -127,7 +127,7 @@
  }
  function watch(name,id,parentId,next,fail,filters=[],sort=null,max=100){
   let closed=false,sub=null;
-  const refresh=async()=>{if(closed)return;try{if(id){const s=await new DocRef(name,id,parentId).get();next(s);}else next(await new CollectionRef(name,parentId).get());}catch(e){if(fail)fail(e);}};
+  const refresh=async()=>{if(closed)return;try{if(id){const s=await new DocRef(name,id,parentId).get();next(s);}else{const q=new CollectionRef(name,parentId);q.filters=filters;q.sort=sort;q.max=max;next(await q.get());}}catch(e){if(fail)fail(e);}};
   const channel="tablesdb."+CFG.databaseId+".tables.unitary_documents.rows";
   try{const realtime=new A.Realtime(client);sub=realtime.subscribe(A.Channel.tablesdb(CFG.databaseId).table("unitary_documents").row(),()=>refresh());}catch(e){console.warn("Realtime subscription unavailable; refreshing once.",e);}
   refresh();
@@ -178,7 +178,7 @@
  };
  window.UNITARY_UPLOAD=async(file,folder)=>{
   const uid=window.UNITARY_CURRENT_USER?.$id;if(!uid)throw new Error("Sign in before uploading.");
-  const perms=[A.Permission.read(A.Role.any()),A.Permission.update(A.Role.user(uid)),A.Permission.delete(A.Role.user(uid))];
+  const perms=[A.Permission.read(["profiles","posts","reels"].includes(folder)?A.Role.any():A.Role.user(uid)),A.Permission.update(A.Role.user(uid)),A.Permission.delete(A.Role.user(uid))];
   const fileObj=await storage.createFile({bucketId:CFG.bucketId,fileId:A.ID.unique(),file,permissions:perms});
   return "unitary_media/"+fileObj.$id;
  };
