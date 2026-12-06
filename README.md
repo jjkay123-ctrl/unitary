@@ -17,13 +17,13 @@ The Appwrite database has initial tables for profiles, posts, comments, likes, f
 
 - This is a clean start. Existing Firebase accounts and data are left in the old Firebase project; they are not imported or deleted.
 - The existing Supabase project, its buckets, files, records, and policies are left untouched.
-- New uploads in this rebuild go to the new Appwrite Storage bucket. Old Supabase media is not automatically copied.
+- New uploads in this rebuild go to the new Appwrite Storage bucket. Authenticated users can create files; file-level security remains enabled and each upload receives explicit read/update/delete permissions. Old Supabase media is not automatically copied.
 - The current production website remains on the existing deployment until the Appwrite branch has been tested and approved.
 
 ## Current implementation notes
 
-- Email/password registration and login are wired to Appwrite.
-- User profiles and social features are still being adapted through the Appwrite data adapter. This adapter is not yet fully verified.
+- Email/password registration and login are wired to Appwrite, with verification-email sending and verification-link handling added.
+- The Appwrite data adapter scopes document IDs by collection and parent, and private profile rows are not granted public read access. The adapter and all social flows still require runtime verification.
 - Google sign-in is hidden until an Appwrite Google OAuth provider is configured.
 - Old Firebase-style calls in the browser app have been renamed to a neutral Unitary compatibility interface; this does not connect to Firebase.
 - No Firebase Functions integration remains in the rebuild code. The Appwrite project currently has zero Functions deployed; do not assume any server-side call service exists.
