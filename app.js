@@ -269,17 +269,8 @@ function setCallStatus(t){if($("callStatus"))$("callStatus").textContent=t}
 let liveKitRoom=null;
 let liveKitModulePromise=null;
 function getLiveKit(){if(!liveKitModulePromise)liveKitModulePromise=import("https://esm.sh/livekit-client@2.9.6");return liveKitModulePromise}
-async function getLiveKitToken(id){
- const firebaseToken=await S.user.getIdToken(true);
- const response=await fetch("https://xyjpstrnyeiqhbajkxbs.supabase.co/functions/v1/livekit-token",{
-  method:"POST",
-  headers:{"Authorization":"Bearer "+firebaseToken,"Content-Type":"application/json"},
-  body:JSON.stringify({callId:id})
- });
- const data=await response.json().catch(()=>({}));
- if(!response.ok)throw Error(data.error||"Could not securely join the call.");
- if(!data.token||!data.serverUrl||!data.roomName)throw Error("The calling service returned an incomplete response.");
- return data;
+async function getLiveKitToken(){
+ throw new Error("Voice and video calls are temporarily unavailable while the secure calling service is rebuilt for Appwrite. Messaging and other features can still be used.");
 }
 function attachLiveKitTrack(track,publication,participant){
  const element=track.attach();
