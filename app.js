@@ -22,11 +22,14 @@ async function signup(){
   await claimUsername(r.user.uid,u);
   await r.user.updateProfile({displayName:n});
   await db().collection("users").doc(r.user.uid).set({uid:r.user.uid,displayName:n,username:u,bio:"",photoURL:"",createdAt:stamp()});
-  try{await r.user.sendEmailVerification();msg("Account created. Your username is @"+u+". Please check your email for verification.")}
-  catch(e){msg("Account created as @"+u+". Email verification could not be sent yet; you can still sign in.",true)}
+  let verificationSent=false;
+  try{await r.user.sendEmailVerification();verificationSent=true}catch(e){console.warn("Verification email could not be sent.",e)}
+  await auth().signOut();
+  page("authSection");mode("login");
+  msg(verificationSent?"Account created as @"+u+". Verify your email using the link we sent, then log in.":"Account created as @"+u+", but the verification email could not be sent. Please contact support before trying to log in.",!verificationSent)
  }catch(e){error(e)}
 }
-async function login(){try{await auth().signInWithEmailAndPassword(val("email"),$("password").value)}catch(e){error(e)}}
+async function login(){try{const result=await auth().signInWithEmailAndPassword(val("email"),$("password").value);if(!result.user.emailVerified){await auth().signOut();throw Error("Please verify your email using the link we sent before logging in.")}}catch(e){error(e)}}
 async function reset(){if(!val("email"))return msg("Enter your email first.",true);try{await auth().sendPasswordResetEmail(val("email"));msg("Password reset email requested.")}catch(e){error(e)}}
 async function upload(file,folder,limit=50,recipientId=null){
  if(!S.user)throw Error("Sign in before uploading.");
