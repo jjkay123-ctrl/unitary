@@ -126,12 +126,12 @@
   return filtered.slice(0,max).map(x=>new Snap(x.id,x.data));
  }
  function watch(name,id,parentId,next,fail,filters=[],sort=null,max=100){
-  let closed=false,sub=null;
+  let closed=false,sub=null,realtime=null;
   const refresh=async()=>{if(closed)return;try{if(id){const s=await new DocRef(name,id,parentId).get();next(s);}else{const q=new CollectionRef(name,parentId);q.filters=filters;q.sort=sort;q.max=max;next(await q.get());}}catch(e){if(fail)fail(e);}};
   const channel="tablesdb."+CFG.databaseId+".tables.unitary_documents.rows";
-  try{const realtime=new A.Realtime(client);sub=realtime.subscribe(A.Channel.tablesdb(CFG.databaseId).table("unitary_documents").row(),()=>refresh());}catch(e){console.warn("Realtime subscription unavailable; refreshing once.",e);}
+  try{realtime=new A.Realtime(client);Promise.resolve(realtime.subscribe(A.Channel.tablesdb(CFG.databaseId).table("unitary_documents").row(),()=>refresh())).then(value=>{sub=value;if(closed){try{sub?.close?.();}catch(_){}}}).catch(e=>console.warn("Realtime subscription unavailable.",e));}catch(e){console.warn("Realtime subscription unavailable; using initial load only.",e);}
   refresh();
-  return ()=>{closed=true;try{if(typeof sub==="function")sub();else sub?.close?.();}catch(_){}};
+  return ()=>{closed=true;try{if(typeof sub==="function")sub();else if(sub?.close)sub.close();else if(sub?.unsubscribe)sub.unsubscribe();}catch(_){}};
  }
  const dbFacade={
   collection:name=>new CollectionRef(name),
