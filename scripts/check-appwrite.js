@@ -6,13 +6,14 @@ for (const file of files) {
 const html = fs.readFileSync("index.html", "utf8");
 const app = fs.readFileSync("app.js", "utf8");
 const config = fs.readFileSync("appwrite-config.js", "utf8");
+const calls = fs.readFileSync("group-calls.js", "utf8");
 if (!html.includes("appwrite-config.js") || !html.includes("app.js")) {
   throw new Error("Appwrite client scripts are not both loaded.");
 }
 for (const token of ["6b15246600225c07055d", "unitary_main", "unitary_media"]) {
   if (!config.includes(token)) throw new Error(`Missing Appwrite setting: ${token}`);
 }
-const browserCode = app + "\n" + config + "\n" + html;
+const browserCode = app + "\n" + config + "\n" + html + "\n" + calls;
 const forbidden = [/firebase\.(auth|firestore)/i, /firebase-functions/i, /firebaseapp\.com/i, /supabase\.co/i, /service_role/i];
 for (const pattern of forbidden) {
   if (pattern.test(browserCode)) throw new Error(`Legacy or privileged backend reference found: ${pattern}`);
@@ -27,5 +28,7 @@ if (!app.includes("updateEmailVerification") || !app.includes("updateRecovery") 
   throw new Error("Email verification or recovery callback handling is missing.");
 }
 if (!app.includes("await auth().signOut();")) throw new Error("New accounts must sign out until email verification is completed.");
-if (!app.includes("claimDisplayName") || !app.includes("at least 12 characters") || !app.includes("Continue with Google")) throw new Error("Unique display name, strong password, or Google sign-in UI missing.");
+if (!app.includes("claimDisplayName") || !app.includes("await claimDisplayName(r.user.uid,n)") || !app.includes("strongPassword(newPassword)") || !app.includes("Continue with Google")) throw new Error("Unique display name, strong password, or Google sign-in UI missing.");
+if (/supabase\\.co/i.test(calls)) throw new Error("Legacy Supabase calling endpoint remains in the rebuild.");
+if (!calls.includes("secure Appwrite calling service")) throw new Error("Calling placeholder must explain that calls are disabled until secured.");
 console.log("Static Appwrite auth and security checks passed.");
