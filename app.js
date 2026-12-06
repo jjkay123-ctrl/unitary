@@ -9,12 +9,28 @@ async function claimUsername(uid,username,oldUsername=""){const next=username.to
 function usernameIdeas(){const base=(val("authDisplayName")||"member").toLowerCase().replace(/[^a-z0-9]/g,"").slice(0,12)||"member";const ideas=[base+"_24",base+"_official",base+"_2026","the_"+base].map(x=>x.slice(0,24));const box=$("usernameSuggestions");if(!box)return;box.replaceChildren();ideas.forEach(name=>{const b=safeButton("@"+name,()=>{$("signupUsername").value=name;box.querySelectorAll("button").forEach(x=>x.classList.remove("selected"));b.classList.add("selected")},"text-btn small");box.append(b)})}
 async function ensureGoogleProfile(user){const ref=db().collection("users").doc(user.uid),snap=await ref.get();if(snap.exists)return;const displayName=(user.displayName||user.email?.split("@")[0]||"Unitary member").trim().slice(0,50);const base=(user.email?.split("@")[0]||displayName).toLowerCase().replace(/[^a-z0-9]/g,"").slice(0,12)||"member";let username="";for(let i=0;i<8;i++){const suffix=(i===0?"_"+user.uid.slice(0,6):"_"+user.uid.slice(0,4)+(i+1));const candidate=(base.slice(0,24-suffix.length)+suffix).slice(0,24);try{username=await claimUsername(user.uid,candidate);break}catch(e){if(!/taken|already in use/i.test(e.message||""))throw e}}if(!username)throw Error("Your Google account was verified, but we could not create an available Unitary username. Please contact support.");await ref.set({uid:user.uid,displayName,username,bio:"",photoURL:user.photoURL||"",createdAt:stamp(),authProvider:"google"},{merge:true});}
 async function googleAuth(){const button=$("googleAuthBtn");button.disabled=true;msg("Connecting to Google…");try{const provider=new firebase.auth.GoogleAuthProvider();provider.setCustomParameters({prompt:"select_account"});const result=await auth().signInWithPopup(provider);await ensureGoogleProfile(result.user);await profile();msg("Google sign-in successful. Welcome to Unitary.");}catch(e){if(e.code==="auth/popup-blocked"||e.code==="auth/operation-not-supported-in-this-environment"){try{await auth().signInWithRedirect(new firebase.auth.GoogleAuthProvider());return}catch(redirectError){error(redirectError)}}else if(e.code!=="auth/popup-closed-by-user"&&e.code!=="auth/cancelled-popup-request"){error(e)}else{msg("Google sign-in was cancelled.",true)}}finally{button.disabled=false}}
-async function signup(){let n=val("authDisplayName"),u=val("signupUsername").toLowerCase(),p=$("password").value;if(n.length<2||p.length<8||p!==$("confirmPassword").value){msg("Enter your name, use at least 8 password characters and make both passwords match.",true);return}if(!/^[a-z0-9_]{3,24}$/.test(u)){msg("Choose a username with 3–24 letters, numbers or underscores.",true);return}let r=null;try{r=await auth().createUserWithEmailAndPassword(val("email"),p);await claimUsername(r.user.uid,u);await r.user.updateProfile({displayName:n});await db().collection("users").doc(r.user.uid).set({uid:r.user.uid,displayName:n,username:u,bio:"",photoURL:"",createdAt:stamp()});try{await r.user.sendEmailVerification();msg("Account created. Your unique username is @"+u+". Verification email requested.")}catch(e){msg("Account created as @"+u+". Email verification could not be sent; check Firebase email settings.")}}catch(e){if(r?.user){try{await r.user.delete()}catch(cleanupError){console.warn("Could not roll back account after username reservation failed.",cleanupError)}}error(e)}}
+async function signup(){
+ let n=val("authDisplayName"),u=val("signupUsername").toLowerCase(),p=$("password").value;
+ if(n.length<2||p.length<8||p!==$("confirmPassword").value){msg("Enter your name, use at least 8 password characters and make both passwords match.",true);return}
+ if(!/^[a-z0-9_]{3,24}$/.test(u)){msg("Choose a username with 3–24 letters, numbers or underscores.",true);return}
+ let r=null;
+ try{
+  const reserved=await db().collection("usernames").doc(u).get();
+  const existing=await db().collection("users").where("username","==",u).get();
+  if(reserved.exists||existing.docs.length)throw Error("That username is already taken. Please choose another.");
+  r=await auth().createUserWithEmailAndPassword(val("email"),p);
+  await claimUsername(r.user.uid,u);
+  await r.user.updateProfile({displayName:n});
+  await db().collection("users").doc(r.user.uid).set({uid:r.user.uid,displayName:n,username:u,bio:"",photoURL:"",createdAt:stamp()});
+  try{await r.user.sendEmailVerification();msg("Account created. Your username is @"+u+". Please check your email for verification.")}
+  catch(e){msg("Account created as @"+u+". Email verification could not be sent yet; you can still sign in.",true)}
+ }catch(e){error(e)}
+}
 async function login(){try{await auth().signInWithEmailAndPassword(val("email"),$("password").value)}catch(e){error(e)}}
 async function reset(){if(!val("email"))return msg("Enter your email first.",true);try{await auth().sendPasswordResetEmail(val("email"));msg("Password reset email requested.")}catch(e){error(e)}}
 async function upload(file,folder,limit=50){
  if(!S.user)throw Error("Sign in before uploading.");
- if(file.size>limit*1024*1024)throw Error("File exceeds "+limit+" MB.");
+ if(file.size>50000000)throw Error("File exceeds the 50 MB upload limit.");
  if(!window.UNITARY_UPLOAD)throw Error("Unitary media storage is not ready.");
  return window.UNITARY_UPLOAD(file,folder);
 }
