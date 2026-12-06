@@ -29,6 +29,7 @@ if (!app.includes("updateEmailVerification") || !app.includes("updateRecovery") 
 }
 if (!app.includes("await auth().signOut();")) throw new Error("New accounts must sign out until email verification is completed.");
 if (!app.includes("claimDisplayName") || !app.includes("await claimDisplayName(r.user.uid,n)") || !app.includes("strongPassword(newPassword)") || !app.includes("Continue with Google")) throw new Error("Unique display name, strong password, or Google sign-in UI missing.");
+if (!app.includes("p.length>=8") || app.includes("p.length>=12") || !app.includes("at least 8 characters") || !html.includes('minlength="8"')) throw new Error("Password minimum must remain 8 characters for signup and recovery.");
 if (!config.includes('"display_names"') || !config.includes('"group_members"') || !config.includes('"follows"') || !config.includes('"community_members"') || !config.includes('["comments","replies"].includes(name)?visibility==="public"')) throw new Error("Public registry, social interaction, or membership reads are not configured.");
 if (!config.includes("await Promise.all(writes)")) throw new Error("Compatibility transaction writes must be awaited.");
 if (calls.includes("supabase.co")) throw new Error("Legacy Supabase calling endpoint remains in the rebuild.");
