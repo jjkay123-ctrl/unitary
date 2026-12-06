@@ -31,12 +31,14 @@
   return "d"+(h1>>>0).toString(36)+(h2>>>0).toString(36);
  };
  const current=()=>window.UNITARY_CURRENT_USER||null;
- const publicCollections=new Set(["users","usernames","posts","reels","statuses","comments","replies","communities","groups","group_members","skillExchanges","unitaryPolls","likes"]);
+ const publicCollections=new Set(["usernames","communities","groups","skillExchanges","unitaryPolls"]);
  const privateCollections=new Set(["messages","calls","chats","notifications","saved","timeCapsules","skillExchanges","unitaryPolls","memoryTimeline","trustedCircles"]);
  const roleUser=id=>id&&A.Role.user(String(id));
  async function permissionsFor(name,data,parentId){
   const perms=[],owner=data.uid||data.userId||data.ownerId||data.from||data.caller||data.authorId||current()?.$id;
-  if(publicCollections.has(name))perms.push(A.Permission.read(A.Role.any()));
+  const visibility=String(data.visibility||"public").toLowerCase();
+  const publicRow=name==="users"?data.isPrivate!==true:["posts","reels","statuses"].includes(name)?visibility==="public":publicCollections.has(name);
+  if(publicRow)perms.push(A.Permission.read(A.Role.any()));
   else if(owner)perms.push(A.Permission.read(roleUser(owner)));
   const people=new Set([owner,data.to,data.recipientId,data.callee,data.caller,...(Array.isArray(data.participants)?data.participants:[]),...(Array.isArray(data.participantIds)?data.participantIds:[])].filter(Boolean).map(String));
   if(name==="messages"&&parentId){
@@ -143,6 +145,7 @@
  };
  const userObject=u=>u?{
   uid:u.$id,displayName:u.name||"",email:u.email||"",photoURL:"",
+  sendEmailVerification:async()=>account.createEmailVerification({url:location.origin+location.pathname}),
   updateProfile:async p=>{if(p.displayName)await account.updateName({name:p.displayName});},
   getIdToken:async()=>{const j=await account.createJWT();return j.jwt;}
  }:null;
