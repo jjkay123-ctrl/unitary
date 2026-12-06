@@ -23,15 +23,17 @@ The Appwrite database has initial tables for profiles, posts, comments, likes, f
 ## Current implementation notes
 
 - Email/password registration and login are wired to Appwrite.
-- User profiles and the existing social features are being adapted through the Appwrite compatibility layer.
+- User profiles and social features are still being adapted through the Appwrite data adapter. This adapter is not yet fully verified.
 - Google sign-in is hidden until an Appwrite Google OAuth provider is configured.
+- Old Firebase-style calls in the browser app have been renamed to a neutral Unitary compatibility interface; this does not connect to Firebase.
+- No Firebase Functions integration remains in the rebuild code. The Appwrite project currently has zero Functions deployed; do not assume any server-side call service exists.
 - Voice/video calls and group calls are temporarily disabled because their previous token endpoint relied on Firebase authentication. They must be rebuilt with a secure Appwrite-compatible server endpoint before being enabled.
 - Messages are not end-to-end encrypted. Do not describe them as E2E encrypted until a reviewed encryption design and implementation are complete.
 - The browser client contains only public project identifiers. Never put Appwrite API keys, LiveKit secrets, service-account credentials, or other private keys in browser code or GitHub.
 
 ## Safety and launch checks
 
-Before public launch, test registration, verification and recovery emails, profile privacy, row/file permissions, upload/download access, comments, likes, group membership, messages, and account recovery with separate test accounts. Add moderation/reporting, abuse prevention, account deletion, backups, and a reviewed privacy policy. A successful code deployment alone does not mean the service is production-ready.
+Before public launch, pass automated syntax checks and real browser tests for registration, verification and recovery emails, profile privacy, row/file permissions, upload/download access, comments, likes, group membership, messages, and account recovery with separate test accounts. The current branch is not ready for registration: the compatibility adapter, authorization rules, and end-to-end user flows still require runtime testing. Add moderation/reporting, abuse prevention, account deletion, backups, and a reviewed privacy policy. A successful code deployment alone does not mean the service is production-ready.
 
 ## Website
 
