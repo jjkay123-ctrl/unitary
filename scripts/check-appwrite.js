@@ -29,8 +29,8 @@ if (!app.includes("updateEmailVerification") || !app.includes("updateRecovery") 
 }
 if (!app.includes("await auth().signOut();")) throw new Error("New accounts must sign out until email verification is completed.");
 if (!app.includes("claimDisplayName") || !app.includes("await claimDisplayName(r.user.uid,n)") || !app.includes("strongPassword(newPassword)") || !app.includes("Continue with Google")) throw new Error("Unique display name, strong password, or Google sign-in UI missing.");
-if (!config.includes('"display_names"') || !config.includes('"group_members"')) throw new Error("Public registry/group membership reads are not configured.");
+if (!config.includes('"display_names"') || !config.includes('"group_members"') || !config.includes('"comments"') || !config.includes('"replies"') || !config.includes('"follows"') || !config.includes('"community_members"')) throw new Error("Public registry, social interaction, or membership reads are not configured.");
 if (!config.includes("await Promise.all(writes)")) throw new Error("Compatibility transaction writes must be awaited.");
-if (/supabase\\.co/i.test(calls)) throw new Error("Legacy Supabase calling endpoint remains in the rebuild.");
+if (calls.includes("supabase.co")) throw new Error("Legacy Supabase calling endpoint remains in the rebuild.");
 if (!calls.includes("secure Appwrite calling service")) throw new Error("Calling placeholder must explain that calls are disabled until secured.");
 console.log("Static Appwrite auth and security checks passed.");
