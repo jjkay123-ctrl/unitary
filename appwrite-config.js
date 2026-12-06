@@ -32,7 +32,7 @@
  };
  const hashRowId=(name,id,parentId=null)=>hashId(String(name)+"|"+String(parentId||"")+"|"+String(id));
  const current=()=>window.UNITARY_CURRENT_USER||null;
- const publicCollections=new Set(["usernames","display_names","communities","groups","group_members","skillExchanges","unitaryPolls"]);
+ const publicCollections=new Set(["usernames","display_names","communities","community_members","groups","group_members","comments","replies","follows","skillExchanges","unitaryPolls"]);
  const privateCollections=new Set(["messages","calls","chats","notifications","saved","timeCapsules","skillExchanges","unitaryPolls","memoryTimeline","trustedCircles"]);
  const roleUser=id=>id&&A.Role.user(String(id));
  async function permissionsFor(name,data,parentId){
