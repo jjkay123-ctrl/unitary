@@ -29,6 +29,7 @@ if (!app.includes("updateEmailVerification") || !app.includes("updateRecovery") 
   throw new Error("Email verification or recovery callback handling is missing.");
 }
 if (!app.includes("await auth().signOut();")) throw new Error("New accounts must sign out until email verification is completed.");
+if (!app.includes('$("googleAuthBtn").disabled=true') || !app.includes('Google sign-in coming soon')) throw new Error("Google sign-in must remain disabled until its provider is configured.");
 if (!app.includes("claimDisplayName") || !app.includes("await claimDisplayName(r.user.uid,n)") || !app.includes("strongPassword(password)") || !app.includes("password!==confirm") || !app.includes("Continue with Google")) throw new Error("Unique display name, strong password, or Google sign-in UI missing.");
 if (!app.includes("p.length>=8") || app.includes("p.length>=12") || !app.includes("at least 8 characters") || !html.includes('minlength="8"')) throw new Error("Password minimum must remain 8 characters for signup and recovery.");
 if ((html.match(/data-toggle-password=/g)||[]).length !== 4 || !app.includes('button.setAttribute("aria-label",show?"Hide password":"Show password")') || !app.includes('button.title=show?"Hide password":"Show password"')) throw new Error("Show/hide controls must exist for login, signup and password recovery, with accessible labels.");
