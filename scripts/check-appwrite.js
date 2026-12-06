@@ -24,7 +24,7 @@ if (!html.includes("appwrite-config.js?v=20261206-auth-hardening-2")) {
 for (const token of ["hashRowId", "data.isPrivate!==true", "createEmailVerification", "emailVerified:!!u.emailVerification", "createOAuth2Session"]) {
   if (!config.includes(token)) throw new Error(`Missing Appwrite safety/auth fix: ${token}`);
 }
-if (!app.includes("updateEmailVerification") || !app.includes("updateRecovery") || !app.includes("recoveryForm").includes("recoveryForm") || !app.includes("Please verify your email")) {
+if (!app.includes("updateEmailVerification") || !app.includes("updateRecovery") || !app.includes('$("recoveryForm").onsubmit=submitRecovery') || !html.includes('id="recoveryForm"') || !app.includes("Please verify your email")) {
   throw new Error("Email verification or recovery callback handling is missing.");
 }
 if (!app.includes("await auth().signOut();")) throw new Error("New accounts must sign out until email verification is completed.");
