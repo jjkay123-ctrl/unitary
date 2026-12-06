@@ -31,7 +31,7 @@
   return "d"+(h1>>>0).toString(36)+(h2>>>0).toString(36);
  };
  const current=()=>window.UNITARY_CURRENT_USER||null;
- const publicCollections=new Set(["users","usernames","posts","reels","statuses","comments","replies","communities","groups"]);
+ const publicCollections=new Set(["users","usernames","posts","reels","statuses","comments","replies","communities","groups","group_members"]);
  const privateCollections=new Set(["messages","calls","chats","notifications","saved","timeCapsules","skillExchanges","unitaryPolls","memoryTimeline","trustedCircles"]);
  const roleUser=id=>id&&A.Role.user(String(id));
  async function permissionsFor(name,data,parentId){
@@ -40,7 +40,7 @@
   else if(owner)perms.push(A.Permission.read(roleUser(owner)));
   const people=new Set([owner,data.to,data.recipientId,data.callee,data.caller,...(Array.isArray(data.participants)?data.participants:[]),...(Array.isArray(data.participantIds)?data.participantIds:[])].filter(Boolean).map(String));
   if(name==="messages"&&parentId){
-   try{const g=await getDoc("groups",parentId);(g?.members||[]).forEach(x=>people.add(String(x)));}catch(_){}
+   try{const members=await listDocs("group_members",null,[{field:"groupId",op:"==",value:String(parentId)}],null,100);members.forEach(m=>{const uid=m.data()?.userId;if(uid)people.add(String(uid));});}catch(_){}
   }
   people.forEach(id=>perms.push(A.Permission.read(roleUser(id))));
   if(owner){perms.push(A.Permission.update(roleUser(owner)),A.Permission.delete(roleUser(owner)));}
