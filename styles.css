@@ -323,3 +323,19 @@ body.reels-mode #reelsContainer .reel-avatar-button[data-following="true"] .reel
 .terms-consent{margin:20px 0 12px;max-width:620px}.terms-consent label{display:flex;align-items:flex-start;gap:9px;font-size:.88rem;font-weight:600;line-height:1.45;cursor:pointer}.terms-consent input[type=checkbox]{width:16px;height:16px;flex:0 0 16px;margin:3px 0 0;accent-color:var(--accent)}.terms-consent .muted{font-size:.76rem;margin:5px 0 0 25px}.hero button:disabled{opacity:.48;cursor:not-allowed;filter:grayscale(.25)}
 
 .password-field{display:flex;align-items:stretch;gap:7px}.password-field input{flex:1;min-width:0;margin-top:6px}.password-toggle{flex:0 0 46px;align-self:stretch;margin-top:6px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--text);font-size:1.1rem;cursor:pointer}.password-toggle:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.password-toggle:hover{border-color:var(--accent)}
+
+
+/* Reels screen: social-video app layout */
+body.reels-mode .reels-only-page{display:flex!important;flex-direction:column;height:100dvh;min-height:100dvh;overflow:hidden;background:#000}
+body.reels-mode .reels-topbar{height:54px;min-height:54px;display:flex;align-items:center;justify-content:space-between;padding:0 22px;color:#fff;background:#080808;z-index:8}
+body.reels-mode .reels-topbar b{font-size:1.35rem;font-weight:800;letter-spacing:.2px}
+body.reels-mode .reels-camera{width:44px;height:44px;border:0;background:transparent;color:#fff;font-size:2rem;line-height:1;cursor:pointer}
+body.reels-mode #reelsContainer.reels-grid{height:auto;min-height:0;max-height:none;flex:1;width:100%;overflow-y:auto;overscroll-behavior-y:contain;scroll-snap-type:y mandatory}
+body.reels-mode #reelsContainer .reel-card{height:100%;min-height:100%;flex:0 0 100%;}
+body.reels-mode #reelsContainer .reel-stage{height:100%;min-height:0;width:100%;position:relative}
+body.reels-mode #reelsContainer .reel-stage>video{width:100%;height:100%;object-fit:cover;object-position:center;background:#000}
+body.reels-mode .reels-bottom-nav{height:62px;min-height:62px;display:flex;align-items:center;justify-content:space-around;background:#050505;border-top:1px solid #ffffff18;padding-bottom:env(safe-area-inset-bottom);z-index:9}
+body.reels-mode .reels-bottom-nav button{width:20%;height:100%;border:0;background:transparent;color:#fff;font-size:2rem;display:grid;place-items:center;cursor:pointer}
+body.reels-mode .reels-bottom-nav button.active{color:#fff}
+body.reels-mode #reelsContainer .reel-overlay{padding:16px 10px 22px 18px}
+@media(max-width:760px){body.reels-mode .reels-topbar{height:52px;min-height:52px;padding-left:20px;padding-right:18px}body.reels-mode .reels-bottom-nav{height:60px;min-height:60px}}
