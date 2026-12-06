@@ -1,0 +1,27 @@
+name: Appwrite rebuild static checks
+on:
+  push:
+    branches: [appwrite-rebuild]
+  pull_request:
+    branches: [appwrite-rebuild]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  static-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check JavaScript syntax
+        run: |
+          node --check app.js
+          node --check appwrite-config.js
+      - name: Check no active Firebase or Supabase client references
+        run: |
+          if grep -En 'firebase\\.(auth|firestore)|firebase-functions|firebaseapp\\.com|supabase\\.co|createClient\\(' app.js appwrite-config.js index.html; then
+            echo "Legacy backend reference found."
+            exit 1
+          fi
