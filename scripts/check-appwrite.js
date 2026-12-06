@@ -17,7 +17,7 @@ const forbidden = [/firebase\.(auth|firestore)/i, /firebase-functions/i, /fireba
 for (const pattern of forbidden) {
   if (pattern.test(browserCode)) throw new Error(`Legacy or privileged backend reference found: ${pattern}`);
 }
-if (!html.includes("appwrite-config.js?v=20261206-appwrite-hardening-3")) {
+if (!html.includes("appwrite-config.js?v=20261206-email-verification-gate-4")) {
   throw new Error("Appwrite config cache version is stale.");
 }
 for (const token of ["hashRowId", "data.isPrivate!==true", "createEmailVerification", "emailVerified:!!u.emailVerification"]) {
