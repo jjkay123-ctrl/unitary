@@ -12,9 +12,7 @@ if (!html.includes("appwrite-config.js") || !html.includes("app.js")) {
 for (const token of ["6b15246600225c07055d", "unitary_main", "unitary_media"]) {
   if (!config.includes(token)) throw new Error(`Missing Appwrite setting: ${token}`);
 }
-const browserCode = app + "
-" + config + "
-" + html;
+const browserCode = app + "\n" + config + "\n" + html;
 const forbidden = [/firebase\.(auth|firestore)/i, /firebase-functions/i, /firebaseapp\.com/i, /supabase\.co/i, /service_role/i];
 for (const pattern of forbidden) {
   if (pattern.test(browserCode)) throw new Error(`Legacy or privileged backend reference found: ${pattern}`);
