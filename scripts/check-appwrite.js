@@ -24,13 +24,13 @@ if (!html.includes("appwrite-config.js?v=20261206-auth-hardening-2")) {
 for (const token of ["hashRowId", "data.isPrivate!==true", "createEmailVerification", "emailVerified:!!u.emailVerification", "createOAuth2Session"]) {
   if (!config.includes(token)) throw new Error(`Missing Appwrite safety/auth fix: ${token}`);
 }
-if (!app.includes("updateEmailVerification") || !app.includes("updateRecovery") || !app.includes("Please verify your email")) {
+if (!app.includes("updateEmailVerification") || !app.includes("updateRecovery") || !app.includes("recoveryForm").includes("recoveryForm") || !app.includes("Please verify your email")) {
   throw new Error("Email verification or recovery callback handling is missing.");
 }
 if (!app.includes("await auth().signOut();")) throw new Error("New accounts must sign out until email verification is completed.");
 if (!app.includes("claimDisplayName") || !app.includes("await claimDisplayName(r.user.uid,n)") || !app.includes("strongPassword(newPassword)") || !app.includes("Continue with Google")) throw new Error("Unique display name, strong password, or Google sign-in UI missing.");
 if (!app.includes("p.length>=8") || app.includes("p.length>=12") || !app.includes("at least 8 characters") || !html.includes('minlength="8"')) throw new Error("Password minimum must remain 8 characters for signup and recovery.");
-if ((html.match(/data-toggle-password=/g)||[]).length !== 2 || !app.includes('button.setAttribute("aria-label",show?"Hide password":"Show password")') || !app.includes('button.title=show?"Hide password":"Show password"')) throw new Error("Show/hide password controls must exist and expose accessible toggle labels.");
+if ((html.match(/data-toggle-password=/g)||[]).length !== 4 || !app.includes('button.setAttribute("aria-label",show?"Hide password":"Show password")') || !app.includes('button.title=show?"Hide password":"Show password"')) throw new Error("Show/hide controls must exist for login, signup and password recovery, with accessible labels.");
 if (!config.includes('"display_names"') || !config.includes('"group_members"') || !config.includes('"follows"') || !config.includes('"community_members"') || !config.includes('["comments","replies"].includes(name)?visibility==="public"')) throw new Error("Public registry, social interaction, or membership reads are not configured.");
 if (!app.includes('if(!parent.exists)throw Error("This item is no longer available.")') || app.includes('parent.exists?String(parent.data().visibility||"public"):"public"')) throw new Error("Comment creation must fail closed when its parent item is missing.");
 if (!config.includes("await Promise.all(writes)")) throw new Error("Compatibility transaction writes must be awaited.");
