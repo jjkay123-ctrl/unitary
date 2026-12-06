@@ -2,7 +2,7 @@
 (()=>{"use strict";
  const CFG={endpoint:"https://sgp.cloud.appwrite.io/v1",projectId:"6b15246600225c07055d",databaseId:"unitary_main",bucketId:"unitary_media"};
  const A=window.Appwrite;
- if(!A){window.UNITARY_FIREBASE_READY=false;window.UNITARY_APPWRITE_ERROR=new Error("Appwrite SDK did not load.");return;}
+ if(!A){window.UNITARY_APPWRITE_ERROR=new Error("Appwrite SDK did not load.");return;}
  const client=new A.Client().setEndpoint(CFG.endpoint).setProject(CFG.projectId);
  const account=new A.Account(client),tables=new A.TablesDB(client),storage=new A.Storage(client);
  const listeners=new Set(), OP="__unitary_op", DATE="__unitary_date";
@@ -159,11 +159,10 @@
  };
  function notifyAuth(){const u=userObject(window.UNITARY_CURRENT_USER);listeners.forEach(fn=>{try{fn(u)}catch(e){console.error(e)}});}
  const authFn=()=>authFacade;
- authFn.GoogleAuthProvider=class{setCustomParameters(){}};
  authFn.Auth={Persistence:{LOCAL:"local"}};
- window.firebase={firestore:{FieldValue:{serverTimestamp:()=>({[DATE]:new Date().toISOString()}),arrayUnion:(...values)=>marker("arrayUnion",values),arrayRemove:(...values)=>marker("arrayRemove",values)},Timestamp:{fromDate:d=>timestamp(d),now:()=>timestamp(new Date())}},auth:authFn};
+ window.UNITARY_COMPAT={FieldValue:{serverTimestamp:()=>({[DATE]:new Date().toISOString()}),arrayUnion:(...values)=>marker("arrayUnion",values),arrayRemove:(...values)=>marker("arrayRemove",values)},Timestamp:{fromDate:d=>timestamp(d),now:()=>timestamp(new Date())}};
  window.auth=authFacade;window.db=dbFacade;window.storage={};window.UNITARY_APPWRITE={client,account,tables,storage,config:CFG};
- window.UNITARY_FIREBASE_READY=true;window.UNITARY_APPWRITE_READY=true;window.UNITARY_AUTH_PERSISTENCE=Promise.resolve();
+ window.UNITARY_APPWRITE_READY=true;window.UNITARY_AUTH_PERSISTENCE=Promise.resolve();
  window.UNITARY_SUPABASE_READY=false;
  window.UNITARY_CURRENT_USER=null;
  window.UNITARY_APPWRITE_ERROR=null;
