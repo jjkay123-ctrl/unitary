@@ -158,7 +158,12 @@ async function loadGroups(){
 async function openGroup(id,name){currentGroup=id;$("groupChatTitle").textContent=name||"Group chat";$("groupChatPanel").classList.remove("hidden");let box=$("groupMessages");box.replaceChildren(txt("p","Loading messages…"));if(groupUnsub)groupUnsub();groupUnsub=db().collection("groups").doc(id).collection("messages").orderBy("createdAt","asc").limit(100).onSnapshot(snap=>{box.replaceChildren();if(snap.empty)box.append(txt("p","No messages yet."));snap.forEach(d=>{let x=d.data(),p=txt("p",(x.from===S.user.uid?"You: ":((x.author||"Member")+": "))+(x.text||""));p.className="message-bubble"+(x.from===S.user.uid?" mine":"");box.append(p)});box.scrollTop=box.scrollHeight},error)}
 async function sendGroupMessage(e){e.preventDefault();let t=val("groupMessageInput");if(!currentGroup||!t)return;try{await db().collection("groups").doc(currentGroup).collection("messages").add({from:S.user.uid,author:S.user.displayName||"Member",text:t,createdAt:stamp()});$("groupMessageInput").value=""}catch(e){error(e)}}
 async function publishReel(e){e.preventDefault();const form=$("reelForm"),button=form.querySelector("button[type=submit],button:not([type])");if(button)button.disabled=true;try{const file=$("reelFile").files[0],caption=val("reelCaption");if(!file||!file.type.startsWith("video/"))throw Error("Choose a video file.");if(file.size>50*1024*1024)throw Error("Video must be 50 MB or smaller.");msg("Checking video details…");const objectUrl=URL.createObjectURL(file);let duration;try{duration=await new Promise((resolve,reject)=>{const v=document.createElement("video");v.preload="metadata";const timeout=setTimeout(()=>reject(Error("This phone could not read the video details. Try a different MP4 video.")),15000);v.onloadedmetadata=()=>{clearTimeout(timeout);resolve(v.duration)};v.onerror=()=>{clearTimeout(timeout);reject(Error("Could not read this video. Try a different MP4 video."))};v.src=objectUrl;v.load()})}finally{URL.revokeObjectURL(objectUrl)}if(!Number.isFinite(duration)||duration>90)throw Error("Reels must be 90 seconds or shorter.");msg("Uploading Reel video…");const url=await upload(file,"reels",50);msg("Saving your Reel…");await db().collection("reels").add({uid:S.user.uid,author:S.user.displayName||"Unitary member",caption,url,duration,createdAt:stamp(),likes:[]});form.reset();msg("Reel published successfully.");await loadReels()}catch(e){error(e)}finally{if(button)button.disabled=false}}
-async function toggleReelLike(id,likes){try{let op=(likes||[]).includes(S.user.uid)?"arrayRemove":"arrayUnion";await db().collection("reels").doc(id).update({likes:UNITARY_COMPAT.FieldValue[op](S.user.uid)});await loadReels()}catch(e){error(e)}}
+async function toggleReelLike(id,likes,button){
+ const wasLiked=(likes||[]).includes(S.user.uid),nextLiked=!wasLiked,nextLikes=wasLiked?(likes||[]).filter(uid=>uid!==S.user.uid):[...(likes||[]),S.user.uid];
+ if(button){button.classList.toggle("is-heart",nextLiked);button.setAttribute("aria-pressed",String(nextLiked));button.setAttribute("aria-label",nextLiked?"Unlike Reel":"Like Reel");button.title=nextLiked?"Unlike Reel":"Like Reel";const count=button.querySelector(".reel-action-count");if(count)count.textContent=String(nextLikes.length)}
+ try{await db().collection("reels").doc(id).update({likes:UNITARY_COMPAT.FieldValue[wasLiked?"arrayRemove":"arrayUnion"](S.user.uid)})}
+ catch(e){if(button){button.classList.toggle("is-heart",wasLiked);button.setAttribute("aria-pressed",String(wasLiked));button.setAttribute("aria-label",wasLiked?"Unlike Reel":"Like Reel");const count=button.querySelector(".reel-action-count");if(count)count.textContent=String((likes||[]).length)}error(e)}
+}
 async function downloadWatermarkedReel(videoUrl,author,button){
  let sourceUrl="",video=null,recorder=null,raf=0,markImage=null,stream=null;
  const stopTracks=()=>{if(stream)stream.getTracks().forEach(track=>{try{track.stop()}catch(_){}})};
@@ -254,17 +259,17 @@ async function downloadWatermarkedReel(videoUrl,author,button){
   if(button){button.disabled=false;button.textContent="Download"}
  }
 }
-async function toggleReelFollow(uid){
- if(!uid||uid===S.user.uid)return msg("This is your Reel.",true);
+async function toggleReelFollow(uid,button){
+ if(!uid||uid===S.user.uid)return;
+ if(button)button.disabled=true;
  try{
-  const ref=db().collection("users").doc(S.user.uid),snap=await ref.get(),data=snap.exists?snap.data():{},following=Array.isArray(data.following)?data.following:[];
-  if(following.includes(uid))return;
-  await ref.set({following:UNITARY_COMPAT.FieldValue.arrayUnion(uid)},{merge:true});
-  document.querySelectorAll(".reel-avatar-button[data-creator-uid]").forEach(button=>{
-   if(button.dataset.creatorUid===uid){button.dataset.following="true";button.setAttribute("aria-label","Following "+button.dataset.creatorName);button.title="Following";const badge=button.querySelector(".reel-follow-badge");if(badge)badge.remove()}
-  });
-  msg("You are now following this creator.");
- }catch(e){error(e)}
+  const ref=db().collection("users").doc(S.user.uid),snap=await ref.get(),data=snap.exists?snap.data():{},following=Array.isArray(data.following)?data.following:[],isFollowing=following.includes(uid);
+  await ref.set({following:isFollowing?UNITARY_COMPAT.FieldValue.arrayRemove(uid):UNITARY_COMPAT.FieldValue.arrayUnion(uid)},{merge:true});
+  const nowFollowing=!isFollowing;
+  document.querySelectorAll(".reel-follow-button[data-creator-uid]").forEach(b=>{if(b.dataset.creatorUid===uid){b.textContent=nowFollowing?"Following":"Follow";b.classList.toggle("is-following",nowFollowing);b.setAttribute("aria-pressed",String(nowFollowing));}});
+  document.querySelectorAll(".reel-avatar-button[data-creator-uid]").forEach(b=>{if(b.dataset.creatorUid===uid){b.dataset.following=nowFollowing?"true":"";b.setAttribute("aria-label",(nowFollowing?"Following ":"Follow ")+b.dataset.creatorName);b.title=nowFollowing?"Following":"Follow creator";const badge=b.querySelector(".reel-follow-badge");if(nowFollowing&&badge)badge.remove();else if(!nowFollowing&&!badge){const plus=txt("span","+");plus.className="reel-follow-badge";b.append(plus)}}});
+  msg(nowFollowing?"You are now following this creator.":"You unfollowed this creator.");
+ }catch(e){error(e)}finally{if(button)button.disabled=false}
 }
 async function shareReel(id){
  const url=location.origin+location.pathname+"#reel-"+encodeURIComponent(id);
@@ -306,6 +311,8 @@ async function loadReels(){
    const rail=document.createElement("div");rail.className="reel-rail";
    const canFollow=!!(x.uid&&x.uid!==S.user.uid);
    const alreadyFollowing=canFollow&&following.includes(x.uid);
+   const followButton=canFollow?safeButton(alreadyFollowing?"Following":"Follow",()=>toggleReelFollow(x.uid,followButton),"reel-follow-button"+(alreadyFollowing?" is-following":"")):null;
+   if(followButton){followButton.dataset.creatorUid=x.uid;followButton.setAttribute("aria-pressed",String(alreadyFollowing));poster.append(followButton)}
     const avatar=safeButton("",()=>{if(canFollow&&!avatar.dataset.following)toggleReelFollow(x.uid);else nav("profile")},"reel-avatar-button");
     avatar.dataset.creatorUid=x.uid||"";avatar.dataset.creatorName=authorName;avatar.dataset.following=alreadyFollowing?"true":"";
     avatar.setAttribute("aria-label",canFollow?(alreadyFollowing?"Following "+authorName:"Follow "+authorName):"Open your profile");
@@ -314,7 +321,7 @@ async function loadReels(){
    if(profileData.photoURL){try{const photoUrl=await mediaUrl(profileData.photoURL),img=document.createElement("img");img.src=photoUrl;img.alt="";img.loading="lazy";avatar.replaceChildren(img)}catch(e){console.warn("Could not load Reel creator photo",e)}}
    if(canFollow&&!alreadyFollowing){const followBadge=txt("span","+");followBadge.className="reel-follow-badge";avatar.append(followBadge)}
    const liked=(x.likes||[]).includes(S.user.uid),savedIds=JSON.parse(localStorage.getItem(savedReelsKey())||"[]"),isSaved=savedIds.includes(d.id);
-   const like=reelAction("Like Reel","heart",(x.likes||[]).length,()=>toggleReelLike(d.id,x.likes||[]),liked);
+   const like=reelAction(liked?"Unlike Reel":"Like Reel","heart",(x.likes||[]).length,()=>toggleReelLike(d.id,x.likes||[],like),liked);like.setAttribute("aria-pressed",String(liked));
    const commentPanel=commentsSection("reels",d.id,true);commentPanel.classList.add("reel-comments-panel","hidden");
    const commentToggle=reelAction("Open comments","comment",null,()=>{const opening=commentPanel.classList.contains("hidden");commentPanel.classList.toggle("hidden");if(opening&&!commentPanel.dataset.loaded){commentPanel.dataset.loaded="1";commentPanel.loadComments()}});
    const save=reelAction(isSaved?"Remove saved Reel":"Save Reel","bookmark",null,()=>toggleReelSave(d.id,save),isSaved);save.setAttribute("aria-pressed",String(isSaved));
