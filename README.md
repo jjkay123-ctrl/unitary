@@ -22,7 +22,7 @@ The Appwrite database has initial tables for profiles, posts, comments, likes, f
 
 ## Current implementation notes
 
-- Email/password registration and login are wired to Appwrite, with verification-email sending and verification-link handling added.
+- Email/password registration and login are wired to Appwrite. New accounts are signed out after signup and must verify their email before they can log in; verification-link handling is included.
 - The Appwrite data adapter scopes document IDs by collection and parent, and private profile rows are not granted public read access. The adapter and all social flows still require runtime verification.
 - Google sign-in is hidden until an Appwrite Google OAuth provider is configured.
 - Old Firebase-style calls in the browser app have been renamed to a neutral Unitary compatibility interface; this does not connect to Firebase.
