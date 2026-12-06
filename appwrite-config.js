@@ -154,7 +154,7 @@
   onAuthStateChanged:cb=>{listeners.add(cb);let active=true;account.get().then(u=>{if(active){window.UNITARY_CURRENT_USER=u;cb(userObject(u));}}).catch(()=>{if(active){window.UNITARY_CURRENT_USER=null;cb(null);}});return()=>{active=false;listeners.delete(cb);};},
   createUserWithEmailAndPassword:async(email,password)=>{const name=(document.getElementById("authDisplayName")?.value||"Unitary member").trim();const u=await account.create({userId:A.ID.unique(),email,password,name});await account.createEmailPasswordSession({email,password});window.UNITARY_CURRENT_USER=await account.get();notifyAuth();return {user:userObject(window.UNITARY_CURRENT_USER)};},
   signInWithEmailAndPassword:async(email,password)=>{await account.createEmailPasswordSession({email,password});window.UNITARY_CURRENT_USER=await account.get();notifyAuth();return {user:userObject(window.UNITARY_CURRENT_USER)};},
-  sendPasswordResetEmail:async email=>account.createRecovery({email,url:location.origin+location.pathname}),
+  sendPasswordResetEmail:async email=>{const recoveryUrl=new URL(location.href);recoveryUrl.search="";recoveryUrl.hash="";recoveryUrl.searchParams.set("recovery","1");return account.createRecovery({email,url:recoveryUrl.toString()});},
   signOut:async()=>{try{await account.deleteSession({sessionId:"current"});}finally{window.UNITARY_CURRENT_USER=null;notifyAuth();}},
   getRedirectResult:async()=>null,
   signInWithPopup:async()=>{throw new Error("Google sign-in will be enabled after its Appwrite provider is configured. Use email and password for now.");},
