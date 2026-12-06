@@ -175,7 +175,7 @@ async function downloadWatermarkedReel(videoUrl,author,button){
   stopTracks();
   if(video){video.pause();video.removeAttribute("src");try{video.load()}catch(_){}}
   if(sourceUrl)URL.revokeObjectURL(sourceUrl);
-  if(button){button.disabled=false;button.textContent="Download with Unitary watermark"}
+  if(button){button.disabled=false;button.textContent="Download"}
  }
 }
 async function toggleReelFollow(uid){
@@ -245,7 +245,7 @@ async function loadReels(){
    const share=reelAction("Share Reel","share",null,()=>shareReel(d.id));
    const more=document.createElement("details");more.className="reel-more";
    const summary=txt("summary","⋯");summary.setAttribute("aria-label","More Reel options");
-   const download=safeButton("Download with Unitary watermark",()=>{mediaUrl(x.url).then(url=>downloadWatermarkedReel(url,x.author,download)).catch(error);more.open=false},"reel-download-option");
+   const download=safeButton("Download",()=>{mediaUrl(x.url).then(url=>downloadWatermarkedReel(url,x.author,download)).catch(error);more.open=false},"reel-download-option");
    more.append(summary,download);rail.append(avatar,like,commentToggle,save,share,more);overlay.append(info,rail);stage.append(v,overlay,commentPanel);
    card.append(stage);box.append(card);
   }
