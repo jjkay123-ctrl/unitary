@@ -1,5 +1,5 @@
 const fs = require("node:fs");
-const files = ["index.html", "app.js", "appwrite-config.js"];
+const files = ["index.html", "app.js", "appwrite-config.js", "group-calls.js"];
 for (const file of files) {
   if (!fs.existsSync(file)) throw new Error(`Missing required file: ${file}`);
 }
@@ -20,10 +20,11 @@ for (const pattern of forbidden) {
 if (!html.includes("appwrite-config.js?v=20261206-appwrite-hardening-3")) {
   throw new Error("Appwrite config cache version is stale.");
 }
-for (const token of ["hashRowId", "data.isPrivate!==true", "createEmailVerification"]) {
+for (const token of ["hashRowId", "data.isPrivate!==true", "createEmailVerification", "emailVerified:!!u.emailVerification"]) {
   if (!config.includes(token)) throw new Error(`Missing Appwrite safety/auth fix: ${token}`);
 }
-if (!app.includes("updateEmailVerification") || !app.includes("updateRecovery")) {
+if (!app.includes("updateEmailVerification") || !app.includes("updateRecovery") || !app.includes("Please verify your email")) {
   throw new Error("Email verification or recovery callback handling is missing.");
 }
-console.log("Static Appwrite configuration checks passed.");
+if (!app.includes("await auth().signOut();")) throw new Error("New accounts must sign out until email verification is completed.");
+console.log("Static Appwrite configuration and verification checks passed.");
