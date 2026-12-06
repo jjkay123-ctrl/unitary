@@ -145,7 +145,7 @@
   }
  };
  const userObject=u=>u?{
-  uid:u.$id,displayName:u.name||"",email:u.email||"",photoURL:"",
+  uid:u.$id,displayName:u.name||"",email:u.email||"",emailVerified:!!u.emailVerification,photoURL:"",
   sendEmailVerification:async()=>account.createEmailVerification({url:location.origin+location.pathname}),
   updateProfile:async p=>{if(p.displayName)await account.updateName({name:p.displayName});},
   getIdToken:async()=>{const j=await account.createJWT();return j.jwt;}
