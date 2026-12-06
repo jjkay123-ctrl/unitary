@@ -19,6 +19,8 @@ jobs:
         run: |
           node --check app.js
           node --check appwrite-config.js
+          node --check scripts/check-appwrite.js
+          node scripts/check-appwrite.js
       - name: Check no active Firebase or Supabase client references
         run: |
           if grep -En 'firebase\\.(auth|firestore)|firebase-functions|firebaseapp\\.com|supabase\\.co|createClient\\(' app.js appwrite-config.js index.html; then
