@@ -32,13 +32,13 @@
  };
  const hashRowId=(name,id,parentId=null)=>hashId(String(name)+"|"+String(parentId||"")+"|"+String(id));
  const current=()=>window.UNITARY_CURRENT_USER||null;
- const publicCollections=new Set(["usernames","display_names","communities","community_members","groups","group_members","comments","replies","follows","skillExchanges","unitaryPolls"]);
+ const publicCollections=new Set(["usernames","display_names","communities","community_members","groups","group_members","follows","skillExchanges","unitaryPolls"]);
  const privateCollections=new Set(["messages","calls","chats","notifications","saved","timeCapsules","skillExchanges","unitaryPolls","memoryTimeline","trustedCircles"]);
  const roleUser=id=>id&&A.Role.user(String(id));
  async function permissionsFor(name,data,parentId){
   const perms=[],owner=data.uid||data.userId||data.ownerId||data.from||data.caller||data.authorId||current()?.$id;
   const visibility=String(data.visibility||"public").toLowerCase();
-  const publicRow=name==="users"?data.isPrivate!==true:["posts","reels","statuses"].includes(name)?visibility==="public":publicCollections.has(name);
+  const publicRow=name==="users"?data.isPrivate!==true:["posts","reels","statuses"].includes(name)?visibility==="public":["comments","replies"].includes(name)?visibility==="public":publicCollections.has(name);
   if(publicRow)perms.push(A.Permission.read(A.Role.any()));
   else if(owner)perms.push(A.Permission.read(roleUser(owner)));
   const people=new Set([owner,data.to,data.recipientId,data.callee,data.caller,...(Array.isArray(data.participants)?data.participants:[]),...(Array.isArray(data.participantIds)?data.participantIds:[])].filter(Boolean).map(String));
