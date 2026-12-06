@@ -34,7 +34,7 @@
  const current=()=>window.UNITARY_CURRENT_USER||null;
  const publicCollections=new Set(["usernames","display_names","communities","community_members","groups","group_members","follows","skillExchanges","unitaryPolls"]);
  const privateCollections=new Set(["messages","calls","chats","notifications","saved","timeCapsules","skillExchanges","unitaryPolls","memoryTimeline","trustedCircles"]);
- const roleUser=id=>id&&A.Role.user(String(id));
+ const roleUser=id=>{if(!id)return null;const clean=String(id).trim().replace(/^user:/,").trim().replace(/\\/(?:verified|unverified)$/," ").trim();return clean?A.Role.user(clean):null;};
  async function permissionsFor(name,data,parentId){
   const perms=[],owner=data.uid||data.userId||data.ownerId||data.from||data.caller||data.authorId||current()?.$id;
   const visibility=String(data.visibility||"public").toLowerCase();
