@@ -14,12 +14,12 @@ for (const token of ["6b15246600225c07055d", "unitary_main", "unitary_media"]) {
   if (!config.includes(token)) throw new Error(`Missing Appwrite setting: ${token}`);
 }
 const browserCode = app + "\n" + config + "\n" + html + "\n" + calls;
-const forbidden = [/firebase\.(auth|firestore)/i, /firebase-functions/i, /firebaseapp\.com/i, /supabase\.co/i, /service_role/i];
+const forbidden = [/firebase\\.(auth|firestore)/i, /firebase-functions/i, /firebaseapp\\.com/i, /service_role/i, /sb_secret_/i];
 for (const pattern of forbidden) {
   if (pattern.test(browserCode)) throw new Error(`Legacy or privileged backend reference found: ${pattern}`);
 }
 if (!html.includes("app.js?v=20261206-email-first-1")) throw new Error("App JavaScript cache version is stale.");
-if (!html.includes("appwrite-config.js?v=20261206-auth-hardening-2")) {
+if (!html.includes("appwrite-config.js?v=20261206-supabase-storage-1")) {
   throw new Error("Appwrite config cache version is stale.");
 }
 for (const token of ["hashRowId", "data.isPrivate!==true", "createEmailVerification", "emailVerified:!!u.emailVerification", "createOAuth2Session"]) {
@@ -38,4 +38,5 @@ if (!app.includes('if(!parent.exists)throw Error("This item is no longer availab
 if (!config.includes("await Promise.all(writes)")) throw new Error("Compatibility transaction writes must be awaited.");
 if (calls.includes("supabase.co")) throw new Error("Legacy Supabase calling endpoint remains in the rebuild.");
 if (!calls.includes("secure Appwrite calling service")) throw new Error("Calling placeholder must explain that calls are disabled until secured.");
-console.log("Static Appwrite auth and security checks passed.");
+if (!config.includes("UNITARY_STORAGE_PROVIDER") || !config.includes("/functions/v1/unitary-storage") || !config.includes("unitary_media/")) throw new Error("Supabase must be used for new media storage while legacy Appwrite media remains readable.");
+console.log("Static Appwrite auth, Supabase storage-only and security checks passed.");

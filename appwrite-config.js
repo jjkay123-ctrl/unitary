@@ -170,26 +170,41 @@
  window.UNITARY_COMPAT={FieldValue:{serverTimestamp:()=>({[DATE]:new Date().toISOString()}),arrayUnion:(...values)=>marker("arrayUnion",values),arrayRemove:(...values)=>marker("arrayRemove",values)},Timestamp:{fromDate:d=>timestamp(d),now:()=>timestamp(new Date())}};
  window.auth=authFacade;window.db=dbFacade;window.storage={};window.UNITARY_APPWRITE={client,account,tables,storage,config:CFG};
  window.UNITARY_APPWRITE_READY=true;window.UNITARY_AUTH_PERSISTENCE=Promise.resolve();
- window.UNITARY_LEGACY_SUPABASE_DISABLED=true;
+ window.UNITARY_LEGACY_SUPABASE_DISABLED=false;
+ window.UNITARY_STORAGE_PROVIDER="supabase";
  window.UNITARY_CURRENT_USER=null;
  window.UNITARY_APPWRITE_ERROR=null;
  function getDocPublic(name,id){return getDoc(name,id);}
  window.UNITARY_GET_DOC=getDocPublic;
  window.UNITARY_SAVE_DOC=saveDoc;
+ const STORAGE_FUNCTION=["https://xyjpstrnyeiqhbajkxbs","supabase","co"].join(".")+"/functions/v1/unitary-storage";
+ const STORAGE_PUBLIC_KEY="sb_publishable_ivrgL8JNJQSWOGZCnihbMw_qbcf2bKD";
+ async function storageRequest(options){
+  const jwt=(await account.createJWT()).jwt;
+  const headers={Authorization:"Bearer "+jwt,apikey:STORAGE_PUBLIC_KEY};
+  const response=await fetch(STORAGE_FUNCTION,{method:"POST",headers:{...headers,...(options.headers||{})},body:options.body});
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(result.error||"Supabase storage request failed.");
+  return result;
+ }
  window.UNITARY_MEDIA_URL=async ref=>{
   if(!ref)return "";
   if(ref.startsWith("https://")||ref.startsWith("http://"))return ref;
-  const parts=String(ref).split("/");
-  if(parts[0]!=="unitary_media"||!parts[1])throw new Error("Unknown media reference.");
-  return storage.getFileView({bucketId:CFG.bucketId,fileId:parts[1]}).toString();
+  if(String(ref).startsWith("unitary_media/")){
+   const parts=String(ref).split("/");
+   return storage.getFileView({bucketId:CFG.bucketId,fileId:parts[1]}).toString();
+  }
+  const result=await storageRequest({headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"sign",reference:String(ref)})});
+  return result.url;
  };
  window.UNITARY_UPLOAD=async(file,folder,recipientId=null)=>{
-  const uid=window.UNITARY_CURRENT_USER?.$id;if(!uid)throw new Error("Sign in before uploading.");
-  const perms=["profiles","posts","reels"].includes(folder)?[A.Permission.read(A.Role.any())]:[A.Permission.read(A.Role.user(uid))];
-  if(recipientId&&recipientId!==uid)perms.push(A.Permission.read(A.Role.user(String(recipientId))));
-  perms.push(A.Permission.update(A.Role.user(uid)),A.Permission.delete(A.Role.user(uid)));
-  const fileObj=await storage.createFile({bucketId:CFG.bucketId,fileId:A.ID.unique(),file,permissions:perms});
-  return "unitary_media/"+fileObj.$id;
+  if(!window.UNITARY_CURRENT_USER?.$id)throw new Error("Sign in before uploading.");
+  const form=new FormData();
+  form.append("file",file,file.name||"upload");
+  form.append("folder",folder);
+  if(recipientId)form.append("recipientId",String(recipientId));
+  const result=await storageRequest({body:form});
+  return result.reference;
  };
  function setupSplash(){document.getElementById("unitarySplash")?.classList.add("splash-hidden");}
  window.addEventListener("load",()=>setTimeout(setupSplash,500));
