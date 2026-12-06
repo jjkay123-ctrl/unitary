@@ -158,7 +158,7 @@
   signOut:async()=>{try{await account.deleteSession({sessionId:"current"});}finally{window.UNITARY_CURRENT_USER=null;notifyAuth();}},
   getRedirectResult:async()=>null,
   signInWithPopup:async()=>{throw new Error("Google sign-in will be enabled after its Appwrite provider is configured. Use email and password for now.");},
-  signInWithRedirect:async()=>{throw new Error("Google sign-in is not configured yet.");},
+  signInWithRedirect:async(provider,success,failure)=>account.createOAuth2Session(provider,success,failure),
   onIdTokenChanged:cb=>authFacade.onAuthStateChanged(cb)
  };
  function notifyAuth(){const u=userObject(window.UNITARY_CURRENT_USER);listeners.forEach(fn=>{try{fn(u)}catch(e){console.error(e)}});}
