@@ -31,6 +31,7 @@ if (!app.includes("await auth().signOut();")) throw new Error("New accounts must
 if (!app.includes("claimDisplayName") || !app.includes("await claimDisplayName(r.user.uid,n)") || !app.includes("strongPassword(newPassword)") || !app.includes("Continue with Google")) throw new Error("Unique display name, strong password, or Google sign-in UI missing.");
 if (!app.includes("p.length>=8") || app.includes("p.length>=12") || !app.includes("at least 8 characters") || !html.includes('minlength="8"')) throw new Error("Password minimum must remain 8 characters for signup and recovery.");
 if (!config.includes('"display_names"') || !config.includes('"group_members"') || !config.includes('"follows"') || !config.includes('"community_members"') || !config.includes('["comments","replies"].includes(name)?visibility==="public"')) throw new Error("Public registry, social interaction, or membership reads are not configured.");
+if (!app.includes('if(!parent.exists)throw Error("This item is no longer available.")') || app.includes('parent.exists?String(parent.data().visibility||"public"):"public"')) throw new Error("Comment creation must fail closed when its parent item is missing.");
 if (!config.includes("await Promise.all(writes)")) throw new Error("Compatibility transaction writes must be awaited.");
 if (calls.includes("supabase.co")) throw new Error("Legacy Supabase calling endpoint remains in the rebuild.");
 if (!calls.includes("secure Appwrite calling service")) throw new Error("Calling placeholder must explain that calls are disabled until secured.");
