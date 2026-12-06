@@ -32,7 +32,7 @@
  };
  const hashRowId=(name,id,parentId=null)=>hashId(String(name)+"|"+String(parentId||"")+"|"+String(id));
  const current=()=>window.UNITARY_CURRENT_USER||null;
- const publicCollections=new Set(["usernames","communities","groups","skillExchanges","unitaryPolls"]);
+ const publicCollections=new Set(["usernames","display_names","communities","groups","group_members","skillExchanges","unitaryPolls"]);
  const privateCollections=new Set(["messages","calls","chats","notifications","saved","timeCapsules","skillExchanges","unitaryPolls","memoryTimeline","trustedCircles"]);
  const roleUser=id=>id&&A.Role.user(String(id));
  async function permissionsFor(name,data,parentId){
@@ -140,8 +140,11 @@
  const dbFacade={
   collection:name=>new CollectionRef(name),
   runTransaction:async fn=>{
-   const tx={get:ref=>ref instanceof DocRef?ref.get():ref.get(),set:(ref,data)=>ref.set(data),delete:ref=>ref.delete()};
-   return fn(tx);
+   const writes=[];
+   const tx={get:ref=>ref.get(),set:(ref,data)=>{const write=ref.set(data);writes.push(write);return write;},delete:ref=>{const write=ref.delete();writes.push(write);return write;}};
+   const result=await fn(tx);
+   await Promise.all(writes);
+   return result;
   }
  };
  const userObject=u=>u?{
