@@ -17,13 +17,13 @@ const forbidden = [/firebase\.(auth|firestore)/i, /firebase-functions/i, /fireba
 for (const pattern of forbidden) {
   if (pattern.test(browserCode)) throw new Error(`Legacy or privileged backend reference found: ${pattern}`);
 }
-if (!html.includes("appwrite-config.js?v=20261206-appwrite-hardening-2")) {
+if (!html.includes("appwrite-config.js?v=20261206-appwrite-hardening-3")) {
   throw new Error("Appwrite config cache version is stale.");
 }
 for (const token of ["hashRowId", "data.isPrivate!==true", "createEmailVerification"]) {
   if (!config.includes(token)) throw new Error(`Missing Appwrite safety/auth fix: ${token}`);
 }
-if (!app.includes("updateEmailVerification")) {
-  throw new Error("Email verification callback handling is missing.");
+if (!app.includes("updateEmailVerification") || !app.includes("updateRecovery")) {
+  throw new Error("Email verification or recovery callback handling is missing.");
 }
 console.log("Static Appwrite configuration checks passed.");
