@@ -1,0 +1,41 @@
+const fs = require("node:fs");
+const files = ["index.html", "app.js", "appwrite-config.js", "group-calls.js"];
+for (const file of files) {
+  if (!fs.existsSync(file)) throw new Error(`Missing required file: ${file}`);
+}
+const html = fs.readFileSync("index.html", "utf8");
+const app = fs.readFileSync("app.js", "utf8");
+const config = fs.readFileSync("appwrite-config.js", "utf8");
+const calls = fs.readFileSync("group-calls.js", "utf8");
+if (!html.includes("appwrite-config.js") || !html.includes("app.js")) {
+  throw new Error("Appwrite client scripts are not both loaded.");
+}
+for (const token of ["6b15246600225c07055d", "unitary_main", "unitary_media"]) {
+  if (!config.includes(token)) throw new Error(`Missing Appwrite setting: ${token}`);
+}
+const browserCode = app + "\n" + config + "\n" + html + "\n" + calls;
+const forbidden = [/firebase\.(auth|firestore)/i, /firebase-functions/i, /firebaseapp\.com/i, /supabase\.co/i, /service_role/i];
+for (const pattern of forbidden) {
+  if (pattern.test(browserCode)) throw new Error(`Legacy or privileged backend reference found: ${pattern}`);
+}
+if (!html.includes("app.js?v=20261206-email-first-1")) throw new Error("App JavaScript cache version is stale.");
+if (!html.includes("appwrite-config.js?v=20261206-auth-hardening-2")) {
+  throw new Error("Appwrite config cache version is stale.");
+}
+for (const token of ["hashRowId", "data.isPrivate!==true", "createEmailVerification", "emailVerified:!!u.emailVerification", "createOAuth2Session"]) {
+  if (!config.includes(token)) throw new Error(`Missing Appwrite safety/auth fix: ${token}`);
+}
+if (!app.includes("updateEmailVerification") || !app.includes("updateRecovery") || !app.includes('$("recoveryForm").onsubmit=submitRecovery') || !html.includes('id="recoveryForm"') || !app.includes("Please verify your email")) {
+  throw new Error("Email verification or recovery callback handling is missing.");
+}
+if (!app.includes("await auth().signOut();")) throw new Error("New accounts must sign out until email verification is completed.");
+if (!app.includes('$("googleAuthBtn").disabled=true') || !app.includes('Google sign-in coming soon')) throw new Error("Google sign-in must remain disabled until its provider is configured.");
+if (!app.includes("claimDisplayName") || !app.includes("await claimDisplayName(r.user.uid,n)") || !app.includes("strongPassword(password)") || !app.includes("password!==confirm") || !app.includes("Continue with Google")) throw new Error("Unique display name, strong password, or Google sign-in UI missing.");
+if (!app.includes("p.length>=8") || app.includes("p.length>=12") || !app.includes("at least 8 characters") || !html.includes('minlength="8"')) throw new Error("Password minimum must remain 8 characters for signup and recovery.");
+if ((html.match(/data-toggle-password=/g)||[]).length !== 4 || !app.includes('button.setAttribute("aria-label",show?"Hide password":"Show password")') || !app.includes('button.title=show?"Hide password":"Show password"')) throw new Error("Show/hide controls must exist for login, signup and password recovery, with accessible labels.");
+if (!config.includes('"display_names"') || !config.includes('"group_members"') || !config.includes('"follows"') || !config.includes('"community_members"') || !config.includes('["comments","replies"].includes(name)?visibility==="public"')) throw new Error("Public registry, social interaction, or membership reads are not configured.");
+if (!app.includes('if(!parent.exists)throw Error("This item is no longer available.")') || app.includes('parent.exists?String(parent.data().visibility||"public"):"public"')) throw new Error("Comment creation must fail closed when its parent item is missing.");
+if (!config.includes("await Promise.all(writes)")) throw new Error("Compatibility transaction writes must be awaited.");
+if (calls.includes("supabase.co")) throw new Error("Legacy Supabase calling endpoint remains in the rebuild.");
+if (!calls.includes("secure Appwrite calling service")) throw new Error("Calling placeholder must explain that calls are disabled until secured.");
+console.log("Static Appwrite auth and security checks passed.");
