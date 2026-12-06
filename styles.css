@@ -405,3 +405,8 @@ body.reels-mode #reelsContainer .reel-comments-close{position:sticky;top:0;float
 body.reels-mode #reelsContainer .reel-comments-panel h4{margin:4px 42px 14px 0;color:#171717}
 body.reels-mode #reelsContainer .reel-comments-panel .comments-list{clear:both;max-height:38vh;overflow-y:auto;color:#171717}
 body.reels-mode #reelsContainer .reel-comments-panel .comment-item{color:#171717}
+
+/* Owner-only content management controls */
+.owner-content-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+.owner-content-actions .owner-delete,.owner-delete{color:#b42318;border-color:#e5a4a0}
+.owner-content-actions .owner-unpublish{color:var(--accent)}
