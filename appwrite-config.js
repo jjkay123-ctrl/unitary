@@ -163,7 +163,7 @@
  window.UNITARY_COMPAT={FieldValue:{serverTimestamp:()=>({[DATE]:new Date().toISOString()}),arrayUnion:(...values)=>marker("arrayUnion",values),arrayRemove:(...values)=>marker("arrayRemove",values)},Timestamp:{fromDate:d=>timestamp(d),now:()=>timestamp(new Date())}};
  window.auth=authFacade;window.db=dbFacade;window.storage={};window.UNITARY_APPWRITE={client,account,tables,storage,config:CFG};
  window.UNITARY_APPWRITE_READY=true;window.UNITARY_AUTH_PERSISTENCE=Promise.resolve();
- window.UNITARY_SUPABASE_READY=false;
+ window.UNITARY_LEGACY_SUPABASE_DISABLED=true;
  window.UNITARY_CURRENT_USER=null;
  window.UNITARY_APPWRITE_ERROR=null;
  function getDocPublic(name,id){return getDoc(name,id);}
