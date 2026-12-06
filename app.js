@@ -102,8 +102,39 @@ async function selectGiphyGif(gif){try{let url=gif.images?.fixed_width?.url||gif
 
 let currentGroup=null,groupUnsub=null,callPC=null,callStream=null,callDocId=null,callRole=null,callUnsub=null,candidateUnsub=null,incomingUnsub=null,pendingIce=[];
 function safeButton(label,fn,cls="btn outline small"){let b=txt("button",label);b.type="button";b.className=cls;b.onclick=fn;return b}
-async function createGroup(e){e.preventDefault();let name=val("groupName");if(!name)return;try{await db().collection("groups").add({name,owner:S.user.uid,members:[S.user.uid],createdAt:stamp()});$("groupForm").reset();msg("Group created.");await loadGroups()}catch(e){error(e)}}
-async function loadGroups(){let box=$("groupsContainer");if(!box)return;box.replaceChildren(txt("p","Loading groups…"));try{let snap=await db().collection("groups").orderBy("createdAt","desc").limit(60).get();box.replaceChildren();if(snap.empty)box.append(txt("p","No groups yet. Create one to get started."));snap.forEach(doc=>{let d=doc.data(),card=document.createElement("article");card.className="post";card.append(txt("h3",d.name||"Group"),txt("p",(d.members||[]).length+" members"));let joined=(d.members||[]).includes(S.user.uid);card.append(safeButton(joined?"Open group":"Join group",async()=>{try{if(!joined)await db().collection("groups").doc(doc.id).update({members:firebase.firestore.FieldValue.arrayUnion(S.user.uid)});await openGroup(doc.id,d.name)}catch(e){error(e)}}));box.append(card)})}catch(e){error(e)}}
+async function createGroup(e){
+ e.preventDefault();let name=val("groupName");if(!name)return;
+ try{
+  const created=await db().collection("groups").add({name,owner:S.user.uid,members:[S.user.uid],createdAt:stamp()});
+  await db().collection("group_members").add({groupId:created.id,userId:S.user.uid,role:"owner",joinedAt:stamp()});
+  $("groupForm").reset();msg("Group created.");await loadGroups();
+ }catch(e){error(e)}
+}
+async function loadGroups(){
+ let box=$("groupsContainer");if(!box)return;box.replaceChildren(txt("p","Loading groups…"));
+ try{
+  const [groupsSnap,membersSnap]=await Promise.all([
+   db().collection("groups").orderBy("createdAt","desc").limit(60).get(),
+   db().collection("group_members").limit(100).get()
+  ]);
+  const memberships=membersSnap.docs.map(d=>d.data());
+  box.replaceChildren();
+  if(groupsSnap.empty)box.append(txt("p","No groups yet. Create one to get started."));
+  groupsSnap.forEach(doc=>{
+   const d=doc.data(),groupMembers=memberships.filter(m=>m.groupId===doc.id);
+   const card=document.createElement("article");card.className="post";
+   card.append(txt("h3",d.name||"Group"),txt("p",groupMembers.length+" members"));
+   const joined=groupMembers.some(m=>m.userId===S.user.uid);
+   card.append(safeButton(joined?"Open group":"Join group",async()=>{
+    try{
+     if(!joined)await db().collection("group_members").add({groupId:doc.id,userId:S.user.uid,role:"member",joinedAt:stamp()});
+     await openGroup(doc.id,d.name);
+    }catch(e){error(e)}
+   }));
+   box.append(card);
+  });
+ }catch(e){error(e)}
+}
 async function openGroup(id,name){currentGroup=id;$("groupChatTitle").textContent=name||"Group chat";$("groupChatPanel").classList.remove("hidden");let box=$("groupMessages");box.replaceChildren(txt("p","Loading messages…"));if(groupUnsub)groupUnsub();groupUnsub=db().collection("groups").doc(id).collection("messages").orderBy("createdAt","asc").limit(100).onSnapshot(snap=>{box.replaceChildren();if(snap.empty)box.append(txt("p","No messages yet."));snap.forEach(d=>{let x=d.data(),p=txt("p",(x.from===S.user.uid?"You: ":((x.author||"Member")+": "))+(x.text||""));p.className="message-bubble"+(x.from===S.user.uid?" mine":"");box.append(p)});box.scrollTop=box.scrollHeight},error)}
 async function sendGroupMessage(e){e.preventDefault();let t=val("groupMessageInput");if(!currentGroup||!t)return;try{await db().collection("groups").doc(currentGroup).collection("messages").add({from:S.user.uid,author:S.user.displayName||"Member",text:t,createdAt:stamp()});$("groupMessageInput").value=""}catch(e){error(e)}}
 async function publishReel(e){e.preventDefault();const form=$("reelForm"),button=form.querySelector("button[type=submit],button:not([type])");if(button)button.disabled=true;try{const file=$("reelFile").files[0],caption=val("reelCaption");if(!file||!file.type.startsWith("video/"))throw Error("Choose a video file.");if(file.size>50*1024*1024)throw Error("Video must be 50 MB or smaller.");msg("Checking video details…");const objectUrl=URL.createObjectURL(file);let duration;try{duration=await new Promise((resolve,reject)=>{const v=document.createElement("video");v.preload="metadata";const timeout=setTimeout(()=>reject(Error("This phone could not read the video details. Try a different MP4 video.")),15000);v.onloadedmetadata=()=>{clearTimeout(timeout);resolve(v.duration)};v.onerror=()=>{clearTimeout(timeout);reject(Error("Could not read this video. Try a different MP4 video."))};v.src=objectUrl;v.load()})}finally{URL.revokeObjectURL(objectUrl)}if(!Number.isFinite(duration)||duration>90)throw Error("Reels must be 90 seconds or shorter.");msg("Uploading Reel video…");const url=await upload(file,"reels",50);msg("Saving your Reel…");await db().collection("reels").add({uid:S.user.uid,author:S.user.displayName||"Unitary member",caption,url,duration,createdAt:stamp(),likes:[]});form.reset();msg("Reel published successfully.");await loadReels()}catch(e){error(e)}finally{if(button)button.disabled=false}}
