@@ -86,14 +86,15 @@
  }
  async function getDoc(name,id,parentId=null){
   const row=await tables.getRow({databaseId:CFG.databaseId,tableId:"unitary_documents",rowId:hashId(id)});
-  if(row.collectionName!==name||String(row.parentId||"")!==String(parentId||""))throw Object.assign(new Error("Row not found"),{code:404});
-  return JSON.parse(row.payload||"{}");
+  if(row.collectionName!==name||String(row.parentId||"")!==String(parentId?hashId(parentId):""))throw Object.assign(new Error("Row not found"),{code:404});
+  const stored=JSON.parse(row.payload||"{}");
+  return stored.data||stored;
  }
  async function saveDoc(name,id,data,parentId=null,update=false){
   const safe=mergeData({},data||{}),owner=safe.uid||safe.userId||safe.ownerId||safe.from||safe.caller||safe.authorId||current()?.$id||"";
   const rowId=hashId(id),payload=JSON.stringify(convertIn(safe)),permissions=await permissionsFor(name,safe,parentId);
   const row={collectionName:name,firestoreId:hashId(id),parentId:parentId?hashId(parentId):null,ownerId:owner||null,visibility:publicCollections.has(name)?"public":"private",payload:JSON.stringify({__id:String(id),data:JSON.parse(payload)}),createdAt:(safe.createdAt?.[DATE]||safe.createdAt||new Date().toISOString())};
-  if(update){return tables.updateRow({databaseId:CFG.databaseId,tableId:"unitary_documents",rowId,data:row,permissions});}
+  if(update)return tables.updateRow({databaseId:CFG.databaseId,tableId:"unitary_documents",rowId,data:row,permissions});
   return tables.createRow({databaseId:CFG.databaseId,tableId:"unitary_documents",rowId,data:row,permissions});
  }
  function compare(v,op,target){
