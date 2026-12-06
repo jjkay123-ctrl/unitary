@@ -339,3 +339,21 @@ body.reels-mode .reels-bottom-nav button{width:20%;height:100%;border:0;backgrou
 body.reels-mode .reels-bottom-nav button.active{color:#fff}
 body.reels-mode #reelsContainer .reel-overlay{padding:16px 10px 22px 18px}
 @media(max-width:760px){body.reels-mode .reels-topbar{height:52px;min-height:52px;padding-left:20px;padding-right:18px}body.reels-mode .reels-bottom-nav{height:60px;min-height:60px}}
+
+/* Full-viewport Reels: each video fills the space between the Reels header and bottom navigation */
+body.reels-mode,
+body.reels-mode .app,
+body.reels-mode .main-column{width:100%;max-width:none;min-width:0;margin:0;padding:0}
+body.reels-mode .reels-only-page{display:flex!important;flex-direction:column;width:100%;height:100dvh;min-height:100dvh;overflow:hidden}
+body.reels-mode .reels-topbar{flex:0 0 52px;height:52px;min-height:52px;box-sizing:border-box}
+body.reels-mode #reelsContainer.reels-grid{display:flex;flex:1 1 0%;flex-direction:column;align-items:stretch;justify-content:flex-start;width:100%;height:auto;min-height:0;max-height:none;margin:0;padding:0;gap:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain;scroll-snap-type:y mandatory}
+body.reels-mode #reelsContainer .reel-card{display:flex;flex:0 0 100%;flex-direction:column;width:100%;height:100%;min-height:100%;max-height:100%;margin:0;padding:0;border:0;border-radius:0;overflow:hidden;scroll-snap-align:start;scroll-snap-stop:always}
+body.reels-mode #reelsContainer .reel-stage{position:relative;flex:1 1 0%;width:100%;height:auto;min-height:0;max-height:none;overflow:hidden;background:#000}
+body.reels-mode #reelsContainer .reel-stage>video{position:absolute;inset:0;display:block;width:100%;height:100%;max-width:none;max-height:none;object-fit:cover;object-position:center;background:#000}
+body.reels-mode #reelsContainer .reel-overlay{position:absolute;inset:0;z-index:2;align-items:flex-end;pointer-events:none}
+body.reels-mode #reelsContainer .reel-comments-panel{z-index:5}
+body.reels-mode .reels-bottom-nav{flex:0 0 60px;height:60px;min-height:60px;box-sizing:border-box;padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(max-width:760px){
+ body.reels-mode .reels-topbar{flex-basis:52px;height:52px;min-height:52px}
+ body.reels-mode .reels-bottom-nav{flex-basis:60px;height:60px;min-height:60px}
+}
