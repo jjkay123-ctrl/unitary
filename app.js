@@ -84,64 +84,99 @@ async function sendGroupMessage(e){e.preventDefault();let t=val("groupMessageInp
 async function publishReel(e){e.preventDefault();const form=$("reelForm"),button=form.querySelector("button[type=submit],button:not([type])");if(button)button.disabled=true;try{const file=$("reelFile").files[0],caption=val("reelCaption");if(!file||!file.type.startsWith("video/"))throw Error("Choose a video file.");if(file.size>50*1024*1024)throw Error("Video must be 50 MB or smaller.");msg("Checking video details…");const objectUrl=URL.createObjectURL(file);let duration;try{duration=await new Promise((resolve,reject)=>{const v=document.createElement("video");v.preload="metadata";const timeout=setTimeout(()=>reject(Error("This phone could not read the video details. Try a different MP4 video.")),15000);v.onloadedmetadata=()=>{clearTimeout(timeout);resolve(v.duration)};v.onerror=()=>{clearTimeout(timeout);reject(Error("Could not read this video. Try a different MP4 video."))};v.src=objectUrl;v.load()})}finally{URL.revokeObjectURL(objectUrl)}if(!Number.isFinite(duration)||duration>90)throw Error("Reels must be 90 seconds or shorter.");msg("Uploading Reel video…");const url=await upload(file,"reels",50);msg("Saving your Reel…");await db().collection("reels").add({uid:S.user.uid,author:S.user.displayName||"Unitary member",caption,url,duration,createdAt:stamp(),likes:[]});form.reset();msg("Reel published successfully.");await loadReels()}catch(e){error(e)}finally{if(button)button.disabled=false}}
 async function toggleReelLike(id,likes){try{let op=(likes||[]).includes(S.user.uid)?"arrayRemove":"arrayUnion";await db().collection("reels").doc(id).update({likes:firebase.firestore.FieldValue[op](S.user.uid)});await loadReels()}catch(e){error(e)}}
 async function downloadWatermarkedReel(videoUrl,author,button){
- let sourceUrl="",video=null,recorder=null,raf=0,markImage=null;
+ let sourceUrl="",video=null,recorder=null,raf=0,markImage=null,stream=null;
+ const stopTracks=()=>{if(stream)stream.getTracks().forEach(track=>{try{track.stop()}catch(_){}})};
+ const wait=(promise,ms,message)=>Promise.race([promise,new Promise((_,reject)=>setTimeout(()=>reject(Error(message)),ms))]);
  try{
-  if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream)throw Error("Watermarked video export is not supported in this browser. Try an updated Chrome browser.");
+  if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream)throw Error("Watermarked video export is not supported in this browser. Please update Chrome and try again.");
+  if(!videoUrl)throw Error("This Reel has no downloadable video address. Refresh Reels and try again.");
   if(button){button.disabled=true;button.textContent="Preparing download…"}
-  msg("Preparing the complete Reel for download…");
+  msg("Preparing the Reel…");
   const controller=new AbortController(),fetchTimer=setTimeout(()=>controller.abort(),90000);
-  let response;try{response=await fetch(videoUrl,{signal:controller.signal})}finally{clearTimeout(fetchTimer)}
-  if(!response.ok)throw Error("Could not retrieve this Reel. Check your connection and try again.");
-  const blob=await response.blob();
-  if(!blob.type.startsWith("video/"))throw Error("The Reel file could not be read as a video.");
-  sourceUrl=URL.createObjectURL(blob);video=document.createElement("video");
-  video.src=sourceUrl;video.muted=true;video.playsInline=true;video.preload="auto";
-  await new Promise((resolve,reject)=>{video.onloadedmetadata=resolve;video.onerror=()=>reject(Error("This video format cannot be processed on this device."));video.load()});
+  let blob;
+  try{
+   const response=await fetch(videoUrl,{signal:controller.signal,cache:"no-store"});
+   if(!response.ok)throw Error("Could not retrieve this Reel (HTTP "+response.status+"). Check your connection and try again.");
+   blob=await wait(response.blob(),90000,"The video took too long to download. Check your connection and try again.");
+  }catch(e){
+   if(e.name==="AbortError")throw Error("The video download timed out. Check your connection and try again.");
+   throw e;
+  }finally{clearTimeout(fetchTimer)}
+  if(!blob||!blob.size)throw Error("The Reel video is empty or could not be downloaded.");
+  if(blob.type&&!blob.type.startsWith("video/")&&!/\.mp4|\.webm|\.mov|\.m4v/i.test(videoUrl))throw Error("The downloaded file is not recognised as a video.");
+  sourceUrl=URL.createObjectURL(blob);
+  video=document.createElement("video");video.src=sourceUrl;video.muted=true;video.playsInline=true;video.preload="auto";
+  msg("Reading video…");
+  await wait(new Promise((resolve,reject)=>{
+   video.onloadedmetadata=resolve;
+   video.onerror=()=>reject(Error("This video format cannot be processed by your browser. Try updating Chrome."));
+   video.load();
+  }),20000,"The phone took too long to read this video. Please try again or use a different Reel.");
+  if(!Number.isFinite(video.duration)||video.duration<=0)throw Error("The video duration could not be read.");
+  if(video.duration>120)throw Error("This Reel is too long to export on this device.");
   markImage=new Image();markImage.src="unitary-mark.svg";
-  await new Promise((resolve,reject)=>{markImage.onload=resolve;markImage.onerror=()=>reject(Error("The Unitary logo could not be loaded for this download."))});
+  await wait(new Promise((resolve,reject)=>{markImage.onload=resolve;markImage.onerror=()=>reject(Error("The Unitary logo could not be loaded. Refresh the page and try again."))}),15000,"The Unitary logo took too long to load.");
   const width=video.videoWidth||720,height=video.videoHeight||1280,scale=Math.min(1,720/Math.max(width,height));
   const canvas=document.createElement("canvas");canvas.width=Math.max(2,Math.round(width*scale));canvas.height=Math.max(2,Math.round(height*scale));
-  const ctx=canvas.getContext("2d");if(!ctx)throw Error("Video export is unavailable.");
-  const stream=canvas.captureStream(24);
-  if(typeof video.captureStream==="function"){const audioStream=video.captureStream();audioStream.getAudioTracks().forEach(track=>stream.addTrack(track))}
+  const ctx=canvas.getContext("2d");if(!ctx)throw Error("Video export is unavailable on this device.");
+  stream=canvas.captureStream(24);
+  const capture=video.captureStream||video.mozCaptureStream;
+  if(typeof capture==="function"){try{capture.call(video).getAudioTracks().forEach(track=>stream.addTrack(track))}catch(e){console.warn("Reel audio capture is unavailable on this browser.",e)}}
   const mime=["video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"].find(type=>MediaRecorder.isTypeSupported(type));
-  if(!mime)throw Error("This browser cannot export a watermarked video.");
+  if(!mime)throw Error("This browser cannot export a watermarked video. Please update Chrome.");
   const chunks=[];recorder=new MediaRecorder(stream,{mimeType:mime});
   recorder.ondataavailable=event=>{if(event.data&&event.data.size)chunks.push(event.data)};
-  const stopped=new Promise((resolve,reject)=>{recorder.onstop=resolve;recorder.onerror=()=>reject(Error("Video export failed while recording."))});
+  const stopped=new Promise((resolve,reject)=>{recorder.onstop=resolve;recorder.onerror=()=>reject(Error("Video export failed while recording. Please try again."))});
   const drawWatermark=()=>{
    const pad=Math.max(12,canvas.width*.025),size=Math.max(30,canvas.width*.075),font=Math.max(13,canvas.width*.026);
    const name="@"+String(author||"Unitary").replace(/^@/,"").slice(0,24);
    ctx.font="bold "+font+"px Arial";const textWidth=ctx.measureText(name).width;
-   const total=size+8+textWidth+pad*2,left=canvas.width-total-pad*.35,top=canvas.height-size-pad*1.25;
-   ctx.fillStyle="rgba(0,0,0,.48)";ctx.beginPath();ctx.roundRect(left,top,total,size+pad*.45,Math.max(8,size*.2));ctx.fill();
-   ctx.drawImage(markImage,left+pad,top+size*.08,size*.84,size*.84);
+   const total=size+8+textWidth+pad*2,left=Math.max(0,canvas.width-total-pad*.35),top=Math.max(0,canvas.height-size-pad*1.25);
+   ctx.fillStyle="rgba(0,0,0,.48)";ctx.beginPath();
+   if(typeof ctx.roundRect==="function")ctx.roundRect(left,top,total,size+pad*.45,Math.max(8,size*.2));
+   else{const radius=Math.max(8,size*.2),right=left+total,bottom=top+size+pad*.45;ctx.moveTo(left+radius,top);ctx.lineTo(right-radius,top);ctx.quadraticCurveTo(right,top,right,top+radius);ctx.lineTo(right,bottom-radius);ctx.quadraticCurveTo(right,bottom,right-radius,bottom);ctx.lineTo(left+radius,bottom);ctx.quadraticCurveTo(left,bottom,left,bottom-radius);ctx.lineTo(left,top+radius);ctx.quadraticCurveTo(left,top,left+radius,top);ctx.closePath()}
+   ctx.fill();ctx.drawImage(markImage,left+pad,top+size*.08,size*.84,size*.84);
    ctx.fillStyle="#fff";ctx.textAlign="left";ctx.textBaseline="middle";ctx.fillText(name,left+pad+size,top+size*.52);
   };
   const drawFrame=()=>{if(video&&video.readyState>=2){ctx.drawImage(video,0,0,canvas.width,canvas.height);drawWatermark()}};
   let frameLoop=true,lastProgress=-1;
-  const animate=()=>{if(!frameLoop)return;drawFrame();const elapsed=Math.floor(video.currentTime||0);if(elapsed!==lastProgress){lastProgress=elapsed;msg("Preparing download… "+elapsed+" / "+Math.ceil(video.duration||0)+" seconds")}raf=requestAnimationFrame(animate)};
+  const animate=()=>{if(!frameLoop)return;try{drawFrame();const elapsed=Math.floor(video.currentTime||0);if(elapsed!==lastProgress){lastProgress=elapsed;msg("Preparing download… "+elapsed+" / "+Math.ceil(video.duration)+" seconds")}}catch(e){frameLoop=false;console.error("Reel frame rendering failed",e)}if(frameLoop)raf=requestAnimationFrame(animate)};
   const ended=new Promise((resolve,reject)=>{video.onended=resolve;video.onerror=()=>reject(Error("Video playback failed during export."))});
-  recorder.start(500);await video.play();drawFrame();animate();await ended;
+  recorder.start(500);
+  await video.play();
+  drawFrame();animate();
+  await wait(ended,Math.min(150000,Math.max(30000,(video.duration*1000)+25000)),"Video playback stalled before the export could finish. Please try again on a stronger connection.");
   frameLoop=false;if(raf)cancelAnimationFrame(raf);
-  const holdStart=performance.now();
+  msg("Finishing your watermarked Reel…");
   await new Promise(resolve=>{
+   const holdStart=performance.now();
    const endCard=()=>{
     const gradient=ctx.createLinearGradient(0,0,canvas.width,canvas.height);gradient.addColorStop(0,"#190b3e");gradient.addColorStop(.55,"#5520a8");gradient.addColorStop(1,"#160b35");
     ctx.fillStyle=gradient;ctx.fillRect(0,0,canvas.width,canvas.height);
     const markSize=Math.min(canvas.width*.62,canvas.height*.43),x=(canvas.width-markSize)/2,y=canvas.height*.18;
     ctx.drawImage(markImage,x,y,markSize,markSize*.86);
     ctx.fillStyle="#fff";ctx.textAlign="center";ctx.textBaseline="middle";ctx.font="800 "+Math.max(28,canvas.width*.105)+"px Arial";ctx.fillText("Unitary",canvas.width/2,canvas.height*.72);
-    if(performance.now()-holdStart<2400)requestAnimationFrame(endCard);else resolve();
+    if(performance.now()-holdStart<1800)requestAnimationFrame(endCard);else resolve();
    };endCard();
   });
-  if(recorder.state!=="inactive")recorder.stop();await stopped;
+  if(recorder.state!=="inactive")recorder.stop();
+  await wait(stopped,15000,"The browser did not finish saving the video. Please try again.");
   const out=new Blob(chunks,{type:mime});if(!out.size)throw Error("The video export was empty. Please try again.");
-  const outUrl=URL.createObjectURL(out),link=document.createElement("a");link.href=outUrl;link.download="unitary-reel-"+Date.now()+".webm";
-  document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(outUrl),60000);
-  msg("Reel exported with the Unitary end screen and creator watermark.");
- }catch(e){if(recorder&&recorder.state!=="inactive"){try{recorder.stop()}catch{}}error(e)}
- finally{if(raf)cancelAnimationFrame(raf);if(video){video.pause();video.removeAttribute("src");video.load()}if(sourceUrl)URL.revokeObjectURL(sourceUrl);if(button){button.disabled=false;button.textContent="Download"}}
+  const outUrl=URL.createObjectURL(out),link=document.createElement("a");link.href=outUrl;link.download="unitary-reel-"+Date.now()+".webm";link.style.display="none";
+  document.body.appendChild(link);link.click();link.remove();
+  setTimeout(()=>URL.revokeObjectURL(outUrl),120000);
+  msg("Your watermarked Reel is ready. Check your phone's Downloads folder.");
+ }catch(e){
+  console.error("Unitary Reel download:",e);
+  if(recorder&&recorder.state!=="inactive"){try{recorder.stop()}catch(_){}}
+  error(e);
+ }finally{
+  if(raf)cancelAnimationFrame(raf);
+  stopTracks();
+  if(video){video.pause();video.removeAttribute("src");try{video.load()}catch(_){}}
+  if(sourceUrl)URL.revokeObjectURL(sourceUrl);
+  if(button){button.disabled=false;button.textContent="Download with Unitary watermark"}
+ }
 }
 async function toggleReelFollow(uid){
  if(!uid||uid===S.user.uid)return msg("This is your Reel.",true);
