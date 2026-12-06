@@ -177,9 +177,11 @@
   if(parts[0]!=="unitary_media"||!parts[1])throw new Error("Unknown media reference.");
   return storage.getFileView({bucketId:CFG.bucketId,fileId:parts[1]}).toString();
  };
- window.UNITARY_UPLOAD=async(file,folder)=>{
+ window.UNITARY_UPLOAD=async(file,folder,recipientId=null)=>{
   const uid=window.UNITARY_CURRENT_USER?.$id;if(!uid)throw new Error("Sign in before uploading.");
-  const perms=[A.Permission.read(["profiles","posts","reels"].includes(folder)?A.Role.any():A.Role.user(uid)),A.Permission.update(A.Role.user(uid)),A.Permission.delete(A.Role.user(uid))];
+  const perms=["profiles","posts","reels"].includes(folder)?[A.Permission.read(A.Role.any())]:[A.Permission.read(A.Role.user(uid))];
+  if(recipientId&&recipientId!==uid)perms.push(A.Permission.read(A.Role.user(String(recipientId))));
+  perms.push(A.Permission.update(A.Role.user(uid)),A.Permission.delete(A.Role.user(uid)));
   const fileObj=await storage.createFile({bucketId:CFG.bucketId,fileId:A.ID.unique(),file,permissions:perms});
   return "unitary_media/"+fileObj.$id;
  };
