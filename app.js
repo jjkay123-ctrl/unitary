@@ -342,12 +342,18 @@ async function send(e){
  e.preventDefault();const raw=val("recipientUsername"),t=val("messageInput"),file=$("messageAttachment")?.files[0],selectedGif=window.UNITARY_SELECTED_GIF;
  if(!raw||(!t&&!file&&!selectedGif))return msg("Enter a username and a message or attachment.",true);
  try{
-  const recipient=await resolveMessageRecipient(raw),to=recipient.uid;
+  let recipient;
+  try{recipient=await resolveMessageRecipient(raw);}
+  catch(e){throw new Error("Could not verify the recipient username: "+(e?.message||"Appwrite lookup failed."));}
+  const to=recipient.uid;
   let attachment=null;
   if(selectedGif)attachment={externalUrl:selectedGif.url,name:selectedGif.name||"GIF from GIPHY",type:"image/gif"};
   else if(file){
    if(file.type==="image/gif"&&file.size>10*1024*1024)throw Error("GIF files must be 10 MB or smaller.");
-   const path=await upload(file,"chat",25,to);attachment={path,name:file.name,type:file.type};
+   let path;
+   try{path=await upload(file,"chat",25,to);}
+   catch(e){throw new Error("Chat attachment upload failed: "+(e?.message||"Storage request failed."));}
+   attachment={path,name:file.name,type:file.type};
   }
   await db().collection("chats").doc(chat(S.user.uid,to)).collection("messages").add({from:S.user.uid,to,text:t,attachment,createdAt:stamp()});
   $("recipientUsername").value="@"+recipient.username;
