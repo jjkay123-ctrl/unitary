@@ -18,7 +18,7 @@ const forbidden = [/firebase\\.(auth|firestore)/i, /firebase-functions/i, /fireb
 for (const pattern of forbidden) {
   if (pattern.test(browserCode)) throw new Error(`Legacy or privileged backend reference found: ${pattern}`);
 }
-if (!html.includes("app.js?v=20261206-separate-reactions-1")) throw new Error("App JavaScript cache version is stale.");
+if (!html.includes("app.js?v=20261207-community-pages-1")) throw new Error("App JavaScript cache version is stale.");
 if (!html.includes("appwrite-config.js?v=20261206-reaction-record-permissions-1")) {
   throw new Error("Appwrite config cache version is stale.");
 }
