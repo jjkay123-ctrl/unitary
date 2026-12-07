@@ -20,6 +20,7 @@ for (const pattern of forbidden) {
 }
 if (!/app\.js\?v=20261207-[A-Za-z0-9-]+/.test(html)) throw new Error("App JavaScript cache version is stale.");
 if (!app.includes("setupAutomaticUpdates") || !app.includes("registration.waiting") || !app.includes("controllerchange") || !app.includes('"./sw.js"')) throw new Error("Automatic app update detection is missing.");
+if (!app.includes("privateChatUnsub") || !app.includes("paintPrivateMessages") || !app.includes("onSnapshot(snapshot=>")) throw new Error("Private messaging live updates or subscription lifecycle cleanup is missing.");
 if (!html.includes("appwrite-config.js?v=20261206-reaction-record-permissions-1")) {
   throw new Error("Appwrite config cache version is stale.");
 }
