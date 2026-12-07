@@ -422,3 +422,11 @@ body.reels-mode #reelsContainer .reel-comments-panel .comment-item{color:#171717
 #communityPostForm{margin:14px 0}
 #communityPostText{width:100%;min-height:90px;resize:vertical}
 #communityPosts{margin-top:12px}
+
+.community-search-label{display:block;margin:14px 0;font-weight:650}
+.community-search-label input{display:block;width:100%;margin-top:7px}
+.community-notifications-panel{margin:12px 0}
+.community-panel-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.community-panel-heading h3{margin:0}
+.community-notification{display:block;width:100%;text-align:left;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--text)}
+.community-notification.unread{border-left:4px solid var(--accent);font-weight:650}

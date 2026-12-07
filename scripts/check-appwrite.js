@@ -18,13 +18,14 @@ const forbidden = [/firebase\\.(auth|firestore)/i, /firebase-functions/i, /fireb
 for (const pattern of forbidden) {
   if (pattern.test(browserCode)) throw new Error(`Legacy or privileged backend reference found: ${pattern}`);
 }
-if (!html.includes("app.js?v=20261207-community-media-1")) throw new Error("App JavaScript cache version is stale.");
+if (!html.includes("app.js?v=20261207-community-social-2")) throw new Error("App JavaScript cache version is stale.");
 if (!html.includes("appwrite-config.js?v=20261206-reaction-record-permissions-1")) {
   throw new Error("Appwrite config cache version is stale.");
 }
 for (const token of ["hashRowId", "data.isPrivate!==true", "createEmailVerification", "emailVerified:!!u.emailVerification", "createOAuth2Session"]) {
   if (!config.includes(token)) throw new Error(`Missing Appwrite safety/auth fix: ${token}`);
 }
+if (!html.includes('id="communitySearchInput"') || !html.includes('id="communityNotifications"') || !app.includes("notifyCommunityMembers") || !app.includes("await refreshFn()") || !app.includes("scrollIntoView({behavior:\"smooth\",block:\"nearest\"})")) throw new Error("Community search, notifications, page-local reactions, or instant comments are missing.");
 if (!app.includes("updateEmailVerification") || !app.includes("updateRecovery") || !app.includes('$("recoveryForm").onsubmit=submitRecovery') || !html.includes('id="recoveryForm"') || !app.includes("Please verify your email")) {
   throw new Error("Email verification or recovery callback handling is missing.");
 }
