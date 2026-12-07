@@ -103,18 +103,33 @@
    if(!senderId)throw new Error("Sign in before sending a private message.");
    if(String(safe.from||"")!==senderId)throw new Error("Sender identity does not match the signed-in account.");
    if(!recipientId||recipientId===senderId)throw new Error("Choose a valid recipient.");
-   const jwt=(await account.createJWT()).jwt;
+   let jwt;
+   try{
+    const token=await account.createJWT();
+    jwt=token?.jwt;
+    if(!jwt)throw new Error("Appwrite did not return a sign-in token.");
+   }catch(e){
+    throw new Error("Private message connection failed while creating your secure sign-in token: "+(e?.message||"Unknown Appwrite authentication error."));
+   }
    const sessionClient=new A.Client().setEndpoint(CFG.endpoint).setProject(CFG.projectId).setJWT(jwt);
    const messageFunctions=new A.Functions(sessionClient);
-   const execution=await messageFunctions.createExecution({
-    functionId:"unitary-message-access",
-    body:JSON.stringify({id:String(id),parentId:String(parentId),data:convertIn(safe)}),
-    async:false,
-    method:"POST",
-    headers:{"Content-Type":"application/json"}
-   });
-   const result=JSON.parse(execution.responseBody||"{}");
-   if(Number(execution.responseStatusCode)>=400||!result.ok)throw new Error(result.error||"Private message could not be saved.");
+   let execution;
+   try{
+    execution=await messageFunctions.createExecution({
+     functionId:"unitary-message-access",
+     body:JSON.stringify({id:String(id),parentId:String(parentId),data:convertIn(safe)}),
+     async:false,
+     method:"POST",
+     path:"/",
+     headers:{"Content-Type":"application/json"}
+    });
+   }catch(e){
+    throw new Error("Private message connection failed while contacting the Appwrite message service: "+(e?.message||"Network request failed."));
+   }
+   let result={};
+   try{result=JSON.parse(execution.responseBody||"{}");}
+   catch(_){throw new Error("The Appwrite message service returned an unreadable response.");}
+   if(Number(execution.responseStatusCode)>=400||!result.ok)throw new Error(result.error||("Appwrite rejected the message (HTTP "+execution.responseStatusCode+")."));
    return {$id:String(id)};
   }
   const owner=safe.uid||safe.userId||safe.ownerId||safe.from||safe.caller||safe.authorId||current()?.$id||"";
