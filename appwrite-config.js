@@ -98,13 +98,28 @@
   if(name==="messages"){
    if(update)throw new Error("Private messages cannot be edited from this client.");
    if(!parentId)throw new Error("A conversation is required to send a message.");
-   const jwt=(await account.createJWT()).jwt;
-   const authenticatedClient=new A.Client().setEndpoint(CFG.endpoint).setProject(CFG.projectId).setJWT(jwt);
-   const authenticatedFunctions=new A.Functions(authenticatedClient);
-   const execution=await authenticatedFunctions.createExecution({functionId:"unitary-message-access",body:JSON.stringify({id:String(id),parentId:String(parentId),data:JSON.parse(JSON.stringify(convertIn(safe)))}),async:false,path:"/",method:"POST",headers:{"Content-Type":"application/json"}});
-   const status=Number(execution.responseStatusCode||200);
-   let result={};try{result=JSON.parse(execution.responseBody||"{}")}catch(_){}
-   if(status>=400||result.ok!==true)throw new Error(result.error||"The secure messaging service could not save this message.");
+   const senderId=String(current()?.$id||"");
+   const recipientId=String(safe.to||"");
+   if(!senderId)throw new Error("Sign in before sending a private message.");
+   if(String(safe.from||"")!==senderId)throw new Error("Sender identity does not match the signed-in account.");
+   if(!recipientId||recipientId===senderId)throw new Error("Choose a valid recipient.");
+   const rowId=hashRowId(name,id,parentId);
+   const row={
+    collectionName:name,
+    firestoreId:rowId,
+    parentId:hashId(parentId),
+    ownerId:senderId,
+    visibility:"private",
+    payload:JSON.stringify({__id:String(id),data:JSON.parse(JSON.stringify(convertIn(safe)))}),
+    createdAt:(safe.createdAt?.[DATE]||safe.createdAt||new Date().toISOString())
+   };
+   const permissions=[
+    A.Permission.read(A.Role.user(senderId)),
+    A.Permission.read(A.Role.user(recipientId)),
+    A.Permission.update(A.Role.user(senderId)),
+    A.Permission.delete(A.Role.user(senderId))
+   ];
+   await tables.createRow({databaseId:CFG.databaseId,tableId:"unitary_documents",rowId,data:row,permissions});
    return {$id:String(id)};
   }
   const owner=safe.uid||safe.userId||safe.ownerId||safe.from||safe.caller||safe.authorId||current()?.$id||"";
