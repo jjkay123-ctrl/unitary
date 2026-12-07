@@ -103,23 +103,18 @@
    if(!senderId)throw new Error("Sign in before sending a private message.");
    if(String(safe.from||"")!==senderId)throw new Error("Sender identity does not match the signed-in account.");
    if(!recipientId||recipientId===senderId)throw new Error("Choose a valid recipient.");
-   const rowId=hashRowId(name,id,parentId);
-   const row={
-    collectionName:name,
-    firestoreId:rowId,
-    parentId:hashId(parentId),
-    ownerId:senderId,
-    visibility:"private",
-    payload:JSON.stringify({__id:String(id),data:JSON.parse(JSON.stringify(convertIn(safe)))}),
-    createdAt:(safe.createdAt?.[DATE]||safe.createdAt||new Date().toISOString())
-   };
-   const permissions=[
-    A.Permission.read(A.Role.user(senderId)),
-    A.Permission.read(A.Role.user(recipientId)),
-    A.Permission.update(A.Role.user(senderId)),
-    A.Permission.delete(A.Role.user(senderId))
-   ];
-   await tables.createRow({databaseId:CFG.databaseId,tableId:"unitary_documents",rowId,data:row,permissions});
+   const jwt=(await account.createJWT()).jwt;
+   const sessionClient=new A.Client().setEndpoint(CFG.endpoint).setProject(CFG.projectId).setJWT(jwt);
+   const messageFunctions=new A.Functions(sessionClient);
+   const execution=await messageFunctions.createExecution({
+    functionId:"unitary-message-access",
+    body:JSON.stringify({id:String(id),parentId:String(parentId),data:convertIn(safe)}),
+    async:false,
+    method:"POST",
+    headers:{"Content-Type":"application/json"}
+   });
+   const result=JSON.parse(execution.responseBody||"{}");
+   if(Number(execution.responseStatusCode)>=400||!result.ok)throw new Error(result.error||"Private message could not be saved.");
    return {$id:String(id)};
   }
   const owner=safe.uid||safe.userId||safe.ownerId||safe.from||safe.caller||safe.authorId||current()?.$id||"";
