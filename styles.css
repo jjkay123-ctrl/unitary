@@ -410,3 +410,15 @@ body.reels-mode #reelsContainer .reel-comments-panel .comment-item{color:#171717
 .owner-content-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
 .owner-content-actions .owner-delete,.owner-delete{color:#b42318;border-color:#e5a4a0}
 .owner-content-actions .owner-unpublish{color:var(--accent)}
+
+
+/* Community detail pages and member discussions */
+.community-card{display:flex;flex-direction:column;align-items:flex-start;gap:9px}
+.community-card h3{margin:0}
+.community-detail-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:16px;margin:12px 0;background:var(--surface);border:1px solid var(--line);border-radius:14px}
+.community-detail-head>div{flex:1 1 180px;min-width:0}
+.community-detail-head h2{margin:0 0 3px}
+.community-detail-head p{margin:0 0 4px}
+#communityPostForm{margin:14px 0}
+#communityPostText{width:100%;min-height:90px;resize:vertical}
+#communityPosts{margin-top:12px}
