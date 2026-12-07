@@ -3,7 +3,7 @@
 const msg=(t,err=false)=>{const el=$("appSection")&&!$("appSection").classList.contains("hidden")?$("dashboardStatus"):$("authStatus");if(el){el.textContent=t;el.classList.toggle("error",err)}},val=id=>($(id)?.value||"").trim(),txt=(tag,t)=>{const e=document.createElement(tag);e.textContent=t||"";return e},stamp=()=>UNITARY_COMPAT.FieldValue.serverTimestamp(),chat=(a,b)=>[a,b].sort().join("_");
 function page(id){["publicHome","authSection","appSection"].forEach(x=>$(x).classList.toggle("hidden",x!==id))}
 function mode(m){S.mode=m;let up=m==="signup";$("password").minLength=up?8:1;$("confirmPassword").minLength=8;$("authHeading").textContent=up?"Create your account":"Welcome back";$("nameLabel").classList.toggle("hidden",!up);$("signupUsernameLabel").classList.toggle("hidden",!up);$("confirmLabel").classList.toggle("hidden",!up);$("authDisplayName").required=up;$("signupUsername").required=up;$("confirmPassword").required=up;$("submitBtn").textContent=up?"Create account":"Log in";$("googleAuthBtn").textContent="Continue with Google";$("loginTab").classList.toggle("active",!up);$("signupTab").classList.toggle("active",up);$("resetPasswordBtn").classList.toggle("hidden",up);$("authStatus").textContent=""}
-function nav(s){document.body.classList.toggle("reels-mode",s==="reels");document.querySelectorAll("[data-section-panel]").forEach(e=>e.classList.toggle("hidden",e.dataset.sectionPanel!==s));document.querySelectorAll("[data-section]").forEach(e=>e.classList.toggle("active",e.dataset.section===s));if(s!=="reels"&&reelObserver){reelObserver.disconnect();reelObserver=null}if(s!=="messages"&&privateChatUnsub){privateChatUnsub();privateChatUnsub=null;privateChatId=null;privateChatRenderToken++}if(s==="messages"&&val("recipientUsername"))loadMessages();if(s==="home")posts();if(s==="profile"){profile();loadFeatureSettings()}if(s==="status")loadStatuses();if(s==="communities")communities();if(s==="saved")saved();if(s==="groups")loadGroups();if(s==="reels")loadReels();if(s==="calls")loadCallHistory()}
+function nav(s){document.body.classList.toggle("reels-mode",s==="reels");document.querySelectorAll("[data-section-panel]").forEach(e=>e.classList.toggle("hidden",e.dataset.sectionPanel!==s));document.querySelectorAll("[data-section]").forEach(e=>e.classList.toggle("active",e.dataset.section===s));if(s!=="reels"&&reelObserver){reelObserver.disconnect();reelObserver=null}if(s!=="messages"&&privateChatUnsub){privateChatUnsub();privateChatUnsub=null;privateChatId=null;privateChatRenderToken++}if(s==="messages"){loadMessageNotifications();if(val("recipientUsername"))loadMessages();}if(s==="home")posts();if(s==="profile"){profile();loadFeatureSettings()}if(s==="status")loadStatuses();if(s==="communities")communities();if(s==="saved")saved();if(s==="groups")loadGroups();if(s==="reels")loadReels();if(s==="calls")loadCallHistory()}
 function error(e){console.error(e);msg(e?.message||"Something went wrong.",true)}
 async function claimUsername(uid,username,oldUsername=""){const next=username.toLowerCase(),old=(oldUsername||"").toLowerCase();if(!/^[a-z0-9_]{3,24}$/.test(next))throw Error("Username must be 3–24 letters, numbers or underscores.");const ref=db().collection("usernames").doc(next),oldRef=old&&old!==next?db().collection("usernames").doc(old):null;await db().runTransaction(async tx=>{const snap=await tx.get(ref);if(snap.exists&&snap.data().uid!==uid)throw Error("That username is already taken. Please choose another.");const existingUsers=await tx.get(db().collection("users").where("username","==",next));if(existingUsers.docs.some(doc=>doc.id!==uid))throw Error("That username is already in use by an existing account. Please choose another.");if(!snap.exists)tx.set(ref,{uid,username:next,createdAt:stamp()});if(oldRef){const prior=await tx.get(oldRef);if(prior.exists&&prior.data().uid===uid)tx.delete(oldRef)}});return next}
 function usernameIdeas(){const base=(val("authDisplayName")||"member").toLowerCase().replace(/[^a-z0-9]/g,"").slice(0,12)||"member";const ideas=[base+"_24",base+"_official",base+"_2026","the_"+base].map(x=>x.slice(0,24));const label=(val("authDisplayName")||"Member").trim();const nameIdeas=[label,label+" Official",label+" Kenya","The "+label];const nameBox=$("displayNameSuggestions");if(nameBox){nameBox.replaceChildren();nameIdeas.forEach(name=>{const b=safeButton(name,()=>{$("authDisplayName").value=name;nameBox.querySelectorAll("button").forEach(x=>x.classList.remove("selected"));b.classList.add("selected")},"text-btn small");nameBox.append(b)})}const box=$("usernameSuggestions");if(!box)return;box.replaceChildren();ideas.forEach(name=>{const b=safeButton("@"+name,()=>{$("signupUsername").value=name;box.querySelectorAll("button").forEach(x=>x.classList.remove("selected"));b.classList.add("selected")},"text-btn small");box.append(b)})}
@@ -212,6 +212,34 @@ async function notifyCommunityMembers(communityId,communityName,eventId,kind,act
   },{merge:true})));
  }catch(err){console.warn("Community notification delivery was unavailable.",err)}
 }
+async function loadMessageNotifications(){
+ const box=$("messageNotifications");if(!box||!S.user)return;
+ box.replaceChildren(txt("p","Loading message alerts…"));
+ try{
+  const snap=await db().collection("notifications").where("uid","==",S.user.uid).orderBy("createdAt","desc").limit(40).get();
+  const items=snap.docs.filter(doc=>doc.data().type==="private_message");
+  box.replaceChildren();
+  const unread=items.filter(doc=>!doc.data().read).length;
+  const badge=$("messageNotificationCount");
+  if(badge){badge.textContent=unread?String(unread):"";badge.classList.toggle("hidden",!unread);badge.setAttribute("aria-label",unread+" unread message alerts");}
+  if(!items.length){box.append(txt("p","No new message alerts yet."));return}
+  items.forEach(doc=>{
+   const d=doc.data();
+   const button=safeButton((d.read?"":"● ")+(d.title||"New message")+" — "+(d.message||"You received a message")+(d.excerpt?" · "+d.excerpt:""),async()=>{
+    button.disabled=true;
+    try{
+     if(!d.read)await db().collection("notifications").doc(doc.id).update({read:true});
+     const userSnap=await db().collection("users").doc(String(d.senderId||"")).get();
+     const username=userSnap.exists?String(userSnap.data().username||""):"";
+     if(!username)throw Error("The sender's username could not be found.");
+     $("recipientUsername").value="@"+username;
+     nav("messages");await loadMessages();await loadMessageNotifications();
+    }catch(err){error(err);button.disabled=false}
+   },"community-notification"+(d.read?"":" unread"));
+   box.append(button);
+  });
+ }catch(err){box.replaceChildren(txt("p","Message alerts could not be loaded."));console.warn("Could not load message notifications",err)}
+}
 async function loadCommunityNotifications(){
  const box=$("communityNotifications");if(!box||!S.user)return;
  box.replaceChildren(txt("p","Loading community activity…"));
@@ -355,7 +383,7 @@ async function send(e){
    catch(e){throw new Error("Chat attachment upload failed: "+(e?.message||"Storage request failed."));}
    attachment={path,name:file.name,type:file.type};
   }
-  await db().collection("chats").doc(chat(S.user.uid,to)).collection("messages").add({from:S.user.uid,to,text:t,attachment,createdAt:stamp()});
+  await db().collection("chats").doc(chat(S.user.uid,to)).collection("messages").add({from:S.user.uid,to,text:t,attachment,fromName:S.user.displayName||S.user.name||"Unitary member",createdAt:stamp()});
   $("recipientUsername").value="@"+recipient.username;
   $("messageInput").value="";if($("messageAttachment"))$("messageAttachment").value="";window.UNITARY_SELECTED_GIF=null;await loadMessages();
  }catch(e){error(e)}
