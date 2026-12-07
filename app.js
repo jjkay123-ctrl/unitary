@@ -173,15 +173,22 @@ async function openCommunity(id){
  }catch(err){error(err);panel.classList.add("hidden");$("communityListView").classList.remove("hidden")}
 }
 async function publishCommunityPost(e){
- e.preventDefault();const text=val("communityPostText");if(!text||!activeCommunityId)return;
+ e.preventDefault();const text=val("communityPostText"),file=$("communityPostMedia")?.files?.[0];if((!text&&!file)||!activeCommunityId)return msg("Write something or choose a photo/video.",true);
+ const submit=$("communityPostForm").querySelector('button[type="submit"]');if(submit)submit.disabled=true;
  try{
   const membership=await db().collection("community_members").doc(activeCommunityId+"_"+S.user.uid).get();
   if(!membership.exists)throw Error("Join this community before publishing.");
   const community=await db().collection("communities").doc(activeCommunityId).get();
   if(!community.exists)throw Error("This community no longer exists.");
-  await db().collection("posts").add({uid:S.user.uid,author:S.user.displayName||"Unitary member",text,media:[],likes:[],dislikes:[],communityId:activeCommunityId,communityName:community.data().name||"Community",createdAt:stamp()});
+  const media=[];
+  if(file){
+   if(!/^(image|video)\//.test(file.type))throw Error("Choose a photo or video file.");
+   if(file.size>50*1024*1024)throw Error("Community photos and videos must be 50 MB or smaller.");
+   media.push({storagePath:await upload(file,"posts",50),type:file.type,name:file.name});
+  }
+  await db().collection("posts").add({uid:S.user.uid,author:S.user.displayName||"Unitary member",text,media,likes:[],dislikes:[],communityId:activeCommunityId,communityName:community.data().name||"Community",createdAt:stamp()});
   $("communityPostForm").reset();msg("Your community post was published.");await openCommunity(activeCommunityId);
- }catch(err){error(err)}
+ }catch(err){error(err)}finally{if(submit)submit.disabled=false}
 }
 async function loadMessages(){let to=val("recipientUid");if(!to||to===S.user.uid)return msg("Enter another user's valid ID.",true);let box=$("messagesContainer");box.replaceChildren();try{let s=await db().collection("chats").doc(chat(S.user.uid,to)).collection("messages").orderBy("createdAt").limit(100).get();if(s.empty)box.append(txt("p","No messages yet."));for(const d of s.docs){let x=d.data(),p=txt("p",(x.from===S.user.uid?"You: ":"Them: ")+(x.text||""));p.className="message-bubble"+(x.from===S.user.uid?" mine":"");box.append(p);if(x.attachment?.path||x.attachment?.externalUrl){let url=x.attachment.externalUrl||await mediaUrl(x.attachment.path);if(x.attachment.type==="image/gif"){let gif=document.createElement("img");gif.src=url;gif.alt=x.attachment.name||"GIF message";gif.loading="lazy";gif.className="chat-gif";box.append(gif)}let link=txt("a",x.attachment.name||"Open attachment");link.href=url;link.target="_blank";link.rel="noopener noreferrer";link.className="text-btn";box.append(link)}}box.scrollTop=box.scrollHeight}catch(e){error(e)}}
 async function send(e){
