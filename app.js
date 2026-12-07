@@ -182,7 +182,7 @@ async function publishCommunityPost(e){
   if(!community.exists)throw Error("This community no longer exists.");
   const media=[];
   if(file){
-   if(!/^(image|video)\\//.test(file.type))throw Error("Choose a photo or video file.");
+   if(!/^(image|video)\//.test(file.type))throw Error("Choose a photo or video file.");
    if(file.size>50*1024*1024)throw Error("Community photos and videos must be 50 MB or smaller.");
    media.push({storagePath:await upload(file,"posts",50),type:file.type,name:file.name});
   }
