@@ -103,28 +103,19 @@
    if(!senderId)throw new Error("Sign in before sending a private message.");
    if(String(safe.from||"")!==senderId)throw new Error("Sender identity does not match the signed-in account.");
    if(!recipientId||recipientId===senderId)throw new Error("Choose a valid recipient.");
-   let jwt;
-   try{
-    const token=await account.createJWT();
-    jwt=token?.jwt;
-    if(!jwt)throw new Error("Appwrite did not return a sign-in token.");
-   }catch(e){
-    throw new Error("Private message connection failed while creating your secure sign-in token: "+(e?.message||"Unknown Appwrite authentication error."));
-   }
-   const sessionClient=new A.Client().setEndpoint(CFG.endpoint).setProject(CFG.projectId).setJWT(jwt);
-   const messageFunctions=new A.Functions(sessionClient);
    let execution;
    try{
-    execution=await messageFunctions.createExecution({
+    // Use the already-authenticated browser client. Appwrite's Web SDK
+    // automatically sends the signed-in session for function executions.
+    execution=await functions.createExecution({
      functionId:"unitary-message-access",
      body:JSON.stringify({id:String(id),parentId:String(parentId),data:convertIn(safe)}),
      async:false,
      method:"POST",
-     path:"/",
-     headers:{"Content-Type":"application/json"}
+     path:"/"
     });
    }catch(e){
-    throw new Error("Private message connection failed while contacting the Appwrite message service: "+(e?.message||"Network request failed."));
+    throw new Error("Private message request could not reach Appwrite. "+(e?.message||"Network request failed."));
    }
    let result={};
    try{result=JSON.parse(execution.responseBody||"{}");}
