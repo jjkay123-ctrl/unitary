@@ -126,6 +126,7 @@ async function makeCommunity(e){
  }catch(err){error(err);await communities()}
 }
 async function communities(){
+ activeCommunityId=null;$("communityDetail")?.classList.add("hidden");$("communityListView")?.classList.remove("hidden");
  const box=$("communitiesContainer");if(!box)return;box.replaceChildren(txt("p","Loading communities…"));
  try{
   const snap=await db().collection("communities").orderBy("createdAt","desc").limit(50).get();box.replaceChildren();
