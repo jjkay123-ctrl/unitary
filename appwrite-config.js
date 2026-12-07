@@ -4,7 +4,7 @@
  const A=window.Appwrite;
  if(!A){window.UNITARY_APPWRITE_ERROR=new Error("Appwrite SDK did not load.");return;}
  const client=new A.Client().setEndpoint(CFG.endpoint).setProject(CFG.projectId);
- const account=new A.Account(client),tables=new A.TablesDB(client),storage=new A.Storage(client);
+ const account=new A.Account(client),tables=new A.TablesDB(client),storage=new A.Storage(client),functions=new A.Functions(client);
  const listeners=new Set(), OP="__unitary_op", DATE="__unitary_date";
  const iso=d=>d instanceof Date?d.toISOString():d;
  const marker=(kind,values=[])=>({[OP]:kind,values});
@@ -94,7 +94,18 @@
   return stored.data||stored;
  }
  async function saveDoc(name,id,data,parentId=null,update=false){
-  const safe=mergeData({},data||{}),owner=safe.uid||safe.userId||safe.ownerId||safe.from||safe.caller||safe.authorId||current()?.$id||"";
+  const safe=mergeData({},data||{});
+  if(name==="messages"){
+   if(update)throw new Error("Private messages cannot be edited from this client.");
+   if(!parentId)throw new Error("A conversation is required to send a message.");
+   const jwt=(await account.createJWT()).jwt;
+   const execution=await functions.createExecution({functionId:"unitary-message-access",body:JSON.stringify({id:String(id),parentId:String(parentId),data:JSON.parse(JSON.stringify(convertIn(safe)))}),async:false,path:"/",method:"POST",headers:{"Content-Type":"application/json"}});
+   const status=Number(execution.responseStatusCode||200);
+   let result={};try{result=JSON.parse(execution.responseBody||"{}")}catch(_){}
+   if(status>=400||result.ok!==true)throw new Error(result.error||"The secure messaging service could not save this message.");
+   return {$id:String(id)};
+  }
+  const owner=safe.uid||safe.userId||safe.ownerId||safe.from||safe.caller||safe.authorId||current()?.$id||"";
   const rowId=hashRowId(name,id,parentId),payload=JSON.stringify(convertIn(safe)),permissions=await permissionsFor(name,safe,parentId);
   const row={collectionName:name,firestoreId:rowId,parentId:parentId?hashId(parentId):null,ownerId:owner||null,visibility:publicCollections.has(name)?"public":"private",payload:JSON.stringify({__id:String(id),data:JSON.parse(payload)}),createdAt:(safe.createdAt?.[DATE]||safe.createdAt||new Date().toISOString())};
   if(update)return tables.updateRow({databaseId:CFG.databaseId,tableId:"unitary_documents",rowId,data:row,permissions});
