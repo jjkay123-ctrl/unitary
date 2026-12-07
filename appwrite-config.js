@@ -99,7 +99,9 @@
    if(update)throw new Error("Private messages cannot be edited from this client.");
    if(!parentId)throw new Error("A conversation is required to send a message.");
    const jwt=(await account.createJWT()).jwt;
-   const execution=await functions.createExecution({functionId:"unitary-message-access",body:JSON.stringify({id:String(id),parentId:String(parentId),data:JSON.parse(JSON.stringify(convertIn(safe)))}),async:false,path:"/",method:"POST",headers:{"Content-Type":"application/json","x-appwrite-user-jwt":jwt}});
+   const authenticatedClient=new A.Client().setEndpoint(CFG.endpoint).setProject(CFG.projectId).setJWT(jwt);
+   const authenticatedFunctions=new A.Functions(authenticatedClient);
+   const execution=await authenticatedFunctions.createExecution({functionId:"unitary-message-access",body:JSON.stringify({id:String(id),parentId:String(parentId),data:JSON.parse(JSON.stringify(convertIn(safe)))}),async:false,path:"/",method:"POST",headers:{"Content-Type":"application/json"}});
    const status=Number(execution.responseStatusCode||200);
    let result={};try{result=JSON.parse(execution.responseBody||"{}")}catch(_){}
    if(status>=400||result.ok!==true)throw new Error(result.error||"The secure messaging service could not save this message.");
