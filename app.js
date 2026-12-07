@@ -191,7 +191,12 @@ async function communities(){
     box.append(card);
    });
   };
-  if(searchInput)searchInput.oninput=paint;
+  const searchButton=$("communitySearchBtn");
+  if(searchInput){
+   searchInput.oninput=paint;
+   searchInput.onkeydown=event=>{if(event.key==="Enter"){event.preventDefault();paint();}};
+  }
+  if(searchButton)searchButton.onclick=paint;
   paint();
  }catch(err){box.replaceChildren(txt("p","Communities could not be loaded."));error(err)}
 }
