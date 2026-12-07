@@ -3,7 +3,7 @@
 const msg=(t,err=false)=>{const el=$("appSection")&&!$("appSection").classList.contains("hidden")?$("dashboardStatus"):$("authStatus");if(el){el.textContent=t;el.classList.toggle("error",err)}},val=id=>($(id)?.value||"").trim(),txt=(tag,t)=>{const e=document.createElement(tag);e.textContent=t||"";return e},stamp=()=>UNITARY_COMPAT.FieldValue.serverTimestamp(),chat=(a,b)=>[a,b].sort().join("_");
 function page(id){["publicHome","authSection","appSection"].forEach(x=>$(x).classList.toggle("hidden",x!==id))}
 function mode(m){S.mode=m;let up=m==="signup";$("password").minLength=up?8:1;$("confirmPassword").minLength=8;$("authHeading").textContent=up?"Create your account":"Welcome back";$("nameLabel").classList.toggle("hidden",!up);$("signupUsernameLabel").classList.toggle("hidden",!up);$("confirmLabel").classList.toggle("hidden",!up);$("authDisplayName").required=up;$("signupUsername").required=up;$("confirmPassword").required=up;$("submitBtn").textContent=up?"Create account":"Log in";$("googleAuthBtn").textContent="Continue with Google";$("loginTab").classList.toggle("active",!up);$("signupTab").classList.toggle("active",up);$("resetPasswordBtn").classList.toggle("hidden",up);$("authStatus").textContent=""}
-function nav(s){document.body.classList.toggle("reels-mode",s==="reels");document.querySelectorAll("[data-section-panel]").forEach(e=>e.classList.toggle("hidden",e.dataset.sectionPanel!==s));document.querySelectorAll("[data-section]").forEach(e=>e.classList.toggle("active",e.dataset.section===s));if(s!=="reels"&&reelObserver){reelObserver.disconnect();reelObserver=null}if(s!=="messages"&&privateChatUnsub){privateChatUnsub();privateChatUnsub=null;privateChatId=null;privateChatRenderToken++}if(s==="messages"&&val("recipientUid"))loadMessages();if(s==="home")posts();if(s==="profile"){profile();loadFeatureSettings()}if(s==="status")loadStatuses();if(s==="communities")communities();if(s==="saved")saved();if(s==="groups")loadGroups();if(s==="reels")loadReels();if(s==="calls")loadCallHistory()}
+function nav(s){document.body.classList.toggle("reels-mode",s==="reels");document.querySelectorAll("[data-section-panel]").forEach(e=>e.classList.toggle("hidden",e.dataset.sectionPanel!==s));document.querySelectorAll("[data-section]").forEach(e=>e.classList.toggle("active",e.dataset.section===s));if(s!=="reels"&&reelObserver){reelObserver.disconnect();reelObserver=null}if(s!=="messages"&&privateChatUnsub){privateChatUnsub();privateChatUnsub=null;privateChatId=null;privateChatRenderToken++}if(s==="messages"&&val("recipientUsername"))loadMessages();if(s==="home")posts();if(s==="profile"){profile();loadFeatureSettings()}if(s==="status")loadStatuses();if(s==="communities")communities();if(s==="saved")saved();if(s==="groups")loadGroups();if(s==="reels")loadReels();if(s==="calls")loadCallHistory()}
 function error(e){console.error(e);msg(e?.message||"Something went wrong.",true)}
 async function claimUsername(uid,username,oldUsername=""){const next=username.toLowerCase(),old=(oldUsername||"").toLowerCase();if(!/^[a-z0-9_]{3,24}$/.test(next))throw Error("Username must be 3–24 letters, numbers or underscores.");const ref=db().collection("usernames").doc(next),oldRef=old&&old!==next?db().collection("usernames").doc(old):null;await db().runTransaction(async tx=>{const snap=await tx.get(ref);if(snap.exists&&snap.data().uid!==uid)throw Error("That username is already taken. Please choose another.");const existingUsers=await tx.get(db().collection("users").where("username","==",next));if(existingUsers.docs.some(doc=>doc.id!==uid))throw Error("That username is already in use by an existing account. Please choose another.");if(!snap.exists)tx.set(ref,{uid,username:next,createdAt:stamp()});if(oldRef){const prior=await tx.get(oldRef);if(prior.exists&&prior.data().uid===uid)tx.delete(oldRef)}});return next}
 function usernameIdeas(){const base=(val("authDisplayName")||"member").toLowerCase().replace(/[^a-z0-9]/g,"").slice(0,12)||"member";const ideas=[base+"_24",base+"_official",base+"_2026","the_"+base].map(x=>x.slice(0,24));const label=(val("authDisplayName")||"Member").trim();const nameIdeas=[label,label+" Official",label+" Kenya","The "+label];const nameBox=$("displayNameSuggestions");if(nameBox){nameBox.replaceChildren();nameIdeas.forEach(name=>{const b=safeButton(name,()=>{$("authDisplayName").value=name;nameBox.querySelectorAll("button").forEach(x=>x.classList.remove("selected"));b.classList.add("selected")},"text-btn small");nameBox.append(b)})}const box=$("usernameSuggestions");if(!box)return;box.replaceChildren();ideas.forEach(name=>{const b=safeButton("@"+name,()=>{$("signupUsername").value=name;box.querySelectorAll("button").forEach(x=>x.classList.remove("selected"));b.classList.add("selected")},"text-btn small");box.append(b)})}
@@ -302,25 +302,47 @@ async function paintPrivateMessages(snapshot,chatId){
  }
  if(token===privateChatRenderToken&&privateChatId===chatId)box.scrollTop=box.scrollHeight;
 }
-async function loadMessages(){
- const to=val("recipientUid");
- if(!to||to===S.user.uid)return msg("Enter another user's valid ID.",true);
- const chatId=chat(S.user.uid,to),ref=db().collection("chats").doc(chatId).collection("messages").orderBy("createdAt").limit(100);
- if(privateChatId===chatId&&privateChatUnsub){
-  try{await paintPrivateMessages(await ref.get(),chatId)}catch(e){error(e)}
-  return;
+async function resolveMessageRecipient(raw){
+ const username=String(raw||"").trim().replace(/^@/,"").toLowerCase();
+ if(!/^[a-z0-9_]{3,24}$/.test(username))throw Error("Enter a valid username (3–24 letters, numbers or underscores).");
+ let uid="";
+ const indexed=await db().collection("usernames").doc(username).get();
+ if(indexed.exists)uid=String(indexed.data()?.uid||"");
+ if(!uid){
+  const matches=await db().collection("users").where("username","==",username).limit(2).get();
+  if(matches.docs.length>1)throw Error("This username is duplicated. Please contact Unitary support.");
+  if(matches.docs.length===1)uid=matches.docs[0].id;
  }
- if(privateChatUnsub){privateChatUnsub();privateChatUnsub=null}
- privateChatId=chatId;privateChatRenderToken++;
- const box=$("messagesContainer");if(box)box.replaceChildren(txt("p","Loading conversation…"));
+ if(!uid)throw Error("No Unitary account was found with the username @"+username+".");
+ if(uid===S.user.uid)throw Error("You cannot message your own account.");
+ const profile=await db().collection("users").doc(uid).get();
+ if(!profile.exists||String(profile.data()?.username||"").toLowerCase()!==username)throw Error("That username could not be verified. Ask the person to check their current username.");
+ return {uid,username};
+}
+async function loadMessages(){
+ const raw=val("recipientUsername");
+ if(!raw)return msg("Enter the recipient's unique username.",true);
  try{
-  privateChatUnsub=ref.onSnapshot(snapshot=>{paintPrivateMessages(snapshot,chatId).catch(error)},error);
+  const recipient=await resolveMessageRecipient(raw),to=recipient.uid;
+  const chatId=chat(S.user.uid,to),ref=db().collection("chats").doc(chatId).collection("messages").orderBy("createdAt").limit(100);
+  $("recipientUsername").value="@"+recipient.username;
+  if(privateChatId===chatId&&privateChatUnsub){
+   try{await paintPrivateMessages(await ref.get(),chatId)}catch(e){error(e)}
+   return;
+  }
+  if(privateChatUnsub){privateChatUnsub();privateChatUnsub=null}
+  privateChatId=chatId;privateChatRenderToken++;
+  const box=$("messagesContainer");if(box)box.replaceChildren(txt("p","Loading conversation with @"+recipient.username+"…"));
+  try{
+   privateChatUnsub=ref.onSnapshot(snapshot=>{paintPrivateMessages(snapshot,chatId).catch(error)},error);
+  }catch(e){error(e)}
  }catch(e){error(e)}
 }
 async function send(e){
- e.preventDefault();let to=val("recipientUid"),t=val("messageInput"),file=$("messageAttachment")?.files[0],selectedGif=window.UNITARY_SELECTED_GIF;
- if(!to||(!t&&!file&&!selectedGif)||to===S.user.uid)return msg("Enter a recipient ID and a message or attachment.",true);
+ e.preventDefault();const raw=val("recipientUsername"),t=val("messageInput"),file=$("messageAttachment")?.files[0],selectedGif=window.UNITARY_SELECTED_GIF;
+ if(!raw||(!t&&!file&&!selectedGif))return msg("Enter a username and a message or attachment.",true);
  try{
+  const recipient=await resolveMessageRecipient(raw),to=recipient.uid;
   let attachment=null;
   if(selectedGif)attachment={externalUrl:selectedGif.url,name:selectedGif.name||"GIF from GIPHY",type:"image/gif"};
   else if(file){
@@ -328,6 +350,7 @@ async function send(e){
    const path=await upload(file,"chat",25,to);attachment={path,name:file.name,type:file.type};
   }
   await db().collection("chats").doc(chat(S.user.uid,to)).collection("messages").add({from:S.user.uid,to,text:t,attachment,createdAt:stamp()});
+  $("recipientUsername").value="@"+recipient.username;
   $("messageInput").value="";if($("messageAttachment"))$("messageAttachment").value="";window.UNITARY_SELECTED_GIF=null;await loadMessages();
  }catch(e){error(e)}
 }
