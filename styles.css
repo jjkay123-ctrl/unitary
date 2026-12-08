@@ -462,3 +462,13 @@ body.reels-mode #reelsContainer .reel-comments-panel .comment-item{color:#171717
 .profile-relationship-heading h3{margin:0}
 .profile-relationship-row{padding:11px 4px;border-bottom:1px solid var(--line)}
 .profile-relationship-identity{display:grid;gap:3px}.profile-relationship-identity small{color:var(--muted)}
+
+/* Other members' profile preview */
+.member-profile-panel{padding:16px;margin:16px 0;border:1px solid var(--line);border-radius:16px;background:var(--surface)}
+.member-profile-heading{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.member-profile-identity{min-width:0;flex:1}
+.member-profile-identity h3,.member-profile-identity p{margin:3px 0;overflow-wrap:anywhere}
+.member-profile-avatar{width:58px;height:58px;flex:0 0 58px;border-radius:50%;display:grid;place-items:center;overflow:hidden;background:var(--surface-alt,var(--line));font-weight:800}
+.member-profile-photo{width:100%;height:100%;object-fit:cover}
+.profile-relationship-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.profile-relationship-row .profile-relationship-identity{flex:1;min-width:0}
