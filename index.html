@@ -18,7 +18,9 @@
  <div class="profile-stat"><strong id="profileFollowingCount">…</strong><span>Following</span></div>
  <div class="profile-stat"><strong id="profileLikesCount">…</strong><span>Total likes</span></div>
 </div>
-<p id="profileStatsNote" class="muted profile-stats-note">Likes include your posts and Reels.</p><label>Display name<input id="displayName" maxlength="50" required></label><label>Username<input id="username" maxlength="24" pattern="[A-Za-z0-9_]{3,24}" required></label><label>Bio<textarea id="bio" maxlength="250" rows="3"></textarea></label><label class="file-label">Change profile picture<input id="profilePicture" type="file" accept="image/*"></label><button class="btn">Save profile</button></form>
+<p id="profileStatsNote" class="muted profile-stats-note">Likes include your posts and Reels.</p>
+<div class="profile-relationship-actions"><button type="button" class="text-btn" data-profile-list="followers">View followers</button><button type="button" class="text-btn" data-profile-list="following">View following</button></div>
+<section id="profileRelationshipPanel" class="profile-relationship-panel hidden" aria-live="polite"><div class="profile-relationship-heading"><h3 id="profileRelationshipTitle">Followers</h3><button type="button" class="text-btn" onclick="document.getElementById('profileRelationshipPanel').classList.add('hidden')">Close</button></div><div id="profileRelationshipList" class="stack"><p>Select a list to view accounts.</p></div></section><label>Display name<input id="displayName" maxlength="50" required></label><label>Username<input id="username" maxlength="24" pattern="[A-Za-z0-9_]{3,24}" required></label><label>Bio<textarea id="bio" maxlength="250" rows="3"></textarea></label><label class="file-label">Change profile picture<input id="profilePicture" type="file" accept="image/*"></label><button class="btn">Save profile</button></form>
 <section class="profile-archive" aria-label="Your posts and Reels">
 <h3>Your profile archive</h3>
 <p class="muted">All posts and Reels shared from this account.</p>
