@@ -21,6 +21,11 @@
 <p id="profileStatsNote" class="muted profile-stats-note">Likes include your posts and Reels.</p>
 <div class="profile-relationship-actions"><button type="button" class="text-btn" data-profile-list="followers">View followers</button><button type="button" class="text-btn" data-profile-list="following">View following</button></div>
 <section id="profileRelationshipPanel" class="profile-relationship-panel hidden" aria-live="polite"><div class="profile-relationship-heading"><h3 id="profileRelationshipTitle">Followers</h3><button type="button" class="text-btn" onclick="document.getElementById('profileRelationshipPanel').classList.add('hidden')">Close</button></div><div id="profileRelationshipList" class="stack"><p>Select a list to view accounts.</p></div></section><label>Display name<input id="displayName" maxlength="50" required></label><label>Username<input id="username" maxlength="24" pattern="[A-Za-z0-9_]{3,24}" required></label><label>Bio<textarea id="bio" maxlength="250" rows="3"></textarea></label><label class="file-label">Change profile picture<input id="profilePicture" type="file" accept="image/*"></label><button class="btn">Save profile</button></form>
+<section id="memberProfilePanel" class="member-profile-panel hidden" aria-label="Member profile">
+<div class="member-profile-heading"><div id="memberProfileAvatar" class="member-profile-avatar" aria-hidden="true">U</div><div class="member-profile-identity"><h3 id="memberProfileName">Member profile</h3><p id="memberProfileHandle" class="muted"></p><p id="memberProfileBio"></p></div><button type="button" id="closeMemberProfile" class="text-btn">Close</button></div>
+<div class="profile-archive-tabs"><button type="button" class="profile-archive-tab active" data-member-profile-tab="posts">Posts</button><button type="button" class="profile-archive-tab" data-member-profile-tab="reels">Reels</button></div>
+<div id="memberProfileContent" class="stack" aria-live="polite"><p>Select an account to view its profile.</p></div>
+</section>
 <section class="profile-archive" aria-label="Your posts and Reels">
 <h3>Your profile archive</h3>
 <p class="muted">All posts and Reels shared from this account.</p>
@@ -40,4 +45,4 @@
 <form id="legacyForm" class="panel composer feature-card"><h4>Digital Legacy Preference</h4><label>Account inactivity preference<select id="legacyPreference"><option value="none">No preference set</option><option value="remember">Keep my account as a memorial if inactive</option><option value="review">Ask me to review my account settings periodically</option></select></label><button class="btn" type="submit">Save preference</button><small class="muted">Records a preference only; it does not automatically transfer or delete an account.</small></form>
 </div></div></section></div></section></main>
 <footer><span>© <span id="year"></span> Unitary</span><a href="policies.html">Policies & safety</a></footer>
-<script src="https://cdn.jsdelivr.net/npm/appwrite@29.5.0"></script><script src="appwrite-config.js?v=20261206-reaction-record-permissions-1"></script><script src="app.js?v=20261207-following-lists-1"></script></body></html>
+<script src="https://cdn.jsdelivr.net/npm/appwrite@29.5.0"></script><script src="appwrite-config.js?v=20261206-reaction-record-permissions-1"></script><script src="app.js?v=20261207-member-profile-viewer-1"></script></body></html>
