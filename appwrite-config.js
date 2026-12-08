@@ -231,10 +231,11 @@
   const result=await storageRequest({headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"sign",reference:String(ref)})});
   return result.url;
  };
- window.UNITARY_UPLOAD=async(file,folder,recipientId=null)=>{
+ window.UNITARY_UPLOAD=async(file,folder,recipientId=null,mediaType="")=>{
   if(!window.UNITARY_CURRENT_USER?.$id)throw new Error("Sign in before uploading.");
   const form=new FormData();
-  form.append("file",file,file.name||"upload");
+  const uploadFile=mediaType&&file.type!==mediaType?new File([file],file.name||"upload",{type:mediaType,lastModified:file.lastModified||Date.now()}):file;
+   form.append("file",uploadFile,uploadFile.name||"upload");
   form.append("folder",folder);
   if(recipientId)form.append("recipientId",String(recipientId));
   const result=await storageRequest({body:form});
