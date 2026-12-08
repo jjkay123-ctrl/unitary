@@ -19,6 +19,12 @@
  <div class="profile-stat"><strong id="profileLikesCount">…</strong><span>Total likes</span></div>
 </div>
 <p id="profileStatsNote" class="muted profile-stats-note">Likes include your posts and Reels.</p><label>Display name<input id="displayName" maxlength="50" required></label><label>Username<input id="username" maxlength="24" pattern="[A-Za-z0-9_]{3,24}" required></label><label>Bio<textarea id="bio" maxlength="250" rows="3"></textarea></label><label class="file-label">Change profile picture<input id="profilePicture" type="file" accept="image/*"></label><button class="btn">Save profile</button></form>
+<section class="profile-archive" aria-label="Your posts and Reels">
+<h3>Your profile archive</h3>
+<p class="muted">All posts and Reels shared from this account.</p>
+<div class="profile-archive-tabs"><button class="profile-archive-tab active" type="button" data-profile-archive="posts">Posts</button><button class="profile-archive-tab" type="button" data-profile-archive="reels">Reels</button></div>
+<div id="myProfileArchive" class="stack" aria-live="polite"><p>Your posts will appear here.</p></div>
+</section>
 <div class="profile-publishing">
 <h3>Share with your community</h3>
 <form id="createPostForm" class="panel composer profile-publish-form"><h4>Create a post</h4><label>What would you like to share?<textarea id="postText" rows="3" maxlength="3000" placeholder="Share an idea…"></textarea></label><label>Collaborators (optional Unitary user IDs, separated by commas)<input id="postCollaborators" maxlength="500" placeholder="Add co-creators' user IDs"></label><div class="composer-row"><label class="file-label">Photo/video<input id="postMedia" type="file" accept="image/*,video/*"></label><button class="btn" type="submit">Publish post</button></div><small class="muted">Maximum upload size: 50 MB.</small></form>
