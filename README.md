@@ -39,3 +39,7 @@ Before public launch, pass automated syntax checks and real browser tests for re
 ## Website
 
 The existing live website remains available at https://unitary.runs-at.dev while the Appwrite rebuild is prepared on the `appwrite-rebuild` branch.
+
+
+### Audio sharing
+Posts and 24-hour stories support audio uploads alongside photos and videos. Audio playback is provided by the device's built-in media controls; uploads are limited to 50 MB.
