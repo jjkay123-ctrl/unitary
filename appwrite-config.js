@@ -206,6 +206,7 @@
  function getDocPublic(name,id){return getDoc(name,id);}
  window.UNITARY_GET_DOC=getDocPublic;
  window.UNITARY_SAVE_DOC=saveDoc;
+ window.UNITARY_SOCIAL_ACTION=async(action,payload={})=>{const execution=await functions.createExecution({functionId:"unitary-social-access",body:JSON.stringify({action,...payload}),async:false,method:"POST",path:"/"});let result={};try{result=JSON.parse(execution.responseBody||"{}")}catch(_){throw new Error("The social access service returned an unreadable response.")}if(Number(execution.responseStatusCode)>=400||!result.ok)throw new Error(result.error||("Social access request failed (HTTP "+execution.responseStatusCode+")."));return result;};
  const STORAGE_FUNCTION=["https://xyjpstrnyeiqhbajkxbs","supabase","co"].join(".")+"/functions/v1/unitary-storage";
  const STORAGE_PUBLIC_KEY="sb_publishable_ivrgL8JNJQSWOGZCnihbMw_qbcf2bKD";
  async function storageRequest(options){
