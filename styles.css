@@ -453,3 +453,12 @@ body.reels-mode #reelsContainer .reel-comments-panel .comment-item{color:#171717
 .profile-archive-tab.active{border-bottom-color:var(--accent);color:var(--accent)}
 .profile-archive-video{display:block;width:min(100%,360px);max-height:520px;aspect-ratio:9/16;object-fit:contain;background:#080808;border-radius:12px;margin:8px auto}
 .profile-archive-reel{display:grid;gap:8px}
+
+
+/* Followers and following lists on the profile */
+.profile-relationship-actions{display:flex;gap:14px;flex-wrap:wrap;margin:8px 0 16px}
+.profile-relationship-panel{padding:14px;margin:10px 0 18px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.profile-relationship-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.profile-relationship-heading h3{margin:0}
+.profile-relationship-row{padding:11px 4px;border-bottom:1px solid var(--line)}
+.profile-relationship-identity{display:grid;gap:3px}.profile-relationship-identity small{color:var(--muted)}
