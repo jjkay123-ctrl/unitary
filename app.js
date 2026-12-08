@@ -39,14 +39,33 @@ async function reset(){if(!val("email"))return msg("Enter your email first.",tru
 function detectMediaType(file){
  if(!file)return "";
  const reported=String(file.type||"").toLowerCase().split(";")[0].trim();
- const ext=String(file.name||"").toLowerCase().split(".").pop();
+ const fileName=String(file.name||"").toLowerCase();
+ const ext=fileName.includes(".")?fileName.slice(fileName.lastIndexOf(".")+1):"";
  const byExtension={
   jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",webp:"image/webp",gif:"image/gif",
   mp4:"video/mp4",webm:"video/webm",mov:"video/quicktime",
-  mp3:"audio/mpeg",m4a:"audio/mp4",aac:"audio/aac",ogg:"audio/ogg",oga:"audio/ogg",wav:"audio/wav",weba:"audio/webm"
+  mp3:"audio/mpeg",m4a:"audio/mp4",mp4a:"audio/mp4",aac:"audio/aac",ogg:"audio/ogg",oga:"audio/ogg",opus:"audio/ogg",wav:"audio/wav",weba:"audio/webm"
  };
+ const mimeAliases={
+  "audio/x-m4a":"audio/mp4",
+  "audio/m4a":"audio/mp4",
+  "audio/mp4a-latm":"audio/mp4",
+  "audio/x-aac":"audio/aac",
+  "audio/x-wav":"audio/wav",
+  "audio/wave":"audio/wav",
+  "audio/x-pn-wav":"audio/wav",
+  "audio/x-ogg":"audio/ogg",
+  "application/ogg":"audio/ogg",
+  "video/x-m4v":"video/mp4"
+ };
+ const normalized=mimeAliases[reported]||reported;
  const supported=["image/jpeg","image/png","image/webp","image/gif","video/mp4","video/webm","video/quicktime","audio/mpeg","audio/mp4","audio/aac","audio/ogg","audio/wav","audio/webm"];
- return supported.includes(reported)?reported:(byExtension[ext]||"");
+ if(supported.includes(normalized))return normalized;
+ const extensionType=byExtension[ext]||"";
+ if(supported.includes(extensionType))return extensionType;
+ // Android document providers sometimes expose an audio MIME alias or a generic type.
+ if(reported.startsWith("audio/"))return "audio/mp4";
+ return "";
 }
 async function upload(file,folder,limit=50,recipientId=null){
  if(!S.user)throw Error("Sign in before uploading.");
