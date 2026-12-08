@@ -444,3 +444,12 @@ body.reels-mode #reelsContainer .reel-comments-panel .comment-item{color:#171717
 .dm-inbox-bottom>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-size:.86rem}
 .dm-inbox-row.unread .dm-inbox-bottom>span:first-child{color:var(--text);font-weight:700}
 .dm-unread-dot{display:grid;place-items:center;flex:0 0 21px;min-width:21px;height:21px;padding:0 5px;border-radius:12px;background:var(--accent);color:#fff;font-size:.7rem;font-weight:800}
+
+
+/* Profile archive tabs and Reel previews */
+.profile-archive{margin:18px 0;padding:16px;border:1px solid var(--line);border-radius:16px;background:var(--surface)}
+.profile-archive h3{margin:0 0 5px}.profile-archive-tabs{display:flex;gap:8px;margin:12px 0;border-bottom:1px solid var(--line)}
+.profile-archive-tab{flex:1;padding:10px;border:0;border-bottom:3px solid transparent;background:transparent;color:var(--muted);font-weight:750;cursor:pointer}
+.profile-archive-tab.active{border-bottom-color:var(--accent);color:var(--accent)}
+.profile-archive-video{display:block;width:min(100%,360px);max-height:520px;aspect-ratio:9/16;object-fit:contain;background:#080808;border-radius:12px;margin:8px auto}
+.profile-archive-reel{display:grid;gap:8px}
