@@ -63,8 +63,6 @@ function detectMediaType(file){
  if(supported.includes(normalized))return normalized;
  const extensionType=byExtension[ext]||"";
  if(supported.includes(extensionType))return extensionType;
- // Android document providers sometimes expose an audio MIME alias or a generic type.
- if(reported.startsWith("audio/"))return "audio/mp4";
  return "";
 }
 async function upload(file,folder,limit=50,recipientId=null){
