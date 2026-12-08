@@ -38,15 +38,19 @@
  async function permissionsFor(name,data,parentId){
   const perms=[],owner=data.uid||data.userId||data.ownerId||data.from||data.caller||data.authorId||current()?.$id;
   const visibility=String(data.visibility||"public").toLowerCase();
-  const publicRow=name==="users"?data.isPrivate!==true:["posts","reels","statuses"].includes(name)?visibility==="public":["comments","replies"].includes(name)?visibility==="public":publicCollections.has(name);
-  if(publicRow)perms.push(A.Permission.read(A.Role.any()));
-  else if(owner)perms.push(A.Permission.read(roleUser(owner)));
   const people=new Set([owner,data.to,data.recipientId,data.callee,data.caller,...(Array.isArray(data.participants)?data.participants:[]),...(Array.isArray(data.participantIds)?data.participantIds:[])].filter(Boolean).map(String));
-  if(name==="messages"&&parentId){
-   try{const members=await listDocs("group_members",null,[{field:"groupId",op:"==",value:String(parentId)}],null,100);members.forEach(m=>{const uid=m.data()?.userId;if(uid)people.add(String(uid));});}catch(_){}
+  let publicRow=publicCollections.has(name);
+  if(name==="users")publicRow=true;
+  if(["posts","reels","statuses"].includes(name)){
+   let privateOwner=false;if(owner){try{const profile=await getDoc("users",owner);privateOwner=profile?.isPrivate===true;}catch(_){}}
+   publicRow=!privateOwner&&visibility==="public";
+   if(privateOwner){try{const followers=await listDocs("users",null,[{field:"following",op:"array-contains",value:String(owner)}],null,100);followers.forEach(f=>people.add(f.id));}catch(_){}}
   }
+  if(["comments","replies"].includes(name))publicRow=visibility==="public";
+  if(publicRow)perms.push(A.Permission.read(A.Role.any()));else if(owner)perms.push(A.Permission.read(roleUser(owner)));
+  if(name==="messages"&&parentId){try{const members=await listDocs("group_members",null,[{field:"groupId",op:"==",value:String(parentId)}],null,100);members.forEach(m=>{const uid=m.data()?.userId;if(uid)people.add(String(uid));});}catch(_){}}
   people.forEach(id=>perms.push(A.Permission.read(roleUser(id))));
-  if(owner){perms.push(A.Permission.update(roleUser(owner)),A.Permission.delete(roleUser(owner)));}
+  if(owner)perms.push(A.Permission.update(roleUser(owner)),A.Permission.delete(roleUser(owner)));
   return [...new Set(perms)];
  }
  class Snap{
@@ -206,6 +210,7 @@
  function getDocPublic(name,id){return getDoc(name,id);}
  window.UNITARY_GET_DOC=getDocPublic;
  window.UNITARY_SAVE_DOC=saveDoc;
+ window.UNITARY_SOCIAL_ACTION=async(action,payload={})=>{const execution=await functions.createExecution({functionId:"unitary-social-access",body:JSON.stringify({action,...payload}),async:false,method:"POST",path:"/"});let result={};try{result=JSON.parse(execution.responseBody||"{}")}catch(_){throw new Error("The social access service returned an unreadable response.")}if(Number(execution.responseStatusCode)>=400||!result.ok)throw new Error(result.error||("Social access request failed (HTTP "+execution.responseStatusCode+")."));return result;};
  const STORAGE_FUNCTION=["https://xyjpstrnyeiqhbajkxbs","supabase","co"].join(".")+"/functions/v1/unitary-storage";
  const STORAGE_PUBLIC_KEY="sb_publishable_ivrgL8JNJQSWOGZCnihbMw_qbcf2bKD";
  async function storageRequest(options){
