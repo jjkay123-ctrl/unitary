@@ -26,7 +26,7 @@ if (!/appwrite-config\.js\?v=20261208-[A-Za-z0-9-]+/.test(html)) {
   throw new Error("Appwrite config cache version is stale.");
 }
 if (!html.includes('accept="image/*,video/*,audio/*"') || !app.includes("audio/") || !app.includes("post-audio") || !app.includes("status-audio")) throw new Error("Audio posts and stories are not fully wired.");
-for (const token of ["hashRowId", "data.isPrivate!==true", "createEmailVerification", "emailVerified:!!u.emailVerification", "createOAuth2Session"]) {
+for (const token of ["hashRowId", "profile?.isPrivate===true", "createEmailVerification", "emailVerified:!!u.emailVerification", "createOAuth2Session"]) {
   if (!config.includes(token)) throw new Error(`Missing Appwrite safety/auth fix: ${token}`);
 }
 if (!html.includes('id="communitySearchInput"') || !html.includes('id="communityNotifications"') || !app.includes("notifyCommunityMembers") || !app.includes("await refreshFn()") || !app.includes("scrollIntoView({behavior:\"smooth\",block:\"nearest\"})")) throw new Error("Community search, notifications, page-local reactions, or instant comments are missing.");
