@@ -25,7 +25,7 @@ if (!app.includes("resolveMessageRecipient") || !app.includes('collection("usern
 if (!/appwrite-config\.js\?v=20261208-[A-Za-z0-9-]+/.test(html)) {
   throw new Error("Appwrite config cache version is stale.");
 }
-if (!html.includes('accept="image/*,video/*,audio/*"') || !app.includes("audio/") || !app.includes("post-audio") || !app.includes("status-audio")) throw new Error("Audio posts and stories are not fully wired.");
+if (!html.includes('accept="image/*,video/*,audio/*"') || !app.includes("audio/") || !app.includes("post-audio") || !app.includes("status-audio") || !app.includes("detectMediaType") || !app.includes("supported image, video or audio file")) throw new Error("Audio posts and stories are not fully wired.");
 for (const token of ["hashRowId", "profile?.isPrivate===true", "createEmailVerification", "emailVerified:!!u.emailVerification", "createOAuth2Session"]) {
   if (!config.includes(token)) throw new Error(`Missing Appwrite safety/auth fix: ${token}`);
 }
