@@ -430,3 +430,17 @@ body.reels-mode #reelsContainer .reel-comments-panel .comment-item{color:#171717
 .community-panel-heading h3{margin:0}
 .community-notification{display:block;width:100%;text-align:left;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--text)}
 .community-notification.unread{border-left:4px solid var(--accent);font-weight:650}
+
+/* Instagram-style private-message inbox */
+.dm-inbox-panel{margin:14px 0;padding:16px}
+.dm-inbox-list{display:flex;flex-direction:column;gap:2px;margin:12px 0}
+.dm-inbox-row{display:flex;align-items:center;gap:12px;width:100%;padding:12px 8px;border:0;border-bottom:1px solid var(--line);border-radius:10px;background:transparent;color:var(--text);text-align:left;cursor:pointer}
+.dm-inbox-row:hover,.dm-inbox-row:focus-visible{background:var(--bg);outline:none}
+.dm-inbox-avatar{display:grid;place-items:center;flex:0 0 48px;width:48px;height:48px;border-radius:50%;background:var(--line) center/cover no-repeat;color:var(--text);font-weight:750}
+.dm-inbox-details{display:flex;flex:1;flex-direction:column;min-width:0;gap:4px}
+.dm-inbox-top,.dm-inbox-bottom{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
+.dm-inbox-top strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.94rem}
+.dm-inbox-top small{flex:0 0 auto;color:var(--muted);font-size:.75rem}
+.dm-inbox-bottom>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-size:.86rem}
+.dm-inbox-row.unread .dm-inbox-bottom>span:first-child{color:var(--text);font-weight:700}
+.dm-unread-dot{display:grid;place-items:center;flex:0 0 21px;min-width:21px;height:21px;padding:0 5px;border-radius:12px;background:var(--accent);color:#fff;font-size:.7rem;font-weight:800}
