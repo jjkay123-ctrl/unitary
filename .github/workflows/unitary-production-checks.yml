@@ -1,0 +1,31 @@
+name: Unitary production-branch checks
+on:
+  push:
+    branches: [fix/production-stabilization]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  static-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check JavaScript syntax
+        run: |
+          node --check app.js
+          node --check appwrite-config.js
+          node --check group-calls.js
+          node --check scripts/check-appwrite.js
+      - name: Run Unitary compatibility and security checks
+        run: node scripts/check-appwrite.js
+      - name: Check browser files for privileged credentials
+        run: |
+          if grep -En 'service_role|sb_secret_|LIVEKIT_API_SECRET|UNITARY_LIVE_API_SECRET|BEGIN (RSA|OPENSSH|EC) PRIVATE KEY' app.js appwrite-config.js index.html group-calls.js; then
+            echo "A privileged credential or private key marker was found in browser code."
+            exit 1
+          fi
