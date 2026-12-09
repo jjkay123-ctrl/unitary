@@ -309,9 +309,9 @@ async function openChannel(id){
  activeChannelId=String(id);try{
   const ref=db().collection("channels").doc(activeChannelId),snap=await ref.get();if(!snap.exists)throw Error("Channel not found.");const d=snap.data(),owner=d.uid===S.user.uid;
   $("channelDirectory").classList.add("hidden");$("channelDetail").classList.remove("hidden");
-  const head=$("channelHeader");head.replaceChildren(txt("h2",d.name||"Channel"),txt("p",(d.category||"Channel")+(d.isLive?" · 🔴 LIVE NOW":"")),txt("p",d.description||""),txt("small",d.subscriberCount||0+" subscribers"));
+  const head=$("channelHeader");head.replaceChildren(txt("h2",d.name||"Channel"),txt("p",(d.category||"Channel")+(d.isLive?" · 🔴 LIVE NOW":"")),txt("p",d.description||""),txt("small","Loading subscribers…"));
   const subs=await db().collection("channel_subscriptions").where("channelId","==",activeChannelId).limit(500).get();
-  const ownSub=subs.docs.some(x=>x.data().uid===S.user.uid);
+  head.lastChild.textContent=subs.size+" subscribers";const ownSub=subs.docs.some(x=>x.data().uid===S.user.uid);
   if(!owner)head.append(safeButton(ownSub?"Unsubscribe":"Subscribe",()=>toggleChannelSubscription(activeChannelId,ownSub),"btn"));
   $("channelOwnerTools").classList.toggle("hidden",!owner);$("channelLiveToggle").textContent=d.isLive?"End live announcement":"Mark channel as live";
   const box=$("channelPosts");box.replaceChildren(txt("p","Loading channel updates…"));
