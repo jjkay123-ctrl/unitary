@@ -502,3 +502,19 @@ body.reels-mode #reelsContainer .reel-comments-panel .comment-item{color:#171717
 #channelHeader p{margin:6px 0}
 #channelOwnerTools{display:grid;gap:10px;margin:14px 0}
 #channelOwnerTools.hidden{display:none}
+
+/* Channel live broadcast */
+.channel-live-stage{display:grid;gap:12px;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--panel)}
+.channel-live-stage-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.channel-live-stage-head .status{flex:1;min-width:150px}
+.channel-live-video,.channel-live-remote-video{display:block;width:100%;max-height:560px;aspect-ratio:16/9;object-fit:contain;border-radius:12px;background:#080808}
+.channel-live-remote{display:grid;gap:8px}
+.channel-live-remote-audio{display:none}
+.channel-live-chat{display:grid;gap:8px}
+.channel-live-chat h3{margin:0}
+.channel-live-chat-messages{display:grid;gap:7px;max-height:260px;overflow:auto;padding:10px;border:1px solid var(--line);border-radius:12px}
+.channel-live-chat-message{display:grid;grid-template-columns:1fr auto;gap:2px 8px;padding:7px 9px;border-bottom:1px solid var(--line)}
+.channel-live-chat-message p{grid-column:1/-1;margin:2px 0;overflow-wrap:anywhere}
+.channel-live-chat-message small{color:var(--muted)}
+.channel-live-chat-form{display:flex;gap:8px}
+.channel-live-chat-form input{flex:1;min-width:0}
