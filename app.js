@@ -406,7 +406,7 @@ async function sendChannelLiveChat(event){
   const packet={text:message.slice(0,500),author:S.user.displayName||"Unitary member",at:Date.now()};
   await channelLiveKitRoom.localParticipant.publishData(new TextEncoder().encode(JSON.stringify(packet)),{reliable:true});
   appendChannelLiveChat(packet.author,packet.text,packet.at);input.value="";
- }catch(error){errorMessage(error)}
+ }catch(err){error(err)}
 }
 
 async function createChannel(e){
@@ -440,7 +440,7 @@ async function openChannel(id){
   $("channelOwnerTools").classList.toggle("hidden",!owner);
   $("channelLiveToggle").textContent=d.isLive?"End live stream":"Start live stream";
   $("channelJoinLive").classList.toggle("hidden",owner||!ownSub||!d.isLive);
-  $("channelJoinLive").onclick=()=>joinChannelBroadcast().catch(errorMessage);
+  $("channelJoinLive").onclick=()=>joinChannelBroadcast().catch(error);
   $("channelLiveStage").classList.toggle("hidden",!channelLiveKitRoom);
   const box=$("channelPosts");box.replaceChildren(txt("p","Loading channel updates…"));
   const posts=await db().collection("channel_posts").where("channelId","==",activeChannelId).orderBy("createdAt","desc").limit(100).get();box.replaceChildren();if(posts.empty)box.append(txt("p","No updates yet."));
