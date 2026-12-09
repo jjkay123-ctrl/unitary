@@ -285,6 +285,130 @@ function toggleReelSave(id,button){try{let a=JSON.parse(localStorage.getItem(sav
 async function saved(){let box=$("savedContainer");box.replaceChildren();try{let postsSaved=JSON.parse(localStorage.getItem(savedKey())||"[]"),reelsSaved=JSON.parse(localStorage.getItem(savedReelsKey())||"[]");if(!postsSaved.length&&!reelsSaved.length){box.append(txt("p","No saved posts or Reels yet."));return}for(let id of postsSaved){try{let d=await db().collection("posts").doc(id).get();if(d.exists)render(d.id,d.data(),box)}catch(e){console.warn("Could not load saved post",id,e)}}for(let id of reelsSaved){try{let d=await db().collection("reels").doc(id).get();if(!d.exists)continue;let data=d.data(),card=document.createElement("article");card.className="post saved-reel-item";card.append(txt("h3","Saved Reel · "+(data.author||"Unitary member")));if(data.caption)card.append(txt("p",data.caption));let video=document.createElement("video");video.className="saved-reel-preview";video.controls=true;video.playsInline=true;video.preload="metadata";video.muted=true;card.append(video);mediaUrl(data.url).then(url=>video.src=url).catch(error);card.append(safeButton("Remove from saved",()=>{toggleReelSave(id,null);card.remove();if(!box.children.length)box.append(txt("p","No saved posts or Reels yet."))},"text-btn small"));box.append(card)}catch(e){console.warn("Could not load saved Reel",id,e)}}}catch(e){error(e)}}
 async function search(){let q=val("searchInput").toLowerCase(),box=$("searchResults");box.replaceChildren();if(!q)return box.append(txt("p","Enter a search term."));try{let s=await db().collection("posts").orderBy("createdAt","desc").limit(80).get(),n=0;s.forEach(d=>{let x=d.data();if((x.visibility!=="unpublished"||x.uid===S.user.uid)&&((x.text||"").toLowerCase().includes(q)||(x.author||"").toLowerCase().includes(q))){render(d.id,x,box);n++}});if(!n)box.append(txt("p","No matches in the latest posts."))}catch(e){error(e)}}
 let activeChannelId=null;
+let channelLiveKitRoom=null;
+let channelLiveKitRole=null;
+async function getChannelLiveToken(channelId,role){
+ const jwt=(await window.UNITARY_APPWRITE.account.createJWT()).jwt;
+ const response=await fetch("https://xyjpstrnyeiqhbajkxbs.supabase.co/functions/v1/unitary-livekit",{
+  method:"POST",
+  headers:{Authorization:"Bearer "+jwt,apikey:"sb_publishable_ivrgL8JNJQSWOGZCnihbMw_qbcf2bKD","Content-Type":"application/json"},
+  body:JSON.stringify({channelId:String(channelId),role})
+ });
+ const data=await response.json().catch(()=>({}));
+ if(!response.ok)throw new Error(data.error||"The live stream service could not create an access token.");
+ return data;
+}
+function appendChannelLiveChat(author,message,at){
+ const box=$("channelLiveChatMessages");if(!box)return;
+ const item=document.createElement("article");item.className="channel-live-chat-message";
+ const heading=txt("b",author||"Channel member");
+ const time=txt("small",new Date(at||Date.now()).toLocaleTimeString());
+ const body=txt("p",message);
+ item.append(heading,time,body);box.append(item);
+ while(box.children.length>80)box.firstElementChild.remove();
+ box.scrollTop=box.scrollHeight;
+}
+function clearChannelLiveStage(){
+ const remote=$("channelRemoteMedia");if(remote)remote.replaceChildren();
+ const local=$("channelLocalVideo");if(local){local.srcObject=null;local.removeAttribute("src");}
+ const chat=$("channelLiveChatMessages");if(chat)chat.replaceChildren();
+ $("channelLiveStage")?.classList.add("hidden");
+}
+async function connectChannelLive(role){
+ if(!activeChannelId)throw new Error("Open a channel first.");
+ if(channelLiveKitRoom)throw new Error("A live stream is already open on this device.");
+ const data=await getChannelLiveToken(activeChannelId,role);
+ const {Room,RoomEvent}=await getLiveKit();
+ const room=new Room({adaptiveStream:true,dynacast:true});
+ room.on(RoomEvent.TrackSubscribed,(track)=>{
+  const element=track.attach();
+  element.autoplay=true;element.playsInline=true;
+  if(track.kind==="video")element.className="channel-live-remote-video";
+  else element.className="channel-live-remote-audio";
+  $("channelRemoteMedia")?.append(element);
+ });
+ room.on(RoomEvent.TrackUnsubscribed,track=>track.detach().forEach(element=>element.remove()));
+ room.on(RoomEvent.DataReceived,(payload,participant)=>{
+  if(participant?.identity===S.user.uid)return;
+  try{
+   const packet=JSON.parse(new TextDecoder().decode(payload));
+   if(typeof packet.text==="string"&&packet.text.trim())appendChannelLiveChat(packet.author||"Channel member",packet.text,packet.at);
+  }catch(_){}
+ });
+ room.on(RoomEvent.Disconnected,()=>{
+  if(channelLiveKitRoom===room){
+   const wasPublisher=channelLiveKitRole==="publisher";
+   channelLiveKitRoom=null;channelLiveKitRole=null;clearChannelLiveStage();
+   if(wasPublisher&&activeChannelId){db().collection("channels").doc(activeChannelId).update({isLive:false,liveUpdatedAt:stamp()}).catch(console.warn);}
+  }
+ });
+ try{
+  await room.connect(data.serverUrl,data.token);
+  if(role==="publisher"){
+   await room.localParticipant.setMicrophoneEnabled(true);
+   await room.localParticipant.setCameraEnabled(true);
+   const publication=[...room.localParticipant.videoTrackPublications.values()].find(item=>item.track);
+   if(publication?.track)publication.track.attach($("channelLocalVideo"));
+  }
+  channelLiveKitRoom=room;channelLiveKitRole=role;
+  $("channelLiveStage").classList.remove("hidden");
+  $("channelLocalVideo").classList.toggle("hidden",role!=="publisher");
+  $("channelRemoteMedia").classList.toggle("hidden",role==="publisher");
+  $("channelLiveStatus").textContent=role==="publisher"?"You are live. Subscribers can now watch and chat.":"You are watching this channel live.";
+  $("channelLiveChatMessages").replaceChildren();
+  appendChannelLiveChat("Unitary","Live chat is open. Messages here are not saved.",Date.now());
+  return room;
+ }catch(error){
+  await room.disconnect().catch(()=>{});
+  throw error;
+ }
+}
+async function startChannelBroadcast(){
+ const ref=db().collection("channels").doc(activeChannelId),snap=await ref.get();
+ if(!snap.exists||snap.data().uid!==S.user.uid)throw new Error("Only the channel owner can start a broadcast.");
+ if(snap.data().isLive)throw new Error("This channel is already marked live. End the existing broadcast first.");
+ await connectChannelLive("publisher");
+ try{
+  await ref.update({isLive:true,liveUpdatedAt:stamp()});
+  msg("Your live broadcast has started.");
+  await openChannel(activeChannelId);await loadChannels();
+ }catch(error){
+  const room=channelLiveKitRoom;channelLiveKitRoom=null;channelLiveKitRole=null;
+  if(room)await room.disconnect().catch(()=>{});
+  clearChannelLiveStage();throw error;
+ }
+}
+async function joinChannelBroadcast(){
+ if(!activeChannelId)return;
+ await connectChannelLive("viewer");
+}
+async function endChannelBroadcast(){
+ const id=activeChannelId;if(!id)return;
+ const ref=db().collection("channels").doc(id),snap=await ref.get();
+ if(!snap.exists||snap.data().uid!==S.user.uid)throw new Error("Only the channel owner can end this broadcast.");
+ await ref.update({isLive:false,liveUpdatedAt:stamp()});
+ const room=channelLiveKitRoom;channelLiveKitRoom=null;channelLiveKitRole=null;
+ if(room)await room.disconnect().catch(()=>{});
+ clearChannelLiveStage();msg("Your live broadcast has ended.");
+ await openChannel(id);await loadChannels();
+}
+async function leaveChannelBroadcast(){
+ if(channelLiveKitRole==="publisher")return endChannelBroadcast();
+ const room=channelLiveKitRoom;channelLiveKitRoom=null;channelLiveKitRole=null;
+ if(room)await room.disconnect().catch(()=>{});
+ clearChannelLiveStage();msg("You left the live stream.");
+}
+async function sendChannelLiveChat(event){
+ event.preventDefault();const input=$("channelLiveChatInput"),message=(input?.value||"").trim();
+ if(!message)return;
+ if(!channelLiveKitRoom)return msg("Join the live stream before chatting.",true);
+ try{
+  const packet={text:message.slice(0,500),author:S.user.displayName||"Unitary member",at:Date.now()};
+  await channelLiveKitRoom.localParticipant.publishData(new TextEncoder().encode(JSON.stringify(packet)),{reliable:true});
+  appendChannelLiveChat(packet.author,packet.text,packet.at);input.value="";
+ }catch(error){errorMessage(error)}
+}
+
 async function createChannel(e){
  e.preventDefault();const name=val("channelName").trim(),category=val("channelCategory"),description=val("channelDescription").trim();if(!name)return;
  try{
@@ -313,7 +437,11 @@ async function openChannel(id){
   const subs=await db().collection("channel_subscriptions").where("channelId","==",activeChannelId).limit(500).get();
   head.lastChild.textContent=subs.size+" subscribers";const ownSub=subs.docs.some(x=>x.data().uid===S.user.uid);
   if(!owner)head.append(safeButton(ownSub?"Unsubscribe":"Subscribe",()=>toggleChannelSubscription(activeChannelId,ownSub),"btn"));
-  $("channelOwnerTools").classList.toggle("hidden",!owner);$("channelLiveToggle").textContent=d.isLive?"End live announcement":"Mark channel as live";
+  $("channelOwnerTools").classList.toggle("hidden",!owner);
+  $("channelLiveToggle").textContent=d.isLive?"End live stream":"Start live stream";
+  $("channelJoinLive").classList.toggle("hidden",owner||!ownSub||!d.isLive);
+  $("channelJoinLive").onclick=()=>joinChannelBroadcast().catch(errorMessage);
+  $("channelLiveStage").classList.toggle("hidden",!channelLiveKitRoom);
   const box=$("channelPosts");box.replaceChildren(txt("p","Loading channel updates…"));
   const posts=await db().collection("channel_posts").where("channelId","==",activeChannelId).orderBy("createdAt","desc").limit(100).get();box.replaceChildren();if(posts.empty)box.append(txt("p","No updates yet."));
   posts.forEach(p=>{const x=p.data(),card=document.createElement("article");card.className="post channel-post";if(x.text)card.append(txt("p",x.text));if(x.mediaType?.startsWith("video/")){const v=document.createElement("video");v.controls=true;v.playsInline=true;v.preload="metadata";mediaUrl(x.media).then(url=>v.src=url).catch(error);card.append(v)}else if(x.mediaType?.startsWith("audio/")){const a=document.createElement("audio");a.controls=true;mediaUrl(x.media).then(url=>a.src=url).catch(error);card.append(a)}else if(x.mediaType?.startsWith("image/")){const img=document.createElement("img");img.alt="Channel update";mediaUrl(x.media).then(url=>img.src=url).catch(error);card.append(img)}card.append(txt("small",new Date(x.createdAt?.toDate?x.createdAt.toDate():x.createdAt).toLocaleString()));box.append(card)});
@@ -326,7 +454,15 @@ async function publishChannelPost(e){
  await db().collection("channel_posts").add({channelId:activeChannelId,uid:S.user.uid,author:S.user.displayName||"Channel owner",text:textValue,media,mediaType,createdAt:stamp()});$("channelPostForm").reset();msg("Channel update published.");await openChannel(activeChannelId)
  }catch(e){error(e)}finally{btn.disabled=false}
 }
-async function toggleChannelLive(){if(!activeChannelId)return;try{const ref=db().collection("channels").doc(activeChannelId),snap=await ref.get();if(!snap.exists||snap.data().uid!==S.user.uid)throw Error("Only the channel owner can change this.");const next=!snap.data().isLive;await ref.update({isLive:next,liveUpdatedAt:stamp()});msg(next?"Your channel is marked LIVE.":"Live announcement ended.");await openChannel(activeChannelId);await loadChannels()}catch(e){error(e)}}
+async function toggleChannelLive(){
+ if(!activeChannelId)return;
+ try{
+  const snap=await db().collection("channels").doc(activeChannelId).get();
+  if(!snap.exists||snap.data().uid!==S.user.uid)throw Error("Only the channel owner can control this broadcast.");
+  if(channelLiveKitRole==="publisher"||snap.data().isLive)await endChannelBroadcast();
+  else await startChannelBroadcast();
+ }catch(e){error(e)}
+}
 async function makeCommunity(e){
  e.preventDefault();const name=val("communityName");if(!name)return;
  try{
@@ -874,7 +1010,7 @@ async function saveLegacy(e){e.preventDefault();try{await db().collection("users
 async function loadFeatureSettings(){if(!S.user)return;try{const [c,u]=await Promise.all([db().collection("trustedCircles").doc(S.user.uid).get(),db().collection("users").doc(S.user.uid).get()]);$("circleMembers").value=c.exists?(c.data().members||[]).join(", "):"";$("circleStatus").textContent=c.exists?(c.data().members||[]).length+" trusted member ID(s) saved.":"";$("legacyPreference").value=u.exists?(u.data().legacyPreference||"none"):"none";await Promise.all([loadCapsules(),loadSkills(),loadPolls(),loadMemories()])}catch(e){error(e)}}
 
 function theme(t){S.theme=t;document.body.classList.toggle("dark",t==="dark");try{localStorage.setItem("unitary_theme",t)}catch(e){}}
-function events(){document.querySelectorAll("[data-toggle-password]").forEach(button=>{button.addEventListener("click",()=>{const input=$(button.dataset.togglePassword);if(!input)return;const show=input.type==="password";input.type=show?"text":"password";button.textContent=show?"🙈":"👁";button.setAttribute("aria-label",show?"Hide password":"Show password");button.title=show?"Hide password":"Show password";});});const consent=$("termsConsent"),continueButtons=[$("openSignup"),$("openLogin")];const syncConsent=()=>{const accepted=!!consent?.checked;continueButtons.forEach(button=>{button.disabled=!accepted});const hint=$("termsConsentHint");if(hint)hint.textContent=accepted?"Thank you. You can now continue to Unitary.":"Tick the box to enable continuing to Unitary."};consent?.addEventListener("change",syncConsent);syncConsent();$("openSignup").onclick=()=>{if(!consent?.checked)return;page("authSection");mode("signup")};$("openLogin").onclick=()=>{if(!consent?.checked)return;page("authSection");mode("login")};$("backHome").onclick=()=>page("publicHome");$("loginTab").onclick=()=>mode("login");$("signupTab").onclick=()=>mode("signup");$("authForm").onsubmit=e=>{e.preventDefault();S.mode==="signup"?signup():login()};$("googleAuthBtn").onclick=googleAuth;$("authDisplayName").addEventListener("input",()=>{if(S.mode==="signup")usernameIdeas()});$("signupUsername").addEventListener("focus",()=>{if(!$("usernameSuggestions").children.length)usernameIdeas()});$("resetPasswordBtn").onclick=reset;$("recoveryForm").onsubmit=submitRecovery;$("logoutBtn").onclick=()=>auth().signOut().catch(error);$("themeBtn").onclick=()=>theme(S.theme==="dark"?"light":"dark");$("createPostForm").onsubmit=publish;$("profileForm").onsubmit=saveProfile;$("privateAccountToggle")?.addEventListener("change",savePrivacySetting);$("refreshFollowRequests")?.addEventListener("click",loadFollowRequests);document.querySelectorAll("[data-profile-list]").forEach(b=>b.onclick=()=>{const panel=$("profileRelationshipPanel");panel?.classList.remove("hidden");loadRelationshipList(b.dataset.profileList)});document.querySelectorAll("[data-profile-archive]").forEach(b=>b.onclick=()=>loadMyArchive(b.dataset.profileArchive));document.querySelectorAll("[data-member-profile-tab]").forEach(b=>b.onclick=()=>{if(activeMemberProfileUid)loadMemberProfile(activeMemberProfileUid,b.dataset.memberProfileTab)});$("closeMemberProfile").onclick=()=>{$("memberProfilePanel").classList.add("hidden");activeMemberProfileUid=null};$("statusForm").onsubmit=publishStatus;$("openStoryComposer").onclick=openStoryComposer;$("closeStoryComposer").onclick=closeStoryComposer;$("statusMedia").onchange=renderStoryPreview;$("storyComposer").addEventListener("click",e=>{if(e.target===$("storyComposer"))closeStoryComposer()});$("communityForm").onsubmit=makeCommunity;$("channelCreateForm").onsubmit=createChannel;$("refreshChannels").onclick=loadChannels;$("channelBackBtn").onclick=()=>{$("channelDetail").classList.add("hidden");$("channelDirectory").classList.remove("hidden");loadChannels()};$("channelPostForm").onsubmit=publishChannelPost;$("channelLiveToggle").onclick=toggleChannelLive;$("communityPostForm").onsubmit=publishCommunityPost;$("refreshCommunityNotifications").onclick=loadCommunityNotifications;$("refreshMessageNotifications").onclick=loadMessageNotifications;$("communityBackBtn").onclick=()=>{$("communityDetail").classList.add("hidden");$("communityListView").classList.remove("hidden");activeCommunityId=null;loadCommunityNotifications()};$("groupForm").onsubmit=createGroup;$("groupMessageForm").onsubmit=sendGroupMessage;$("closeGroupChat").onclick=()=>{$("groupChatPanel").classList.add("hidden");currentGroup=null;if(groupUnsub){groupUnsub();groupUnsub=null}};$("reelForm").onsubmit=publishReel;$("capsuleForm").onsubmit=createCapsule;$("skillForm").onsubmit=shareSkill;$("pollForm").onsubmit=createPoll;$("memoryForm").onsubmit=addMemory;$("circleForm").onsubmit=saveCircle;$("legacyForm").onsubmit=saveLegacy;$("startGroupVoiceBtn").onclick=()=>startGroupCall("voice");$("startGroupVideoBtn").onclick=()=>startGroupCall("video");$("leaveGroupCallBtn").onclick=endGroupCall;$("voiceCallBtn").onclick=()=>startPersonalCall("voice");$("videoCallBtn").onclick=()=>startPersonalCall("video");$("endCallBtn").onclick=endPersonalCall;$("muteCallBtn").onclick=()=>{if(callStream){let t=callStream.getAudioTracks()[0];if(t){t.enabled=!t.enabled;$("muteCallBtn").textContent=t.enabled?"Mute":"Unmute"}}};$("cameraCallBtn").onclick=()=>{if(callStream){let t=callStream.getVideoTracks()[0];if(t){t.enabled=!t.enabled;$("cameraCallBtn").textContent=t.enabled?"Camera off":"Camera on"}}};$("messageForm").onsubmit=send;$("openGiphyPicker").onclick=()=>{let panel=$("giphyPicker");panel.classList.toggle("hidden");if(!panel.classList.contains("hidden"))loadGiphy("trending")};$("giphySearchBtn").onclick=()=>loadGiphy("search");$("giphySearch").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();loadGiphy("search")}};$("loadMessagesBtn").onclick=loadMessages;$("newMessageBtn").onclick=showMessageComposer;$("backToInboxBtn").onclick=()=>{showMessageInbox();loadConversationInbox()};$("refreshConversationInbox").onclick=loadConversationInbox;$("searchBtn").onclick=search;$("searchInput").onkeydown=e=>{if(e.key==="Enter")search()};$("refreshFeed").onclick=posts;document.querySelectorAll("[data-section]").forEach(b=>b.onclick=()=>nav(b.dataset.section));$("exitReelsBtn").onclick=()=>nav("home")}
+function events(){document.querySelectorAll("[data-toggle-password]").forEach(button=>{button.addEventListener("click",()=>{const input=$(button.dataset.togglePassword);if(!input)return;const show=input.type==="password";input.type=show?"text":"password";button.textContent=show?"🙈":"👁";button.setAttribute("aria-label",show?"Hide password":"Show password");button.title=show?"Hide password":"Show password";});});const consent=$("termsConsent"),continueButtons=[$("openSignup"),$("openLogin")];const syncConsent=()=>{const accepted=!!consent?.checked;continueButtons.forEach(button=>{button.disabled=!accepted});const hint=$("termsConsentHint");if(hint)hint.textContent=accepted?"Thank you. You can now continue to Unitary.":"Tick the box to enable continuing to Unitary."};consent?.addEventListener("change",syncConsent);syncConsent();$("openSignup").onclick=()=>{if(!consent?.checked)return;page("authSection");mode("signup")};$("openLogin").onclick=()=>{if(!consent?.checked)return;page("authSection");mode("login")};$("backHome").onclick=()=>page("publicHome");$("loginTab").onclick=()=>mode("login");$("signupTab").onclick=()=>mode("signup");$("authForm").onsubmit=e=>{e.preventDefault();S.mode==="signup"?signup():login()};$("googleAuthBtn").onclick=googleAuth;$("authDisplayName").addEventListener("input",()=>{if(S.mode==="signup")usernameIdeas()});$("signupUsername").addEventListener("focus",()=>{if(!$("usernameSuggestions").children.length)usernameIdeas()});$("resetPasswordBtn").onclick=reset;$("recoveryForm").onsubmit=submitRecovery;$("logoutBtn").onclick=()=>auth().signOut().catch(error);$("themeBtn").onclick=()=>theme(S.theme==="dark"?"light":"dark");$("createPostForm").onsubmit=publish;$("profileForm").onsubmit=saveProfile;$("privateAccountToggle")?.addEventListener("change",savePrivacySetting);$("refreshFollowRequests")?.addEventListener("click",loadFollowRequests);document.querySelectorAll("[data-profile-list]").forEach(b=>b.onclick=()=>{const panel=$("profileRelationshipPanel");panel?.classList.remove("hidden");loadRelationshipList(b.dataset.profileList)});document.querySelectorAll("[data-profile-archive]").forEach(b=>b.onclick=()=>loadMyArchive(b.dataset.profileArchive));document.querySelectorAll("[data-member-profile-tab]").forEach(b=>b.onclick=()=>{if(activeMemberProfileUid)loadMemberProfile(activeMemberProfileUid,b.dataset.memberProfileTab)});$("closeMemberProfile").onclick=()=>{$("memberProfilePanel").classList.add("hidden");activeMemberProfileUid=null};$("statusForm").onsubmit=publishStatus;$("openStoryComposer").onclick=openStoryComposer;$("closeStoryComposer").onclick=closeStoryComposer;$("statusMedia").onchange=renderStoryPreview;$("storyComposer").addEventListener("click",e=>{if(e.target===$("storyComposer"))closeStoryComposer()});$("communityForm").onsubmit=makeCommunity;$("channelCreateForm").onsubmit=createChannel;$("refreshChannels").onclick=loadChannels;$("channelBackBtn").onclick=()=>{$("channelDetail").classList.add("hidden");$("channelDirectory").classList.remove("hidden");loadChannels()};$("channelPostForm").onsubmit=publishChannelPost;$("channelLiveToggle").onclick=toggleChannelLive;$("channelLeaveLive").onclick=()=>leaveChannelBroadcast().catch(error);$("channelLiveChatForm").onsubmit=sendChannelLiveChat;$("communityPostForm").onsubmit=publishCommunityPost;$("refreshCommunityNotifications").onclick=loadCommunityNotifications;$("refreshMessageNotifications").onclick=loadMessageNotifications;$("communityBackBtn").onclick=()=>{$("communityDetail").classList.add("hidden");$("communityListView").classList.remove("hidden");activeCommunityId=null;loadCommunityNotifications()};$("groupForm").onsubmit=createGroup;$("groupMessageForm").onsubmit=sendGroupMessage;$("closeGroupChat").onclick=()=>{$("groupChatPanel").classList.add("hidden");currentGroup=null;if(groupUnsub){groupUnsub();groupUnsub=null}};$("reelForm").onsubmit=publishReel;$("capsuleForm").onsubmit=createCapsule;$("skillForm").onsubmit=shareSkill;$("pollForm").onsubmit=createPoll;$("memoryForm").onsubmit=addMemory;$("circleForm").onsubmit=saveCircle;$("legacyForm").onsubmit=saveLegacy;$("startGroupVoiceBtn").onclick=()=>startGroupCall("voice");$("startGroupVideoBtn").onclick=()=>startGroupCall("video");$("leaveGroupCallBtn").onclick=endGroupCall;$("voiceCallBtn").onclick=()=>startPersonalCall("voice");$("videoCallBtn").onclick=()=>startPersonalCall("video");$("endCallBtn").onclick=endPersonalCall;$("muteCallBtn").onclick=()=>{if(callStream){let t=callStream.getAudioTracks()[0];if(t){t.enabled=!t.enabled;$("muteCallBtn").textContent=t.enabled?"Mute":"Unmute"}}};$("cameraCallBtn").onclick=()=>{if(callStream){let t=callStream.getVideoTracks()[0];if(t){t.enabled=!t.enabled;$("cameraCallBtn").textContent=t.enabled?"Camera off":"Camera on"}}};$("messageForm").onsubmit=send;$("openGiphyPicker").onclick=()=>{let panel=$("giphyPicker");panel.classList.toggle("hidden");if(!panel.classList.contains("hidden"))loadGiphy("trending")};$("giphySearchBtn").onclick=()=>loadGiphy("search");$("giphySearch").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();loadGiphy("search")}};$("loadMessagesBtn").onclick=loadMessages;$("newMessageBtn").onclick=showMessageComposer;$("backToInboxBtn").onclick=()=>{showMessageInbox();loadConversationInbox()};$("refreshConversationInbox").onclick=loadConversationInbox;$("searchBtn").onclick=search;$("searchInput").onkeydown=e=>{if(e.key==="Enter")search()};$("refreshFeed").onclick=posts;document.querySelectorAll("[data-section]").forEach(b=>b.onclick=()=>nav(b.dataset.section));$("exitReelsBtn").onclick=()=>nav("home")}
 async function submitRecovery(e){e.preventDefault();const password=$("recoveryPassword").value,confirm=$("recoveryConfirmPassword").value,button=$("recoverySubmitBtn");if(!recoveryData)return msg("This password reset link is no longer active. Request a new one.",true);if(!strongPassword(password))return msg("Use at least 8 characters with uppercase, lowercase, a number and a symbol.",true);if(password!==confirm)return msg("The passwords do not match.",true);button.disabled=true;try{await window.UNITARY_APPWRITE.account.updateRecovery({userId:recoveryData.userId,secret:recoveryData.secret,password});recoveryData=null;$("recoveryForm").classList.add("hidden");$("authForm").classList.remove("hidden");$("googleAuthBtn").classList.remove("hidden");$("resetPasswordBtn").classList.remove("hidden");$("recoveryForm").reset();mode("login");msg("Your password has been reset. You can now log in.");}catch(err){msg("Password reset link is invalid or expired. Please request another one.",true);}finally{button.disabled=false}}
 function showAppUpdateNotice(registration){
  const id="unitaryUpdateNotice";
