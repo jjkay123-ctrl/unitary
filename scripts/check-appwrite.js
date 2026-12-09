@@ -22,7 +22,7 @@ if (!/app\.js\?v=2026120[789]-[A-Za-z0-9-]+/.test(html)) throw new Error("App Ja
 if (!app.includes("setupAutomaticUpdates") || !app.includes("registration.waiting") || !app.includes("controllerchange") || !app.includes('"./sw.js"')) throw new Error("Automatic app update detection is missing.");
 if (!app.includes("privateChatUnsub") || !app.includes("paintPrivateMessages") || !app.includes("onSnapshot(snapshot=>")) throw new Error("Private messaging live updates or subscription lifecycle cleanup is missing.");
 if (!app.includes("resolveMessageRecipient") || !app.includes('collection("usernames").doc(username)') || !app.includes('val("recipientUsername")') || !html.includes('id="recipientUsername"') || !html.includes("Recipient's unique username")) throw new Error("Private messaging must resolve recipients by unique username.");
-if (!/appwrite-config\\.js\\?v=2026120[89]-[A-Za-z0-9-]+/.test(html)) {
+if (!/appwrite-config\.js\?v=20261209-[A-Za-z0-9-]+/.test(html)) {
   throw new Error("Appwrite config cache version is stale.");
 }
 if (!html.includes('accept="image/*,video/*,audio/*"') || !app.includes("audio/") || !app.includes("post-audio") || !app.includes("status-audio") || !app.includes("detectMediaType") || !app.includes("supported image, video or audio file")) throw new Error("Audio posts and stories are not fully wired.");
