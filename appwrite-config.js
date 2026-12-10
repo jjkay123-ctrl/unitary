@@ -135,6 +135,15 @@
    if(Number(execution.responseStatusCode)>=400||!result.ok)throw new Error(result.error||("Appwrite rejected the message (HTTP "+execution.responseStatusCode+")."));
    return {$id:String(id)};
   }
+  if(name==="calls"){
+   let execution;
+   try{
+    execution=await functions.createExecution({functionId:"unitary-message-access",body:JSON.stringify({mode:update?"update-call":"create-call",id:String(id),data:convertIn(safe)}),async:false,method:"POST",path:"/"});
+   }catch(e){throw new Error("Secure call service could not be reached. "+(e?.message||"Network request failed."));}
+   let result={};try{result=JSON.parse(execution.responseBody||"{}");}catch(_){throw new Error("Secure call service returned an unreadable response.");}
+   if(Number(execution.responseStatusCode)>=400||!result.ok)throw new Error(result.error||("Call record was rejected (HTTP "+execution.responseStatusCode+")."));
+   return {$id:String(id)};
+  }
   const owner=safe.uid||safe.userId||safe.ownerId||safe.from||safe.caller||safe.authorId||current()?.$id||"";
   const rowId=hashRowId(name,id,parentId),payload=JSON.stringify(convertIn(safe)),permissions=await permissionsFor(name,safe,parentId);
   const row={collectionName:name,firestoreId:rowId,parentId:parentId?hashId(parentId):null,ownerId:owner||null,visibility:publicCollections.has(name)?"public":"private",payload:JSON.stringify({__id:String(id),data:JSON.parse(payload)}),createdAt:(safe.createdAt?.[DATE]||safe.createdAt||new Date().toISOString())};
