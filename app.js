@@ -1003,15 +1003,17 @@ async function joinLiveKitRoom(id,type){
 }
 async function startPersonalCall(type){
  const to=val("callRecipientUid");
- if(!to||to===S.user.uid)return msg("Enter another user's valid ID.",true);
+ if(!to||to===S.user.uid)return msg("Enter another user's valid Unitary account ID.",true);
  if(!navigator.mediaDevices?.getUserMedia)return msg("This browser does not support microphone or camera calls.",true);
  try{
+  const recipient=await db().collection("users").doc(to).get();
+  if(!recipient.exists||String(recipient.data()?.uid||recipient.id)!==to)throw Error("That recipient ID does not match an existing Unitary account. Check the account ID and try again.");
   const ref=db().collection("calls").doc();callDocId=ref.id;callRole="caller";
   await ref.set({caller:S.user.uid,callee:to,type,status:"ringing",createdAt:stamp()});
   $("callTitle").textContent=type==="video"?"Personal video call":"Personal voice call";
   $("activeCall").classList.remove("hidden");setCallStatus("Calling… Waiting for the other person.");
   await joinLiveKitRoom(ref.id,type);
-  callUnsub=ref.onSnapshot(snap=>{if(!snap.exists)return;const call=snap.data(),status=call.status;if(["declined","ended"].includes(status)){setCallStatus(status==="declined"?"Call declined.":"Call ended.");if(status==="ended")showCallFeedback(id,call.callee,type);cleanupCall(false)}});
+  callUnsub=ref.onSnapshot(snap=>{if(!snap.exists)return;const call=snap.data(),status=call.status;if(["declined","ended"].includes(status)){setCallStatus(status==="declined"?"Call declined.":"Call ended.");if(status==="ended")showCallFeedback(ref.id,call.callee,type);cleanupCall(false)}});
  }catch(e){if(callDocId){try{await callRef(callDocId).update({status:"ended",endedAt:stamp()})}catch(_){}}cleanupCall(false);error(e)}
 }
 async function acceptPersonalCall(id){
