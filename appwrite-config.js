@@ -51,6 +51,7 @@
   if(name==="messages"&&parentId){try{const members=await listDocs("group_members",null,[{field:"groupId",op:"==",value:String(parentId)}],null,100);members.forEach(m=>{const uid=m.data()?.userId;if(uid)people.add(String(uid));});}catch(_){}}
   people.forEach(id=>perms.push(A.Permission.read(roleUser(id))));
   if(owner)perms.push(A.Permission.update(roleUser(owner)),A.Permission.delete(roleUser(owner)));
+  if(name==="calls")people.forEach(id=>perms.push(A.Permission.update(roleUser(id))));
   return [...new Set(perms)];
  }
  class Snap{
@@ -221,6 +222,15 @@
   if(!response.ok)throw new Error(result.error||"Supabase storage request failed.");
   return result;
  }
+ const CALLS_FUNCTION="https://xyjpstrnyeiqhbajkxbs.supabase.co/functions/v1/unitary-calls";
+ window.UNITARY_CALL_TOKEN=async payload=>{
+  const jwt=(await account.createJWT()).jwt;
+  const response=await fetch(CALLS_FUNCTION,{method:"POST",headers:{Authorization:"Bearer "+jwt,apikey:STORAGE_PUBLIC_KEY,"Content-Type":"application/json"},body:JSON.stringify(payload||{})});
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(result.error||"Secure calling service could not create a token.");
+  if(!result.token||!result.serverUrl)throw new Error("Calling service returned incomplete connection details.");
+  return result;
+ };
  window.UNITARY_MEDIA_URL=async ref=>{
   if(!ref)return "";
   if(ref.startsWith("https://")||ref.startsWith("http://"))return ref;
