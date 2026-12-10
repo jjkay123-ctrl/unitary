@@ -1002,14 +1002,18 @@ async function joinLiveKitRoom(id,type){
  return room;
 }
 async function startPersonalCall(type){
- const to=val("callRecipientUid");
- if(!to||to===S.user.uid)return msg("Enter another user's valid Unitary account ID.",true);
+ const username=val("callRecipientUsername").trim().replace(/^@/,"").toLowerCase();
+ if(!/^[a-z0-9_]{3,24}$/.test(username))return msg("Enter a valid Unitary username, such as @marykyende.",true);
  if(!navigator.mediaDevices?.getUserMedia)return msg("This browser does not support microphone or camera calls.",true);
  try{
-  const recipient=await db().collection("users").doc(to).get();
-  if(!recipient.exists||String(recipient.data()?.uid||recipient.id)!==to)throw Error("That recipient ID does not match an existing Unitary account. Check the account ID and try again.");
+  const matches=await db().collection("users").where("username","==",username).limit(2).get();
+  if(matches.empty)throw Error("No Unitary account was found with the username @"+username+". Check the spelling and try again.");
+  if(matches.docs.length!==1)throw Error("This username is not unique in the account records. Please contact Unitary support.");
+  const recipient=matches.docs[0],to=String(recipient.data()?.uid||recipient.id);
+  if(!to||to===S.user.uid)return msg("You cannot call your own account.",true);
+  if(String(recipient.id)!==to)throw Error("The username record could not be securely matched to its account. Please contact support.");
   const ref=db().collection("calls").doc();callDocId=ref.id;callRole="caller";
-  await ref.set({caller:S.user.uid,callee:to,type,status:"ringing",createdAt:stamp()});
+  await ref.set({caller:S.user.uid,callee:to,calleeUsername:username,type,status:"ringing",createdAt:stamp()});
   $("callTitle").textContent=type==="video"?"Personal video call":"Personal voice call";
   $("activeCall").classList.remove("hidden");setCallStatus("Calling… Waiting for the other person.");
   await joinLiveKitRoom(ref.id,type);
@@ -1081,7 +1085,7 @@ function cleanupCall(hide=true){
  if(hide)$("activeCall").classList.add("hidden");
  callDocId=null;callRole=null
 }
-function listenIncomingCalls(){if(incomingUnsub)incomingUnsub();incomingUnsub=db().collection("calls").where("callee","==",S.user.uid).limit(50).onSnapshot(s=>{let box=$("incomingCalls");if(!box)return;box.replaceChildren();s.forEach(d=>{let x=d.data();if(x.status!=="ringing")return;let card=document.createElement("article");card.className="post";card.append(txt("b",(x.type==="video"?"Video":"Voice")+" call from "+x.caller));card.append(safeButton("Accept",()=>acceptPersonalCall(d.id),"btn"),safeButton("Decline",()=>declinePersonalCall(d.id)));box.append(card)})},e=>console.warn("Incoming call listener:",e))}
+function listenIncomingCalls(){if(incomingUnsub)incomingUnsub();incomingUnsub=db().collection("calls").where("callee","==",S.user.uid).limit(50).onSnapshot(s=>{let box=$("incomingCalls");if(!box)return;box.replaceChildren();s.forEach(async d=>{let x=d.data();if(x.status!=="ringing")return;let callerName="another Unitary member";try{const profile=await db().collection("users").doc(x.caller).get();if(profile.exists&&profile.data()?.username)callerName="@"+profile.data().username}catch(e){console.warn("Could not load caller username",e)}if(!box.isConnected)return;let card=document.createElement("article");card.className="post";card.append(txt("b",(x.type==="video"?"Video":"Voice")+" call from "+callerName));card.append(safeButton("Accept",()=>acceptPersonalCall(d.id),"btn"),safeButton("Decline",()=>declinePersonalCall(d.id),"btn outline"));box.append(card)})},e=>console.warn("Incoming call listener:",e))}
 async function loadCallHistory(){let box=$("callHistory");if(!box||!S.user)return;box.replaceChildren();try{let [a,b]=await Promise.all([db().collection("calls").where("caller","==",S.user.uid).limit(20).get(),db().collection("calls").where("callee","==",S.user.uid).limit(20).get()]);let all=[];a.forEach(d=>all.push({id:d.id,...d.data()}));b.forEach(d=>all.push({id:d.id,...d.data()}));all.sort((x,y)=>(y.createdAt?.toMillis?.()||0)-(x.createdAt?.toMillis?.()||0));if(!all.length)box.append(txt("p","No calls yet."));all.slice(0,20).forEach(x=>{let label=(x.type==="video"?"Video":"Voice")+" · "+(x.caller===S.user.uid?"Outgoing":"Incoming")+" · "+x.status;box.append(txt("article",label))})}catch(e){error(e)}}
 
 
