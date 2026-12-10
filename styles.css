@@ -518,3 +518,5 @@ body.reels-mode #reelsContainer .reel-comments-panel .comment-item{color:#171717
 .channel-live-chat-message small{color:var(--muted)}
 .channel-live-chat-form{display:flex;gap:8px}
 .channel-live-chat-form input{flex:1;min-width:0}
+
+.call-feedback-stars{display:flex;gap:8px;margin:12px 0 16px}.call-rating-star{font-size:30px;line-height:1;padding:8px 10px;color:var(--muted);background:transparent;border:1px solid var(--line);border-radius:12px}.call-rating-star.selected{color:#d69e00;border-color:#d69e00;background:rgba(214,158,0,.1)}#callFeedbackComment{width:100%;box-sizing:border-box;margin:8px 0 12px}
