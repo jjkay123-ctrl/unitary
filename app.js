@@ -321,17 +321,34 @@ async function switchChannelCamera(){
  if(channelLiveKitRole!=="publisher"||!channelLiveKitRoom)return msg("Camera switching is available to the broadcaster only.",true);
  const button=$("channelCameraSwitchBtn");if(button)button.disabled=true;
  try{
-  const publication=[...channelLiveKitRoom.localParticipant.videoTrackPublications.values()].find(item=>item.track);
+  const room=channelLiveKitRoom;
+  const publication=[...room.localParticipant.videoTrackPublications.values()].find(item=>item.track);
   if(!publication?.track)throw new Error("The broadcast camera is not ready yet.");
-  const settings=publication.track.mediaStreamTrack?.getSettings?.()||{};
+  const track=publication.track;
+  const settings=track.mediaStreamTrack?.getSettings?.()||{};
   const current=settings.facingMode||channelCameraFacingMode;
   const next=current==="environment"?"user":"environment";
-  await publication.track.restartTrack({facingMode:next});
+  const devices=(await navigator.mediaDevices.enumerateDevices()).filter(device=>device.kind==="videoinput");
+  if(devices.length<2)throw new Error("Chrome is exposing only one camera to this page.");
+  const wanted=next==="user"?/front|user|facetime|self/i:/back|rear|environment|world/i;
+  const opposite=next==="user"?/back|rear|environment|world/i:/front|user|facetime|self/i;
+  let target=devices.find(device=>device.deviceId!==settings.deviceId&&wanted.test(device.label));
+  if(!target)target=devices.find(device=>device.deviceId!==settings.deviceId&&opposite.test(device.label));
+  if(!target)target=devices.find(device=>device.deviceId!==settings.deviceId);
+  if(!target)throw new Error("No alternate camera is available.");
+  if(typeof room.switchActiveDevice==="function"){
+   await room.switchActiveDevice("videoinput",target.deviceId,true);
+  }else{
+   await track.restartTrack({deviceId:{exact:target.deviceId}});
+  }
+  const updated=[...room.localParticipant.videoTrackPublications.values()].find(item=>item.track);
+  const after=updated?.track?.mediaStreamTrack?.getSettings?.()||{};
+  if(after.deviceId&&settings.deviceId&&after.deviceId===settings.deviceId)throw new Error("The browser kept the same camera.");
   channelCameraFacingMode=next;
   if(button)button.textContent=next==="environment"?"Switch to front camera":"Switch to rear camera";
   msg(next==="environment"?"Switched to the rear camera.":"Switched to the front camera.");
  }catch(err){
-  msg("Could not switch camera. Your phone may not expose another camera to Chrome.",true);
+  msg(err?.message==="Chrome is exposing only one camera to this page."?err.message:"Camera switch failed. Check that Chrome has camera permission and that your phone exposes both cameras.",true);
   console.warn("Unitary camera switch failed:",err);
  }finally{if(button)button.disabled=false}
 }
