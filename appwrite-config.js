@@ -34,24 +34,31 @@
  const current=()=>window.UNITARY_CURRENT_USER||null;
  const publicCollections=new Set(["usernames","display_names","communities","community_members","groups","group_members","follows","skillExchanges","unitaryPolls","post_reactions","reel_reactions","channels","channel_subscriptions","channel_posts"]);
  const privateCollections=new Set(["messages","calls","chats","notifications","saved","timeCapsules","skillExchanges","unitaryPolls","memoryTimeline","trustedCircles"]);
- const roleUser=id=>{if(!id)return null;const clean=String(id).trim().replace(/^user:/,"").replace(/\/(?:verified|unverified)$/,"");return clean?A.Role.user(clean):null;};
+ const roleUser=id=>{
+  if(id&&typeof id==="object")id=id.$id||id.userId||id.uid||id.id||"";
+  if(typeof id!=="string"&&typeof id!=="number")return null;
+  const clean=String(id).trim().replace(/^user:/,"").replace(/\/(?:verified|unverified)$/,"");
+  return /^[A-Za-z0-9][A-Za-z0-9._-]{0,35}$/.test(clean)?A.Role.user(clean):null;
+ };
  async function permissionsFor(name,data,parentId){
   const perms=[],owner=data.uid||data.userId||data.ownerId||data.from||data.caller||data.authorId||current()?.$id;
   const visibility=String(data.visibility||"public").toLowerCase();
-  const people=new Set([owner,data.to,data.recipientId,data.callee,data.caller,...(Array.isArray(data.participants)?data.participants:[]),...(Array.isArray(data.participantIds)?data.participantIds:[])].filter(Boolean).map(String));
+  const rawPeople=[owner,data.to,data.recipientId,data.callee,data.caller,...(Array.isArray(data.participants)?data.participants:[]),...(Array.isArray(data.participantIds)?data.participantIds:[])];
+  const people=new Set(rawPeople.map(id=>{if(id&&typeof id==="object")return id.$id||id.userId||id.uid||id.id||"";return id;}).filter(id=>typeof id==="string"||typeof id==="number").map(String).filter(id=>!!roleUser(id)));
+  const addPermission=(method,id)=>{const role=roleUser(id);if(role)perms.push(A.Permission[method](role));};
   let publicRow=publicCollections.has(name);
   if(name==="users")publicRow=true;
   if(["posts","reels","statuses"].includes(name)){
    let privateOwner=false;if(owner){try{const profile=await getDoc("users",owner);privateOwner=profile?.isPrivate===true;}catch(_){}}
    publicRow=!privateOwner&&visibility==="public";
-   if(privateOwner){try{const followers=await listDocs("users",null,[{field:"following",op:"array-contains",value:String(owner)}],null,100);followers.forEach(f=>people.add(f.id));}catch(_){}}
+   if(privateOwner){try{const followers=await listDocs("users",null,[{field:"following",op:"array-contains",value:String(owner)}],null,100);followers.forEach(f=>{if(roleUser(f.id))people.add(String(f.id));});}catch(_){}}
   }
   if(["comments","replies"].includes(name))publicRow=visibility==="public";
-  if(publicRow)perms.push(A.Permission.read(A.Role.any()));else if(owner)perms.push(A.Permission.read(roleUser(owner)));
-  if(name==="messages"&&parentId){try{const members=await listDocs("group_members",null,[{field:"groupId",op:"==",value:String(parentId)}],null,100);members.forEach(m=>{const uid=m.data()?.userId;if(uid)people.add(String(uid));});}catch(_){}}
-  people.forEach(id=>perms.push(A.Permission.read(roleUser(id))));
-  if(owner)perms.push(A.Permission.update(roleUser(owner)),A.Permission.delete(roleUser(owner)));
-  if(name==="calls")people.forEach(id=>perms.push(A.Permission.update(roleUser(id))));
+  if(publicRow)perms.push(A.Permission.read(A.Role.any()));else addPermission("read",owner);
+  if(name==="messages"&&parentId){try{const members=await listDocs("group_members",null,[{field:"groupId",op:"==",value:String(parentId)}],null,100);members.forEach(m=>{const uid=m.data()?.userId;if(roleUser(uid))people.add(String(uid));});}catch(_){}}
+  people.forEach(id=>addPermission("read",id));
+  addPermission("update",owner);addPermission("delete",owner);
+  if(name==="calls")people.forEach(id=>addPermission("update",id));
   return [...new Set(perms)];
  }
  class Snap{
