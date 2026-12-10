@@ -810,7 +810,7 @@ async function selectGiphyGif(gif){try{let url=gif.images?.fixed_width?.url||gif
 
 let privateChatUnsub=null,privateChatId=null,privateChatRenderToken=0;
 let currentGroup=null,groupUnsub=null,callPC=null,callStream=null,callDocId=null,callRole=null,callUnsub=null,candidateUnsub=null,incomingUnsub=null,pendingIce=[];
-let feedbackCallId=null,feedbackOtherUid=null,feedbackCallType="voice",feedbackRating=0;
+let feedbackCallId=null,feedbackOtherUid=null,feedbackCallType="voice",feedbackRating=0,feedbackPromptForCallId=null;
 function safeButton(label,fn,cls="btn outline small"){let b=txt("button",label);b.type="button";b.className=cls;b.onclick=fn;return b}
 async function createGroup(e){
  e.preventDefault();let name=val("groupName");if(!name)return;
@@ -1032,6 +1032,8 @@ async function declinePersonalCall(id){try{await callRef(id).update({status:"dec
 async function endPersonalCall(){const id=callDocId,role=callRole;if(id){try{const snap=await callRef(id).get(),d=snap.exists?snap.data():{};await callRef(id).update({status:"ended",endedAt:stamp()});showCallFeedback(id,role==="caller"?d.callee:d.caller,d.type||"voice")}catch(e){console.warn(e)}}cleanupCall(true)}
 async function showCallFeedback(callId,otherUid,type){
  if(!callId||!S.user)return;
+ if(feedbackPromptForCallId===String(callId)&&$("callFeedbackPanel")&&!$("callFeedbackPanel").classList.contains("hidden"))return;
+ feedbackPromptForCallId=String(callId);
  feedbackCallId=String(callId);feedbackOtherUid=String(otherUid||"");feedbackCallType=type==="video"?"video":"voice";feedbackRating=0;
  const panel=$("callFeedbackPanel");if(!panel)return;
  panel.classList.remove("hidden");
@@ -1066,7 +1068,7 @@ async function submitCallFeedback(e){
 }
 function skipCallFeedback(){
  const panel=$("callFeedbackPanel");if(panel)panel.classList.add("hidden");
- feedbackCallId=null;feedbackOtherUid=null;feedbackRating=0;
+ feedbackCallId=null;feedbackOtherUid=null;feedbackRating=0;feedbackPromptForCallId=null;
 }
 function cleanupCall(hide=true){
  if(callUnsub){callUnsub();callUnsub=null}
