@@ -1003,7 +1003,7 @@ async function joinLiveKitRoom(id,type){
 }
 async function startPersonalCall(type){
  const username=val("callRecipientUsername").trim().replace(/^@/,"").toLowerCase();
- if(!/^[a-z0-9_]{3,24}$/.test(username))return msg("Enter a valid Unitary username, such as @marykyende.",true);
+ if(!/^[a-z0-9_]{3,24}$/.test(username))return msg("Enter a valid Unitary username, such as @unitarymember.",true);
  if(!navigator.mediaDevices?.getUserMedia)return msg("This browser does not support microphone or camera calls.",true);
  try{
   const matches=await db().collection("users").where("username","==",username).limit(2).get();
