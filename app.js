@@ -981,12 +981,14 @@ function attachLiveKitTrack(track,publication,participant){
  }
 }
 async function joinLiveKitRoom(id,type){
- const {Room,RoomEvent,Track}=await getLiveKit();
+ const {Room,RoomEvent}=await getLiveKit();
  const data=await getLiveKitToken(id,type);
  const room=new Room({adaptiveStream:true,dynacast:true});
  liveKitRoom=room;
  room.on(RoomEvent.TrackSubscribed,(track,publication,participant)=>attachLiveKitTrack(track,publication,participant));
- room.on(RoomEvent.TrackUnsubscribed,(track)=>{track.detach().forEach(el=>el.remove())});
+ room.on(RoomEvent.TrackUnsubscribed,track=>{track.detach().forEach(el=>el.remove())});
+ room.on(RoomEvent.ParticipantConnected,()=>setCallStatus("Connected with the other participant."));
+ room.on(RoomEvent.ParticipantDisconnected,()=>setCallStatus("The other participant disconnected."));
  room.on(RoomEvent.Disconnected,()=>{if(liveKitRoom===room)setCallStatus("Call disconnected.")});
  await room.connect(data.serverUrl,data.token);
  await room.localParticipant.setMicrophoneEnabled(true);
@@ -998,7 +1000,7 @@ async function joinLiveKitRoom(id,type){
  $("activeCall").classList.remove("hidden");
  $("localVideo").classList.toggle("hidden",type!=="video");
  $("remoteVideo").classList.toggle("hidden",type!=="video");
- setCallStatus("Connected securely through LiveKit.");
+ setCallStatus(room.remoteParticipants?.size?"Connected with the other participant.":callRole==="caller"?"Ringing — waiting for the other person to join.":"Connected to the call — waiting for the other participant.");
  return room;
 }
 async function startPersonalCall(type){
