@@ -356,8 +356,7 @@ input::placeholder,textarea::placeholder{color:#a99bbd}
 .home-composer-wrap h4{margin:0 0 8px;font-size:1rem}
 .home-composer-wrap label{margin:8px 0}
 .home-composer-wrap textarea{min-height:58px}
-.home-composer-wrap #statusForm{display:none}
-.home-composer-wrap:focus-within #statusForm{display:block}
+.home-composer-wrap #statusForm{display:block}
 .home-stories-wrap{padding:14px 15px;margin:12px 0 16px;background:rgba(15,9,30,.91);border:1px solid var(--line);border-radius:17px}
 .home-stories-wrap h3{font-size:1rem;margin:0 0 10px}
 .home-stories{display:flex;gap:13px;overflow-x:auto;padding:3px 1px 9px;scrollbar-width:thin}
