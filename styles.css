@@ -523,3 +523,40 @@ body.reels-mode #reelsContainer .reel-comments-panel .comment-item{color:#171717
 
 /* Unitary cosmic background artwork */
 body:not(.reels-mode){background-image:linear-gradient(rgba(5,3,20,.42),rgba(5,3,20,.42)),url('unitary-space-background.webp');background-size:cover;background-position:center top;background-attachment:fixed;background-repeat:no-repeat}
+
+/* Unitary visual identity refresh — purple cosmic social experience */
+:root{--unitary-purple:#a94cff;--unitary-lilac:#d8a6ff;--unitary-ink:#090615;--unitary-panel:rgba(17,11,34,.92)}
+body{background-color:var(--unitary-ink);background-image:linear-gradient(180deg,rgba(5,3,17,.72),rgba(8,4,22,.9)),url('unitary-space-background.webp');background-size:cover;background-position:center top;background-attachment:fixed;background-repeat:no-repeat;color:#f8f3ff}
+body:before{pointer-events:none}
+.topbar{background:rgba(8,5,20,.93);border-bottom:1px solid rgba(190,145,255,.2);backdrop-filter:blur(18px);color:#fff}
+.brand{color:#fff;letter-spacing:-.05em}.brand span{color:var(--unitary-lilac)}
+.panel,.post,.auth{background:var(--unitary-panel);border:1px solid rgba(190,145,255,.2);box-shadow:0 16px 48px rgba(0,0,0,.3);backdrop-filter:blur(16px);color:#f8f3ff}
+.sidebar{background:rgba(12,8,27,.9);border-color:rgba(190,145,255,.2)}
+.nav-item{border-radius:999px;color:#e0d3f1}.nav-item.active,.nav-item:hover{background:rgba(169,76,255,.2);color:#f4dcff}
+.btn{background:linear-gradient(135deg,#8f38e8,#c56bff);border:0;color:white;box-shadow:0 7px 22px rgba(141,55,225,.25)}
+.btn.outline{background:transparent;border:1px solid #a66bd0;color:#e7caff;box-shadow:none}
+.icon-btn{background:#211536;color:#f5eaff;border:1px solid rgba(190,145,255,.25)}
+input,textarea,select{background:rgba(7,5,18,.78);color:#fff;border-color:rgba(190,145,255,.28)}
+input::placeholder,textarea::placeholder{color:#a99aba}
+.muted,.lead{color:#c2b4d5}.eyebrow{color:#d5a1ff}a{color:#d7a7ff}
+.app{max-width:1220px;grid-template-columns:220px minmax(0,650px) 260px;gap:22px}
+.main-column{min-width:0}.home-stories-wrap{background:rgba(16,10,31,.9);border:1px solid rgba(190,145,255,.2);border-radius:17px;padding:14px}
+.post{border-radius:17px;padding:16px;margin:14px 0}
+.post-actions button{color:#e5d5f6}.post-actions button:hover{background:rgba(169,76,255,.18)}
+.feature-page-head{padding:18px 0}.feature-page-head h2{font-size:2rem;letter-spacing:-.04em}
+.feature-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.feature-card{padding:18px;min-height:145px}.feature-card h3{margin:8px 0}.feature-card p{color:#c2b4d5;font-size:.9rem;line-height:1.5}
+.feature-icon{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:rgba(169,76,255,.18);color:#e0b9ff;font-size:1.25rem}
+.feature-notice{margin:16px 0;padding:13px;border:1px solid rgba(190,145,255,.24);border-radius:12px;background:rgba(57,26,83,.45);color:#e0c9f4;font-size:.86rem}
+.mobile-bottom-nav{display:none}
+@media(max-width:1050px){.app{grid-template-columns:190px minmax(0,1fr)}}
+@media(max-width:760px){
+ .app{display:block;margin:12px auto 78px;padding:0 10px}
+ .sidebar{position:static;margin-bottom:12px;padding:8px 10px}
+ .user-mini{display:none}.sidebar nav{display:flex;overflow-x:auto;gap:5px;padding:0;scrollbar-width:none}
+ .nav-item{flex:0 0 auto;padding:9px 12px;font-size:.8rem}
+ .sidebar>a{display:none}.mobile-bottom-nav{position:fixed;z-index:1000;left:0;right:0;bottom:0;height:62px;display:flex;justify-content:space-around;align-items:center;background:rgba(8,5,20,.97);border-top:1px solid rgba(190,145,255,.2);backdrop-filter:blur(18px);padding-bottom:env(safe-area-inset-bottom)}
+ .mobile-bottom-nav button{border:0;background:transparent;color:#d9c8ee;font-size:1.1rem;display:flex;flex-direction:column;align-items:center;gap:1px;min-width:48px}
+ .mobile-bottom-nav button.active{color:#d9aaff}.mobile-bottom-nav small{font-size:.62rem}
+ .feature-grid{grid-template-columns:1fr}.feature-page-head h2{font-size:1.7rem}
+}
