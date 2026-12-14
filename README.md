@@ -25,7 +25,7 @@ The Appwrite database has initial tables for profiles, posts, comments, likes, f
 - Email/password registration and login are wired to Appwrite. New accounts are signed out after signup and must verify their email before they can log in; verification-link handling is included.
 - The Appwrite data adapter scopes document IDs by collection and parent, and private profile rows are not granted public read access. The adapter and all social flows still require runtime verification.
 - Comment creation now fails closed when its parent post/story cannot be found; a missing parent no longer silently turns a comment public. This is a client-side guard, not a substitute for server-side authorization or runtime privacy testing.
-- Google sign-in is hidden until an Appwrite Google OAuth provider is configured.
+- Google sign-in has been removed from this rebuild for now. Email/password is the only sign-in method.
 - Old Firebase-style calls in the browser app have been renamed to a neutral Unitary compatibility interface; this does not connect to Firebase.
 - No Firebase Functions integration remains in the rebuild code. The Appwrite project currently has zero Functions deployed; do not assume any server-side call service exists.
 - Voice/video calls and group calls are temporarily disabled because their previous token endpoint relied on Firebase authentication. They must be rebuilt with a secure Appwrite-compatible server endpoint before being enabled.
