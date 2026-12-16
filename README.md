@@ -1,45 +1,43 @@
 # Unitary
 
-Unitary is a responsive social-networking web application. This rebuild uses Appwrite for authentication and application data, with a dedicated Appwrite Storage bucket for new media.
+Unitary is an early-stage social-networking web application. The codebase contains a broad set of social features, but it is still under development and has not completed full browser, security, privacy, and end-to-end testing.
 
-## New backend
+## Current architecture
 
-- Appwrite project: `Unitary`
-- Project ID: `6b15246600225c07055d`
-- Region: Singapore (`sgp`)
-- Database: `unitary_main`
-- Media bucket: `unitary_media`
-- Registered web hostname: `unitary.runs-at.dev`
+- **Appwrite** provides email/password authentication and the primary application data adapter.
+- Appwrite project: `Unitary`, region `sgp`; database: `unitary_main`.
+- The Appwrite database contains 21 tables. The current browser adapter still stores most application records in the `unitary_documents` compatibility table while the data layer is being refactored.
+- **Supabase Edge Functions** currently handle media upload/signing and LiveKit token requests. The browser upload flow calls `unitary-storage`; personal and group calls use `unitary-calls`; channel live streams use `unitary-livekit`.
+- The Supabase project currently reports four active Edge Functions: `unitary-storage`, `unitary-calls`, `unitary-livekit`, and the older Firebase-based `livekit-token`. The current Appwrite client code does not use the legacy `livekit-token` endpoint; review it before any retirement.
+- The Appwrite project currently reports two active Functions: `unitary-message-access` and `unitary-social-access`.
+- An Appwrite Storage bucket named `unitary_media` exists, but the current browser upload adapter routes new media through the Supabase `unitary-storage` function. Do not assume the Appwrite bucket is the active upload destination.
 
-The Appwrite database has initial tables for profiles, posts, comments, likes, follows, communities, community memberships, groups, group memberships, messages, notifications, saved items, calls, stories/Reels, chats, time capsules, skill exchanges, polls, memory timeline, and trusted circles. A compatibility document table is used by the current web client while the data layer is being refactored.
+## Data and migration notes
 
-## Data protection and migration decision
+- Existing Firebase accounts and records have not been imported into Appwrite.
+- Existing media references may point to the Supabase buckets `avatars`, `post-media`, and `chat-attachments`.
+- The Supabase storage function verifies the signed-in user against Appwrite before processing uploads and signs media URLs after checking the requesting account.
+- Never place Appwrite API keys, Supabase service-role/secret keys, LiveKit secrets, or service-account credentials in browser code or GitHub.
+- Public client identifiers and publishable keys are not substitutes for server-side authorization.
 
-- This is a clean start. Existing Firebase accounts and data are left in the old Firebase project; they are not imported or deleted.
-- The existing Supabase project, its buckets, files, records, and policies are left untouched.
-- New uploads in this rebuild go to the new Appwrite Storage bucket. Authenticated users can create files; file-level security remains enabled and each upload receives explicit read/update/delete permissions. Old Supabase media is not automatically copied.
-- The current production website remains on the existing deployment until the Appwrite branch has been tested and approved.
+## Implemented or partially implemented features
 
-## Current implementation notes
+The current interface and code include email/password registration and login, email verification and recovery, profiles, posts with multiple media items, stories, Reels, reactions, comments and replies, follows and private-account controls, communities, groups, private messaging, notifications, channels, and individual/group calling integrations.
 
-- Email/password registration and login are wired to Appwrite. New accounts are signed out after signup and must verify their email before they can log in; verification-link handling is included.
-- The Appwrite data adapter scopes document IDs by collection and parent, and private profile rows are not granted public read access. The adapter and all social flows still require runtime verification.
-- Comment creation now fails closed when its parent post/story cannot be found; a missing parent no longer silently turns a comment public. This is a client-side guard, not a substitute for server-side authorization or runtime privacy testing.
-- Google sign-in is hidden until an Appwrite Google OAuth provider is configured.
-- Old Firebase-style calls in the browser app have been renamed to a neutral Unitary compatibility interface; this does not connect to Firebase.
-- No Firebase Functions integration remains in the rebuild code. The Appwrite project currently has zero Functions deployed; do not assume any server-side call service exists.
-- Voice/video calls and group calls are temporarily disabled because their previous token endpoint relied on Firebase authentication. They must be rebuilt with a secure Appwrite-compatible server endpoint before being enabled.
-- Messages are not end-to-end encrypted. Do not describe them as E2E encrypted until a reviewed encryption design and implementation are complete.
-- The browser client contains only public project identifiers. Never put Appwrite API keys, LiveKit secrets, service-account credentials, or other private keys in browser code or GitHub.
+Feature presence in code is not proof that each workflow is production-ready. The Appwrite adapter, server functions, storage access, private-account rules, and all user journeys still require runtime tests with separate test accounts.
 
-## Safety and launch checks
+## Known limitations
 
-Before public launch, pass automated syntax checks and real browser tests for registration, verification and recovery emails, profile privacy, row/file permissions, upload/download access, comments, likes, group membership, messages, and account recovery with separate test accounts. The current branch is not ready for registration: the compatibility adapter, authorization rules, and end-to-end user flows still require runtime testing. Add moderation/reporting, abuse prevention, account deletion, backups, and a reviewed privacy policy. A successful code deployment alone does not mean the service is production-ready.
+- Google sign-in is disabled in the current interface until its Appwrite provider is configured and tested.
+- Messages are **not end-to-end encrypted**. Do not describe them as E2E encrypted.
+- Voice/video calling and group calling are wired to LiveKit token services, but connection, permissions, reconnect behavior, and device compatibility still require real-device testing. Group calls are configured for up to 50 participants; this limit has not been validated under load.
+- Premium, Business Studio, and advertising pages are previews; subscriptions, business onboarding, ad billing, and campaign delivery are not connected.
+- Account-deletion policy text exists, but the full deletion workflow must be implemented and tested.
+- Moderation, reporting, abuse prevention, operational monitoring, backups, and a final legal/privacy review are required before a public launch.
+- There is no verified active user base or revenue established by this repository audit.
 
-## Website
+## Development and release safety
 
-The existing live website remains available at https://unitary.runs-at.dev while the Appwrite rebuild is prepared on the `appwrite-rebuild` branch.
+The default branch is `main`. The `unitary-phase1-2` branch contains a small improvement to post-publishing feedback and validation; it is separate from the default branch and has not been deployed. Review and test it before merging.
 
-
-### Audio sharing
-Posts and 24-hour stories support audio uploads alongside photos and videos. Audio playback is provided by the device's built-in media controls; uploads are limited to 50 MB.
+Before public launch, test registration, email verification and recovery, profile editing and privacy, post/media publishing, media access, reactions, comments/replies, follows, group membership, private messaging, notifications, calling, account deletion, and authorization boundaries. A successful code commit or deployment does not mean the platform is production-ready.
