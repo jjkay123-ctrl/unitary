@@ -1,6 +1,8 @@
 /* Unitary Appwrite compatibility layer — browser-safe client only. */
 (()=>{"use strict";
  const CFG={endpoint:"https://sgp.cloud.appwrite.io/v1",projectId:"6b15246600225c07055d",databaseId:"unitary_main",bucketId:"unitary_media"};
+ // Public GIPHY browser API key for GIF search. Restrict/monitor it in the GIPHY dashboard.
+ window.UNITARY_GIPHY_API_KEY = "3xNVfBrq7W1S2QqUkiH4YHwYXaz03ebx";
  const A=window.Appwrite;
  if(!A){window.UNITARY_APPWRITE_ERROR=new Error("Appwrite SDK did not load.");return;}
  const client=new A.Client().setEndpoint(CFG.endpoint).setProject(CFG.projectId);
