@@ -239,6 +239,14 @@
   return result;
  }
  const CALLS_FUNCTION="https://xyjpstrnyeiqhbajkxbs.supabase.co/functions/v1/unitary-calls";
+ const GIPHY_FUNCTION="https://xyjpstrnyeiqhbajkxbs.supabase.co/functions/v1/unitary-giphy";
+ window.UNITARY_GIPHY_REQUEST=async payload=>{
+  const jwt=(await account.createJWT()).jwt;
+  const response=await fetch(GIPHY_FUNCTION,{method:"POST",headers:{Authorization:"Bearer "+jwt,apikey:STORAGE_PUBLIC_KEY,"Content-Type":"application/json"},body:JSON.stringify(payload||{})});
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(result.error||"GIF service request failed.");
+  return result;
+ };
  window.UNITARY_CALL_TOKEN=async payload=>{
   const jwt=(await account.createJWT()).jwt;
   const response=await fetch(CALLS_FUNCTION,{method:"POST",headers:{Authorization:"Bearer "+jwt,apikey:STORAGE_PUBLIC_KEY,"Content-Type":"application/json"},body:JSON.stringify(payload||{})});
