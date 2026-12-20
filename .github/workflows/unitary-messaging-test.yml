@@ -1,0 +1,34 @@
+name: Unitary two-account messaging test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  messaging:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install Playwright
+        run: |
+          npm init -y
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Test two-way messaging
+        env:
+          UNITARY_BASE_URL: https://unitary.runs-at.dev/
+          TEST_ACCOUNT_A_EMAIL: ${{ secrets.TEST_ACCOUNT_A_EMAIL }}
+          TEST_ACCOUNT_A_PASSWORD: ${{ secrets.TEST_ACCOUNT_A_PASSWORD }}
+          TEST_ACCOUNT_A_USERNAME: ${{ secrets.TEST_ACCOUNT_A_USERNAME }}
+          TEST_ACCOUNT_B_EMAIL: ${{ secrets.TEST_ACCOUNT_B_EMAIL }}
+          TEST_ACCOUNT_B_PASSWORD: ${{ secrets.TEST_ACCOUNT_B_PASSWORD }}
+          TEST_ACCOUNT_B_USERNAME: ${{ secrets.TEST_ACCOUNT_B_USERNAME }}
+        run: node tests/messaging-two-account.cjs
