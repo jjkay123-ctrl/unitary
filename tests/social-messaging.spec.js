@@ -33,6 +33,7 @@ test('two accounts can interact with a post and share it in private chat', async
 
   try {
     await Promise.all([signIn(pageA, accountA), signIn(pageB, accountB)]);
+    const usernameA = await pageA.locator('#username').inputValue();
     const usernameB = await pageB.locator('#username').inputValue();
 
     const postText = 'Automated two-account test post ' + Date.now();
@@ -71,7 +72,9 @@ test('two accounts can interact with a post and share it in private chat', async
 
     await pageB.locator('[data-section="messages"]').first().click();
     await expect(pageB.locator('#conversationInbox')).toContainText('Shared a post', { timeout: 15000 });
-    await pageB.locator('#conversationInbox .dm-inbox-row').first().click();
+    const accountAConversation = pageB.locator('#conversationInbox .dm-inbox-row').filter({ hasText: '@' + usernameA }).first();
+    await expect(accountAConversation).toBeVisible();
+    await accountAConversation.click();
     await expect(pageB.locator('#messagesContainer')).toContainText(postText, { timeout: 15000 });
     await pageB.getByRole('button', { name: 'View shared post' }).click();
     await expect(pageB.locator('#messagesContainer')).toContainText(commentText, { timeout: 10000 });
