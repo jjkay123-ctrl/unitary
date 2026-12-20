@@ -78,6 +78,17 @@ test('two accounts can interact with a post and share it in private chat', async
     await expect(pageB.locator('#messagesContainer')).toContainText(postText, { timeout: 15000 });
     await pageB.getByRole('button', { name: 'View shared post' }).click();
     await expect(pageB.locator('#messagesContainer')).toContainText(commentText, { timeout: 10000 });
+
+    await pageB.locator('#openGiftPicker').click();
+    await pageB.locator('#giftPicker [data-gift="flower"]').click();
+    await expect(pageB.locator('#messagesContainer')).toContainText('A flower', { timeout: 10000 });
+
+    await pageA.locator('[data-section="messages"]').first().click();
+    await expect(pageA.locator('#conversationInbox')).toContainText('A flower', { timeout: 15000 });
+    const accountBConversation = pageA.locator('#conversationInbox .dm-inbox-row').filter({ hasText: '@' + usernameB }).first();
+    await accountBConversation.click();
+    await expect(pageA.locator('#messagesContainer')).toContainText('🌸', { timeout: 15000 });
+    await expect(pageA.locator('#messagesContainer')).toContainText('Sent you a gift');
   } finally {
     await contextB.close();
   }
