@@ -728,8 +728,10 @@ async function paintPrivateMessages(snapshot,chatId){
  if(snapshot.empty)box.append(txt("p","No messages yet."));
  for(const d of snapshot.docs){
   if(token!==privateChatRenderToken||privateChatId!==chatId)return;
-  const x=d.data(),p=txt("p",(x.from===S.user.uid?"You: ":"Them: ")+(x.text||""));
-  p.className="message-bubble"+(x.from===S.user.uid?" mine":"");box.append(p);
+  const x=d.data(),p=txt("p",x.text||"");
+  p.className="message-bubble"+(x.from===S.user.uid?" mine":"");
+  const sentAt=messageTime(x.createdAt);if(sentAt){const time=txt("small",new Date(sentAt).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}));time.className="dm-message-time";p.append(time)}
+  box.append(p);
   if(x.sharedPost?.postId){
    const shared=document.createElement("article");shared.className="shared-post-message";
    shared.append(txt("strong",x.sharedPost.author||"Shared post"));
