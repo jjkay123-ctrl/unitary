@@ -49,11 +49,9 @@ Posts and 24-hour stories support audio uploads alongside photos and videos. Aud
 
 GitHub Actions runs the Playwright smoke suite on desktop Chromium and mobile Chromium. The public checks cover page loading, the PWA manifest, and the main stylesheet.
 
-Optional sign-in checks for the two dedicated test accounts are included in `tests/accounts.spec.js`. To enable them, add these four values under **GitHub repository → Settings → Secrets and variables → Actions → New repository secret**:
+Optional sign-in checks for the two dedicated test accounts are included in `tests/accounts.spec.js`. The email addresses are already configured in the workflow. To enable both checks, add only these two password secrets under **GitHub repository → Settings → Secrets and variables → Actions → New repository secret**:
 
-- `UNITARY_TEST_USER_A_EMAIL`
-- `UNITARY_TEST_USER_A_PASSWORD`
-- `UNITARY_TEST_USER_B_EMAIL`
-- `UNITARY_TEST_USER_B_PASSWORD`
+- `UNITARY_TEST_USER_A_PASSWORD` — password for `johnmarkfarming671@gmail.com`
+- `UNITARY_TEST_USER_B_PASSWORD` — password for `unitarysupport@gmail.com`
 
-Use dedicated test accounts only, with permission from the account owner/guardian. Enter passwords directly into GitHub's secret form; never put them in source files or send them in chat. The tests remain safely skipped until all relevant secrets are configured. Both accounts must already be registered and email-verified. The login checks only confirm that each account can enter the app; they do not yet verify messaging, posts, follows, or other cross-account features.
+Use dedicated test accounts only, with permission from the account owner/guardian. Enter passwords directly into GitHub's secret form; never put them in source files or send them in chat. The tests remain safely skipped until the passwords are configured. Both accounts must already be registered and email-verified. The login checks only confirm that each account can enter the app; they do not yet verify messaging, posts, follows, or other cross-account features.
