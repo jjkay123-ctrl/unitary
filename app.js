@@ -262,7 +262,7 @@ async function saveUserReaction(collection,targetId,type){
  const id=String(targetId)+"_"+S.user.uid;
  await db().collection(collection).doc(id).set({uid:S.user.uid,targetId:String(targetId),type,createdAt:stamp()},{merge:true});
 }
-function render(id,d,box,refreshFn=posts){if(d.visibility==="unpublished"&&d.uid!==S.user.uid)return;let c=document.createElement("article");c.className="post";c.append(txt("h3",d.author||"Unitary member"));if(d.visibility==="unpublished"&&d.uid===S.user.uid)c.append(txt("small","Unpublished — only you can see this"));if(d.coAuthorUIDs?.length)c.append(txt("small","Created with collaborators: "+d.coAuthorUIDs.join(", ")));if(d.text)c.append(txt("p",d.text));(d.media||[]).forEach(m=>{let reference=m.storagePath||m.url;if(!reference)return;let mediaTag=m.type?.startsWith("audio/")?"audio":m.type?.startsWith("video/")?"video":"img";let el=document.createElement(mediaTag);el.className=mediaTag==="audio"?"post-audio":"post-media";el.controls=mediaTag!=="img";el.preload="metadata";el.alt="Shared media";el.loading="lazy";c.append(el);mediaUrl(reference).then(url=>{el.src=url}).catch(error)});let a=document.createElement("div");a.className="post-actions";const likes=Array.isArray(d.likes)?d.likes:[],dislikes=Array.isArray(d.dislikes)?d.dislikes:[];let like=txt("button","👍 ("+likes.length+")");like.type="button";like.setAttribute("aria-label","Thumbs up");like.setAttribute("aria-pressed",String(likes.includes(S.user.uid)));like.onclick=()=>togglePostReaction(id,"like",likes,dislikes,refreshFn);let dislike=txt("button","👎 ("+dislikes.length+")");dislike.type="button";dislike.setAttribute("aria-label","Thumbs down");dislike.setAttribute("aria-pressed",String(dislikes.includes(S.user.uid)));dislike.onclick=()=>togglePostReaction(id,"dislike",likes,dislikes,refreshFn);let save=txt("button","Save");save.type="button";save.onclick=()=>bookmark(id);a.append(like,dislike,save);c.append(a,commentsSection("posts",id));if(d.uid===S.user.uid)ownerContentControls("posts",id,d.uid,c,refreshFn);box.append(c);reactionState("post_reactions",id,likes,dislikes).then(state=>{like.textContent="👍 ("+state.likes.length+")";dislike.textContent="👎 ("+state.dislikes.length+")";like.setAttribute("aria-pressed",String(state.likes.includes(S.user.uid)));dislike.setAttribute("aria-pressed",String(state.dislikes.includes(S.user.uid)))}).catch(e=>console.warn("Could not load post reactions",e))}
+function render(id,d,box,refreshFn=posts){if(d.visibility==="unpublished"&&d.uid!==S.user.uid)return;let c=document.createElement("article");c.className="post";c.append(txt("h3",d.author||"Unitary member"));if(d.visibility==="unpublished"&&d.uid===S.user.uid)c.append(txt("small","Unpublished — only you can see this"));if(d.coAuthorUIDs?.length)c.append(txt("small","Created with collaborators: "+d.coAuthorUIDs.join(", ")));if(d.text)c.append(txt("p",d.text));(d.media||[]).forEach(m=>{let reference=m.storagePath||m.url;if(!reference)return;let mediaTag=m.type?.startsWith("audio/")?"audio":m.type?.startsWith("video/")?"video":"img";let el=document.createElement(mediaTag);el.className=mediaTag==="audio"?"post-audio":"post-media";el.controls=mediaTag!=="img";el.preload="metadata";el.alt="Shared media";el.loading="lazy";c.append(el);mediaUrl(reference).then(url=>{el.src=url}).catch(error)});let a=document.createElement("div");a.className="post-actions";const likes=Array.isArray(d.likes)?d.likes:[],dislikes=Array.isArray(d.dislikes)?d.dislikes:[];let like=txt("button","👍 ("+likes.length+")");like.type="button";like.setAttribute("aria-label","Thumbs up");like.setAttribute("aria-pressed",String(likes.includes(S.user.uid)));like.onclick=()=>togglePostReaction(id,"like",likes,dislikes,refreshFn);let dislike=txt("button","👎 ("+dislikes.length+")");dislike.type="button";dislike.setAttribute("aria-label","Thumbs down");dislike.setAttribute("aria-pressed",String(dislikes.includes(S.user.uid)));dislike.onclick=()=>togglePostReaction(id,"dislike",likes,dislikes,refreshFn);let save=txt("button","Save");save.type="button";save.onclick=()=>bookmark(id);const share=safeButton("Share privately",()=>sharePostPrivately(id,d),"text-btn small");a.append(like,dislike,save,share);c.append(a,commentsSection("posts",id));if(d.uid===S.user.uid)ownerContentControls("posts",id,d.uid,c,refreshFn);box.append(c);reactionState("post_reactions",id,likes,dislikes).then(state=>{like.textContent="👍 ("+state.likes.length+")";dislike.textContent="👎 ("+state.dislikes.length+")";like.setAttribute("aria-pressed",String(state.likes.includes(S.user.uid)));dislike.setAttribute("aria-pressed",String(state.dislikes.includes(S.user.uid)))}).catch(e=>console.warn("Could not load post reactions",e))}
 async function likeStatus(statusId,likes=[]){
  if(!S.user)return msg("Please sign in to like a story.",true);
  if(likes.includes(S.user.uid))return msg("You have already liked this story.");
@@ -684,18 +684,8 @@ async function loadConversationInbox(){
  const box=$("conversationInbox");if(!box||!S.user)return;
  box.replaceChildren(txt("p","Loading conversations…"));
  try{
-  const [sent,received]=await Promise.all([
-   db().collection("messages").where("from","==",S.user.uid).limit(100).get(),
-   db().collection("messages").where("to","==",S.user.uid).limit(100).get()
-  ]);
-  const conversations=new Map();
-  [...sent.docs,...received.docs].forEach(doc=>{
-   const d=doc.data(),other=String(d.from)===String(S.user.uid)?String(d.to||""):String(d.from||"");
-   if(!other||other===S.user.uid)return;
-   const time=messageTime(d.createdAt),prior=conversations.get(other);
-   if(!prior||time>=prior.time)conversations.set(other,{uid:other,time,data:d});
-  });
-  const ordered=[...conversations.values()].sort((a,b)=>b.time-a.time);
+  const chats=await db().collection("chats").where("participants","array-contains",S.user.uid).limit(100).get();
+  const ordered=chats.docs.map(doc=>({id:doc.id,data:doc.data()})).filter(item=>Array.isArray(item.data.participants)&&item.data.participants.length===2).sort((a,b)=>messageTime(b.data.lastMessageAt)-messageTime(a.data.lastMessageAt));
   if(!ordered.length){box.replaceChildren(txt("p","No conversations yet. Start a new message to connect with someone."));return}
   const unreadBySender=new Map();
   try{
@@ -703,25 +693,26 @@ async function loadConversationInbox(){
    alerts.docs.forEach(doc=>{const d=doc.data();if(d.type==="private_message"&&!d.read&&d.senderId)unreadBySender.set(String(d.senderId),(unreadBySender.get(String(d.senderId))||0)+1)});
   }catch(e){console.warn("Unread conversation counts could not be loaded.",e)}
   const profiles=await Promise.all(ordered.map(async item=>{
-   try{const snap=await db().collection("users").doc(item.uid).get();return {item,profile:snap.exists?snap.data():{}}}
-   catch(e){return {item,profile:{}}}
+   const other=String(item.data.participants.find(uid=>String(uid)!==String(S.user.uid))||"");
+   try{const snap=await db().collection("users").doc(other).get();return {item,other,profile:snap.exists?snap.data():{}}}
+   catch(e){return {item,other,profile:{}}}
   }));
   box.replaceChildren();
-  profiles.forEach(({item,profile})=>{
+  profiles.forEach(({item,other,profile})=>{
    const username=String(profile.username||"");
    const name=String(profile.displayName||profile.name||"Unitary member");
-   const unread=unreadBySender.get(item.uid)||0;
-   const row=safeButton("",()=>openInboxConversation(username),"dm-inbox-row"+(unread?" unread":""));
+   const unread=unreadBySender.get(other)||0;
+   const row=safeButton("",()=>{if(username)openInboxConversation(username);else msg("This member's username is unavailable. Refresh their profile and try again.",true)},"dm-inbox-row"+(unread?" unread":""));
    const avatar=document.createElement("span");avatar.className="dm-inbox-avatar";
    if(profile.photoURL){mediaUrl(profile.photoURL).then(url=>{avatar.style.backgroundImage="url("+JSON.stringify(url)+")";avatar.textContent=""}).catch(()=>{avatar.textContent=name.charAt(0).toUpperCase()})}
    else avatar.textContent=name.charAt(0).toUpperCase();
    const details=document.createElement("span");details.className="dm-inbox-details";
    const top=document.createElement("span");top.className="dm-inbox-top";
    const title=document.createElement("strong");title.textContent=name+(username?"  @"+username:"");
-   const when=document.createElement("small");when.textContent=item.time?new Date(item.time).toLocaleDateString([], {month:"short",day:"numeric"}):"";
+   const time=messageTime(item.data.lastMessageAt),when=document.createElement("small");when.textContent=time?new Date(time).toLocaleDateString([], {month:"short",day:"numeric"}):"";
    top.append(title,when);
    const bottom=document.createElement("span");bottom.className="dm-inbox-bottom";
-   const preview=document.createElement("span");preview.textContent=(item.data.from===S.user.uid?"You: ":"")+messagePreview(item.data);
+   const preview=document.createElement("span");preview.textContent=(item.data.lastSenderId===S.user.uid?"You: ":"")+(item.data.lastMessage||"Message");
    bottom.append(preview);
    if(unread){const badge=document.createElement("span");badge.className="dm-unread-dot";badge.textContent=unread>9?"9+":String(unread);bottom.append(badge)}
    details.append(top,bottom);row.append(avatar,details);box.append(row);
@@ -736,6 +727,15 @@ async function paintPrivateMessages(snapshot,chatId){
   if(token!==privateChatRenderToken||privateChatId!==chatId)return;
   const x=d.data(),p=txt("p",(x.from===S.user.uid?"You: ":"Them: ")+(x.text||""));
   p.className="message-bubble"+(x.from===S.user.uid?" mine":"");box.append(p);
+  if(x.sharedPost?.postId){
+   const shared=document.createElement("article");shared.className="shared-post-message";
+   shared.append(txt("strong",x.sharedPost.author||"Shared post"));
+   if(x.sharedPost.text)shared.append(txt("p",x.sharedPost.text));
+   const firstMedia=Array.isArray(x.sharedPost.media)?x.sharedPost.media.find(item=>item.storagePath&&item.type?.startsWith("image/")):null;
+   if(firstMedia){const preview=document.createElement("img");preview.alt="Shared post preview";preview.loading="lazy";mediaUrl(firstMedia.storagePath).then(url=>preview.src=url).catch(()=>{});shared.append(preview)}
+   shared.append(safeButton("View shared post",()=>viewSharedPost(x.sharedPost.postId,box),"btn outline small"));
+   box.append(shared);
+  }
   if(x.attachment?.path||x.attachment?.externalUrl){
    const url=x.attachment.externalUrl||await mediaUrl(x.attachment.path);
    if(token!==privateChatRenderToken||privateChatId!==chatId)return;
@@ -803,6 +803,29 @@ async function send(e){
   await db().collection("chats").doc(chat(S.user.uid,to)).collection("messages").add({from:S.user.uid,to,text:t,attachment,fromName:S.user.displayName||S.user.name||"Unitary member",createdAt:stamp()});
   $("recipientUsername").value="@"+recipient.username;
   $("messageInput").value="";if($("messageAttachment"))$("messageAttachment").value="";window.UNITARY_SELECTED_GIF=null;await loadMessages();await loadConversationInbox();
+ }catch(e){error(e)}
+}
+async function sharePostPrivately(postId,postData){
+ const raw=window.prompt("Enter the recipient's Unitary username (without or with @):");
+ if(raw===null)return;
+ try{
+  const recipient=await resolveMessageRecipient(raw);
+  const post=await db().collection("posts").doc(String(postId)).get();
+  if(!post.exists)throw Error("This post is no longer available.");
+  await db().collection("chats").doc(chat(S.user.uid,recipient.uid)).collection("messages").add({
+   from:S.user.uid,to:recipient.uid,text:"",fromName:S.user.displayName||S.user.name||"Unitary member",
+   sharedPost:{postId:String(postId)},createdAt:stamp()
+  });
+  msg("Post shared privately with @"+recipient.username+".");
+  await loadConversationInbox();
+ }catch(e){error(e)}
+}
+async function viewSharedPost(postId,container){
+ try{
+  const snap=await db().collection("posts").doc(String(postId)).get();
+  if(!snap.exists)throw Error("The original post is no longer available.");
+  render(snap.id,snap.data(),container,()=>loadMessages());
+  container.scrollTop=container.scrollHeight;
  }catch(e){error(e)}
 }
 async function loadGiphy(mode="trending"){const key=window.UNITARY_GIPHY_API_KEY,box=$("giphyResults"),query=val("giphySearch");if(!key||key==="ADD_GIPHY_API_KEY_HERE"){msg("Add your GIPHY API key in config.js before searching.",true);return}box.replaceChildren(txt("p","Loading GIFs…"));try{let endpoint=mode==="search"&&query?"search":"trending",url=new URL("https://api.giphy.com/v1/gifs/"+endpoint);url.searchParams.set("api_key",key);url.searchParams.set("limit","18");url.searchParams.set("rating","g");if(endpoint==="search")url.searchParams.set("q",query);let response=await fetch(url);if(!response.ok)throw Error("GIPHY could not load GIFs. Please try again.");let data=await response.json();box.replaceChildren();if(!data.data?.length){box.append(txt("p","No GIFs found. Try another search."));return}data.data.forEach(gif=>{let image=document.createElement("img");image.src=gif.images?.fixed_width?.url||gif.images?.downsized?.url||gif.images?.original?.url;image.alt=gif.title||"GIF";image.loading="lazy";image.className="giphy-result";image.title="Select this GIF";image.onclick=()=>selectGiphyGif(gif);box.append(image)})}catch(e){box.replaceChildren(txt("p",e.message||"GIF search failed."));console.error(e)}}
