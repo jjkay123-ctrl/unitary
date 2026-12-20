@@ -43,3 +43,17 @@ The existing live website remains available at https://unitary.runs-at.dev while
 
 ### Audio sharing
 Posts and 24-hour stories support audio uploads alongside photos and videos. Audio playback is provided by the device's built-in media controls; uploads are limited to 50 MB.
+
+
+## Automated browser tests
+
+GitHub Actions runs the Playwright smoke suite on desktop Chromium and mobile Chromium. The public checks cover page loading, the PWA manifest, and the main stylesheet.
+
+Optional sign-in checks for the two dedicated test accounts are included in `tests/accounts.spec.js`. To enable them, add these four values under **GitHub repository → Settings → Secrets and variables → Actions → New repository secret**:
+
+- `UNITARY_TEST_USER_A_EMAIL`
+- `UNITARY_TEST_USER_A_PASSWORD`
+- `UNITARY_TEST_USER_B_EMAIL`
+- `UNITARY_TEST_USER_B_PASSWORD`
+
+Use dedicated test accounts only, with permission from the account owner/guardian. Enter passwords directly into GitHub's secret form; never put them in source files or send them in chat. The tests remain safely skipped until all relevant secrets are configured. Both accounts must already be registered and email-verified. The login checks only confirm that each account can enter the app; they do not yet verify messaging, posts, follows, or other cross-account features.
