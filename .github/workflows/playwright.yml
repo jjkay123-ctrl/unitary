@@ -15,6 +15,11 @@ jobs:
     name: Browser smoke tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      UNITARY_TEST_USER_A_EMAIL: johnmarkfarming671@gmail.com
+      UNITARY_TEST_USER_A_PASSWORD: ${{ secrets.UNITARY_TEST_USER_A_PASSWORD }}
+      UNITARY_TEST_USER_B_EMAIL: unitarysupport@gmail.com
+      UNITARY_TEST_USER_B_PASSWORD: ${{ secrets.UNITARY_TEST_USER_B_PASSWORD }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
