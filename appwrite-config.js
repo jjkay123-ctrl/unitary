@@ -1,8 +1,6 @@
 /* Unitary Appwrite compatibility layer — browser-safe client only. */
 (()=>{"use strict";
  const CFG={endpoint:"https://sgp.cloud.appwrite.io/v1",projectId:"6b15246600225c07055d",databaseId:"unitary_main",bucketId:"unitary_media"};
- // Public GIPHY browser API key for GIF search. Restrict/monitor it in the GIPHY dashboard.
- window.UNITARY_GIPHY_API_KEY = "3xNVfBrq7W1S2QqUkiH4YHwYXaz03ebx";
  const A=window.Appwrite;
  if(!A){window.UNITARY_APPWRITE_ERROR=new Error("Appwrite SDK did not load.");return;}
  const client=new A.Client().setEndpoint(CFG.endpoint).setProject(CFG.projectId);
@@ -220,7 +218,7 @@
  const authFn=()=>authFacade;
  authFn.Auth={Persistence:{LOCAL:"local"}};
  window.UNITARY_COMPAT={FieldValue:{serverTimestamp:()=>({[DATE]:new Date().toISOString()}),arrayUnion:(...values)=>marker("arrayUnion",values),arrayRemove:(...values)=>marker("arrayRemove",values)},Timestamp:{fromDate:d=>timestamp(d),now:()=>timestamp(new Date())}};
- window.auth=authFacade;window.db=dbFacade;window.storage={};window.UNITARY_APPWRITE={client,account,tables,storage,config:CFG};
+ window.auth=authFacade;window.db=dbFacade;window.storage={};window.UNITARY_APPWRITE={client,account,tables,storage,functions,config:CFG};
  window.UNITARY_APPWRITE_READY=true;window.UNITARY_AUTH_PERSISTENCE=Promise.resolve();
  window.UNITARY_LEGACY_SUPABASE_DISABLED=false;
  window.UNITARY_STORAGE_PROVIDER="supabase";
