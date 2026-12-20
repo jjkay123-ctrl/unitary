@@ -814,12 +814,12 @@ async function send(e){
 }
 async function sendVirtualGift(giftId){
  const gifts={
-  flower:{emoji:"🌸",label:"A flower"},
-  celebration:{emoji:"🎉",label:"Celebration"},
-  heart:{emoji:"💖",label:"A heart"},
-  teddy:{emoji:"🧸",label:"A teddy bear"},
-  star:{emoji:"⭐",label:"A star"},
-  balloon:{emoji:"🎈",label:"A balloon"}
+  flower:{id:"flower",emoji:"🌸",label:"A flower"},
+  celebration:{id:"celebration",emoji:"🎉",label:"Celebration"},
+  heart:{id:"heart",emoji:"💖",label:"A heart"},
+  teddy:{id:"teddy",emoji:"🧸",label:"A teddy bear"},
+  star:{id:"star",emoji:"⭐",label:"A star"},
+  balloon:{id:"balloon",emoji:"🎈",label:"A balloon"}
  };
  const gift=gifts[giftId],raw=val("recipientUsername");
  if(!gift)return msg("Choose a valid gift.",true);
