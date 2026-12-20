@@ -1,0 +1,82 @@
+const { test, expect } = require('@playwright/test');
+
+const accountA = {
+  email: process.env.UNITARY_TEST_USER_A_EMAIL,
+  password: process.env.UNITARY_TEST_USER_A_PASSWORD
+};
+const accountB = {
+  email: process.env.UNITARY_TEST_USER_B_EMAIL,
+  password: process.env.UNITARY_TEST_USER_B_PASSWORD
+};
+
+async function signIn(page, account) {
+  await page.goto('/');
+  await page.locator('#termsConsent').check();
+  await page.locator('#openLogin').click();
+  await page.locator('#email').fill(account.email);
+  await page.locator('#password').fill(account.password);
+  await page.locator('#submitBtn').click();
+  await expect(page.locator('#appSection')).toBeVisible({ timeout: 20000 });
+  await expect(page.locator('#username')).toHaveValue(/.+/, { timeout: 15000 });
+}
+
+test('two accounts can interact with a post and share it in private chat', async ({ browser }) => {
+  test.skip(
+    !accountA.email || !accountA.password || !accountB.email || !accountB.password,
+    'Configure both Unitary test account emails and passwords in GitHub Actions secrets.'
+  );
+
+  const contextA = await browser.newContext();
+  const contextB = await browser.newContext();
+  const pageA = await contextA.newPage();
+  const pageB = await contextB.newPage();
+
+  try {
+    await Promise.all([signIn(pageA, accountA), signIn(pageB, accountB)]);
+    const usernameB = await pageB.locator('#username').inputValue();
+
+    const postText = 'Automated two-account test post ' + Date.now();
+    const commentText = 'Automated comment ' + Date.now();
+
+    await pageA.locator('[data-section="profile"]').first().click();
+    await pageA.locator('#postText').fill(postText);
+    await pageA.locator('#createPostForm button[type="submit"]').click();
+    await expect(pageA.locator('#dashboardStatus')).toContainText('Post published', { timeout: 15000 });
+
+    await pageA.locator('[data-section="home"]').first().click();
+    await expect(pageA.locator('#feedContainer')).toContainText(postText, { timeout: 15000 });
+
+    await pageB.locator('[data-section="home"]').first().click();
+    await pageB.locator('#refreshFeed').click();
+    const postB = pageB.locator('#feedContainer article.post').filter({ hasText: postText }).first();
+    await expect(postB).toBeVisible({ timeout: 15000 });
+
+    await postB.locator('button[aria-label="Thumbs up"]').click();
+    await expect(postB.locator('button[aria-label="Thumbs up"]')).toHaveAttribute('aria-pressed', 'true', { timeout: 10000 });
+    await postB.locator('input[placeholder="Write a comment…"]').fill(commentText);
+    await postB.getByRole('button', { name: 'Comment' }).click();
+    await expect(postB).toContainText(commentText);
+
+    await pageA.locator('#refreshFeed').click();
+    const postA = pageA.locator('#feedContainer article.post').filter({ hasText: postText }).first();
+    await expect(postA).toBeVisible();
+    await expect(postA.locator('button[aria-label="Thumbs up"]')).toHaveAttribute('aria-pressed', 'true', { timeout: 10000 });
+    await expect(postA).toContainText(commentText);
+
+    const dialogPromise = pageA.waitForEvent('dialog');
+    await postA.getByRole('button', { name: 'Share privately' }).click();
+    const dialog = await dialogPromise;
+    await dialog.accept(usernameB);
+    await expect(pageA.locator('#dashboardStatus')).toContainText('Post shared privately', { timeout: 15000 });
+
+    await pageB.locator('[data-section="messages"]').first().click();
+    await expect(pageB.locator('#conversationInbox')).toContainText('Shared a post', { timeout: 15000 });
+    await pageB.locator('#conversationInbox .dm-inbox-row').first().click();
+    await expect(pageB.locator('#messagesContainer')).toContainText(postText, { timeout: 15000 });
+    await pageB.getByRole('button', { name: 'View shared post' }).click();
+    await expect(pageB.locator('#messagesContainer')).toContainText(commentText, { timeout: 10000 });
+  } finally {
+    await contextA.close();
+    await contextB.close();
+  }
+});
