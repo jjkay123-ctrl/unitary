@@ -15,14 +15,11 @@ module.exports = defineConfig({
   projects: [
     {
       name: 'chromium',
-      use: { ...devices['Desktop Chrome'] }
+      use: { ...devices['Desktop Chrome'], browserName: 'chromium' }
     },
     {
       name: 'mobile-chromium',
-      use: {
-        ...devices['Pixel 7'],
-        defaultBrowserType: 'chromium'
-      }
+      use: { ...devices['Pixel 7'], browserName: 'chromium' }
     }
   ],
   webServer: {
