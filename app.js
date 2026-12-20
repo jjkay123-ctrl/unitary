@@ -812,6 +812,18 @@ async function send(e){
   $("messageInput").value="";if($("messageAttachment"))$("messageAttachment").value="";window.UNITARY_SELECTED_GIF=null;await loadMessages();await loadConversationInbox();
  }catch(e){error(e)}
 }
+function filterVirtualGifts(){
+ const query=val("giftSearch").trim().toLowerCase();
+ const buttons=[...document.querySelectorAll("#giftPicker [data-gift]")];
+ let visible=0;
+ buttons.forEach(button=>{
+  const match=button.textContent.toLowerCase().includes(query)||button.dataset.gift.toLowerCase().includes(query);
+  button.hidden=!match;
+  if(match)visible++;
+ });
+ const empty=$("giftSearchEmpty");
+ if(empty){empty.classList.toggle("hidden",visible>0);empty.textContent=query?"No gifts match that search. Try another word.":"No gifts are available right now."}
+}
 async function sendVirtualGift(giftId){
  const gifts={
   flower:{id:"flower",emoji:"🌸",label:"A flower"},
@@ -1238,4 +1250,4 @@ async function setupAutomaticUpdates(){
  }catch(error){console.warn("Unitary automatic updates are unavailable in this browser:",error)}
 }
 async function start(){$("year").textContent=new Date().getFullYear();setTimeout(()=>{$("unitarySplash")?.classList.add("splash-hidden")},2400);try{theme(localStorage.getItem("unitary_theme")||"light")}catch(e){theme("light")}events();setupAutomaticUpdates();$("googleAuthBtn").disabled=true;$("googleAuthBtn").textContent="Google sign-in coming soon";mode("login");if(!window.UNITARY_APPWRITE_READY||!window.auth||!window.db||!window.storage){page("publicHome");console.error("Appwrite setup error",window.UNITARY_APPWRITE_ERROR);return}try{if(window.UNITARY_AUTH_PERSISTENCE)await window.UNITARY_AUTH_PERSISTENCE}catch(e){console.error(e)}const verifyParams=new URLSearchParams(location.search),verifyUserId=verifyParams.get("userId"),verifySecret=verifyParams.get("secret");if(verifyUserId&&verifySecret){page("authSection");mode("login");if(verifyParams.get("recovery")==="1"){recoveryData={userId:verifyUserId,secret:verifySecret};$("authForm").classList.add("hidden");$("googleAuthBtn").classList.add("hidden");$("resetPasswordBtn").classList.add("hidden");$("recoveryForm").classList.remove("hidden");$("authHeading").textContent="Choose a new password";msg("Enter and confirm your new password below.");}else{try{await window.UNITARY_APPWRITE.account.updateEmailVerification({userId:verifyUserId,secret:verifySecret});msg("Your email address has been verified. You can now log in.");}catch(verifyError){msg("Email verification could not be completed. Please log in and request a new verification email.",true);}}history.replaceState({},document.title,location.pathname);}try{const redirectResult=await auth().getRedirectResult();if(redirectResult?.user)await ensureGoogleProfile(redirectResult.user)}catch(e){error(e)}auth().onAuthStateChanged(async u=>{S.user=u||null;$("logoutBtn").classList.toggle("hidden",!u);if(!u){if(privateChatUnsub){privateChatUnsub();privateChatUnsub=null;privateChatId=null;privateChatRenderToken++}if(incomingUnsub){incomingUnsub();incomingUnsub=null}if(groupUnsub){groupUnsub();groupUnsub=null}cleanupCall(true);page("publicHome");return}page("appSection");try{await ensureGoogleProfile(u)}catch(profileError){error(profileError)}nav("home");listenIncomingCalls();await profile()})}
-if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",()=>{$("addFollowerBtn")?.addEventListener("click",addFollowerByUsername);$("openGiftPicker")?.addEventListener("click",()=>$("giftPicker")?.classList.toggle("hidden"));$("giftPicker")?.addEventListener("click",event=>{const button=event.target.closest("[data-gift]");if(button)sendVirtualGift(button.dataset.gift)});start()});else{$("addFollowerBtn")?.addEventListener("click",addFollowerByUsername);$("openGiftPicker")?.addEventListener("click",()=>$("giftPicker")?.classList.toggle("hidden"));$("giftPicker")?.addEventListener("click",event=>{const button=event.target.closest("[data-gift]");if(button)sendVirtualGift(button.dataset.gift)});start()}})();
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",()=>{$("addFollowerBtn")?.addEventListener("click",addFollowerByUsername);$("openGiftPicker")?.addEventListener("click",()=>$("giftPicker")?.classList.toggle("hidden"));$("giftPicker")?.addEventListener("click",event=>{const button=event.target.closest("[data-gift]");if(button)sendVirtualGift(button.dataset.gift)});$("giftSearch")?.addEventListener("input",filterVirtualGifts);start()});else{$("addFollowerBtn")?.addEventListener("click",addFollowerByUsername);$("openGiftPicker")?.addEventListener("click",()=>$("giftPicker")?.classList.toggle("hidden"));$("giftPicker")?.addEventListener("click",event=>{const button=event.target.closest("[data-gift]");if(button)sendVirtualGift(button.dataset.gift)});$("giftSearch")?.addEventListener("input",filterVirtualGifts);start()}})();
