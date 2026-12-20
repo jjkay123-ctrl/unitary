@@ -20,15 +20,14 @@ async function signIn(page, account) {
   await expect(page.locator('#username')).toHaveValue(/.+/, { timeout: 15000 });
 }
 
-test('two accounts can interact with a post and share it in private chat', async ({ browser }) => {
+test('two accounts can interact with a post and share it in private chat', async ({ browser, page }) => {
   test.skip(
     !accountA.email || !accountA.password || !accountB.email || !accountB.password,
     'Configure both Unitary test account emails and passwords in GitHub Actions secrets.'
   );
 
-  const contextA = await browser.newContext();
   const contextB = await browser.newContext();
-  const pageA = await contextA.newPage();
+  const pageA = page;
   const pageB = await contextB.newPage();
 
   try {
@@ -79,7 +78,6 @@ test('two accounts can interact with a post and share it in private chat', async
     await pageB.getByRole('button', { name: 'View shared post' }).click();
     await expect(pageB.locator('#messagesContainer')).toContainText(commentText, { timeout: 10000 });
   } finally {
-    await contextA.close();
     await contextB.close();
   }
 });
