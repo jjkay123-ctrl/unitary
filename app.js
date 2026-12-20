@@ -659,6 +659,7 @@ function messageTime(value){
 }
 function messagePreview(data){
  if(data.text)return String(data.text).trim().slice(0,90);
+ if(data.gift?.id)return (data.gift.emoji||"🎁")+" "+(data.gift.label||"Gift");
  if(data.attachment?.type==="image/gif")return "GIF";
  if(data.attachment)return "Attachment";
  return "Message";
@@ -736,6 +737,12 @@ async function paintPrivateMessages(snapshot,chatId){
    shared.append(safeButton("View shared post",()=>viewSharedPost(x.sharedPost.postId,box),"btn outline small"));
    box.append(shared);
   }
+  if(x.gift?.id){
+   const gift=document.createElement("article");gift.className="chat-gift-card";
+   gift.append(txt("span",x.gift.emoji||"🎁"),txt("strong",x.gift.label||"A gift"));
+   gift.append(txt("small",x.from===S.user.uid?"You sent a gift":"Sent you a gift"));
+   box.append(gift);
+  }
   if(x.attachment?.path||x.attachment?.externalUrl){
    const url=x.attachment.externalUrl||await mediaUrl(x.attachment.path);
    if(token!==privateChatRenderToken||privateChatId!==chatId)return;
@@ -803,6 +810,28 @@ async function send(e){
   await db().collection("chats").doc(chat(S.user.uid,to)).collection("messages").add({from:S.user.uid,to,text:t,attachment,fromName:S.user.displayName||S.user.name||"Unitary member",createdAt:stamp()});
   $("recipientUsername").value="@"+recipient.username;
   $("messageInput").value="";if($("messageAttachment"))$("messageAttachment").value="";window.UNITARY_SELECTED_GIF=null;await loadMessages();await loadConversationInbox();
+ }catch(e){error(e)}
+}
+async function sendVirtualGift(giftId){
+ const gifts={
+  flower:{emoji:"🌸",label:"A flower"},
+  celebration:{emoji:"🎉",label:"Celebration"},
+  heart:{emoji:"💖",label:"A heart"},
+  teddy:{emoji:"🧸",label:"A teddy bear"},
+  star:{emoji:"⭐",label:"A star"},
+  balloon:{emoji:"🎈",label:"A balloon"}
+ };
+ const gift=gifts[giftId],raw=val("recipientUsername");
+ if(!gift)return msg("Choose a valid gift.",true);
+ if(!raw)return msg("Open a conversation before sending a gift.",true);
+ try{
+  const recipient=await resolveMessageRecipient(raw);
+  await db().collection("chats").doc(chat(S.user.uid,recipient.uid)).collection("messages").add({
+   from:S.user.uid,to:recipient.uid,text:"",gift,fromName:S.user.displayName||S.user.name||"Unitary member",createdAt:stamp()
+  });
+  $("giftPicker")?.classList.add("hidden");
+  await loadMessages();await loadConversationInbox();
+  msg("Gift sent to @"+recipient.username+".");
  }catch(e){error(e)}
 }
 async function sharePostPrivately(postId,postData){
@@ -1209,4 +1238,4 @@ async function setupAutomaticUpdates(){
  }catch(error){console.warn("Unitary automatic updates are unavailable in this browser:",error)}
 }
 async function start(){$("year").textContent=new Date().getFullYear();setTimeout(()=>{$("unitarySplash")?.classList.add("splash-hidden")},2400);try{theme(localStorage.getItem("unitary_theme")||"light")}catch(e){theme("light")}events();setupAutomaticUpdates();$("googleAuthBtn").disabled=true;$("googleAuthBtn").textContent="Google sign-in coming soon";mode("login");if(!window.UNITARY_APPWRITE_READY||!window.auth||!window.db||!window.storage){page("publicHome");console.error("Appwrite setup error",window.UNITARY_APPWRITE_ERROR);return}try{if(window.UNITARY_AUTH_PERSISTENCE)await window.UNITARY_AUTH_PERSISTENCE}catch(e){console.error(e)}const verifyParams=new URLSearchParams(location.search),verifyUserId=verifyParams.get("userId"),verifySecret=verifyParams.get("secret");if(verifyUserId&&verifySecret){page("authSection");mode("login");if(verifyParams.get("recovery")==="1"){recoveryData={userId:verifyUserId,secret:verifySecret};$("authForm").classList.add("hidden");$("googleAuthBtn").classList.add("hidden");$("resetPasswordBtn").classList.add("hidden");$("recoveryForm").classList.remove("hidden");$("authHeading").textContent="Choose a new password";msg("Enter and confirm your new password below.");}else{try{await window.UNITARY_APPWRITE.account.updateEmailVerification({userId:verifyUserId,secret:verifySecret});msg("Your email address has been verified. You can now log in.");}catch(verifyError){msg("Email verification could not be completed. Please log in and request a new verification email.",true);}}history.replaceState({},document.title,location.pathname);}try{const redirectResult=await auth().getRedirectResult();if(redirectResult?.user)await ensureGoogleProfile(redirectResult.user)}catch(e){error(e)}auth().onAuthStateChanged(async u=>{S.user=u||null;$("logoutBtn").classList.toggle("hidden",!u);if(!u){if(privateChatUnsub){privateChatUnsub();privateChatUnsub=null;privateChatId=null;privateChatRenderToken++}if(incomingUnsub){incomingUnsub();incomingUnsub=null}if(groupUnsub){groupUnsub();groupUnsub=null}cleanupCall(true);page("publicHome");return}page("appSection");try{await ensureGoogleProfile(u)}catch(profileError){error(profileError)}nav("home");listenIncomingCalls();await profile()})}
-if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",()=>{$("addFollowerBtn")?.addEventListener("click",addFollowerByUsername);start()});else{$("addFollowerBtn")?.addEventListener("click",addFollowerByUsername);start()}})();
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",()=>{$("addFollowerBtn")?.addEventListener("click",addFollowerByUsername);$("openGiftPicker")?.addEventListener("click",()=>$("giftPicker")?.classList.toggle("hidden"));$("giftPicker")?.addEventListener("click",event=>{const button=event.target.closest("[data-gift]");if(button)sendVirtualGift(button.dataset.gift)});start()});else{$("addFollowerBtn")?.addEventListener("click",addFollowerByUsername);$("openGiftPicker")?.addEventListener("click",()=>$("giftPicker")?.classList.toggle("hidden"));$("giftPicker")?.addEventListener("click",event=>{const button=event.target.closest("[data-gift]");if(button)sendVirtualGift(button.dataset.gift)});start()}})();
