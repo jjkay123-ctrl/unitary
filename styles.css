@@ -608,7 +608,7 @@ input::placeholder,textarea::placeholder{color:#a99aba}
 
 
 /* Unitary mobile social-app redesign: apply in browser and installed PWA */
-@media (max-width:760px){
+@media (max-width:900px){
   html,body{width:100%;min-height:100%;margin:0;background:#10091a;color:#f8f4ff;overscroll-behavior-y:contain}
   body{padding-bottom:0}
   .topbar{position:sticky;top:0;z-index:120;height:58px;min-height:58px;padding:0 14px;background:rgba(15,8,25,.97);border:0;border-bottom:1px solid rgba(255,255,255,.09);box-shadow:none;backdrop-filter:blur(18px)}
