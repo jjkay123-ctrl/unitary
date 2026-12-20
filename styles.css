@@ -676,3 +676,46 @@ input::placeholder,textarea::placeholder{color:#a99aba}
   .main-column [data-section-panel="home"]>.heading{padding-left:12px;padding-right:12px}
   .home-stories{gap:10px}
 }
+
+/* Mobile composer overflow fix: keep attachments and Send inside the viewport. */
+@media (max-width: 760px) {
+  .message-compose {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+  .message-compose > * {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+  .message-compose .chat-attachment-picker {
+    display: block;
+    flex: 0 1 auto;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+  .message-compose .chat-attachment-picker input[type="file"] {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+  .message-compose > button {
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+  #messageAttachment {
+    min-width: 0;
+    max-width: 100%;
+  }
+}
