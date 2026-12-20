@@ -60,7 +60,8 @@ test('two accounts can interact with a post and share it in private chat', async
     await pageA.locator('#refreshFeed').click();
     const postA = pageA.locator('#feedContainer article.post').filter({ hasText: postText }).first();
     await expect(postA).toBeVisible();
-    await expect(postA.locator('button[aria-label="Thumbs up"]')).toHaveAttribute('aria-pressed', 'true', { timeout: 10000 });
+    // Account A should see the updated like count, but its own like state remains false because Account B liked the post.
+    await expect(postA.locator('button[aria-label="Thumbs up"]')).toContainText('(1)', { timeout: 10000 });
     await expect(postA).toContainText(commentText);
 
     const dialogPromise = pageA.waitForEvent('dialog');
