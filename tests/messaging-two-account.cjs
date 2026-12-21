@@ -21,22 +21,28 @@ for (const [label, account] of [["A", A], ["B", B]]) {
 const unique = `Unitary two-account check ${new Date().toISOString()} `;
 const messageAtoB = unique + "A-to-B";
 const messageBtoA = unique + "B-to-A";
+let phase = "starting browser";
 
-async function signIn(page, account) {
+async function signIn(page, account, label) {
+  phase = `Account ${label}: open site and accept terms`;
   await page.goto(BASE_URL, { waitUntil: "domcontentloaded" });
-  await page.locator("#termsConsent").check({ force: true }).catch(() => {});
-  await page.locator("#openLogin").click().catch(() => {});
+  await page.locator("#termsConsent").check({ force: true });
+  await page.locator("#openLogin").click();
+  phase = `Account ${label}: wait for login form`;
   await page.locator("#authSection").waitFor({ state: "visible", timeout: 20000 });
-  await page.locator("#loginTab").click().catch(() => {});
+  await page.locator("#loginTab").click();
   await page.locator("#email").fill(account.email);
   await page.locator("#password").fill(account.password);
+  phase = `Account ${label}: submit login and wait for app`;
   await page.locator("#submitBtn").click();
   await page.locator("#appSection").waitFor({ state: "visible", timeout: 30000 });
+  phase = `Account ${label}: open messages`;
   await page.locator('[data-section="messages"]').click();
   await page.locator("#messageInboxPanel").waitFor({ state: "visible", timeout: 15000 });
 }
 
 async function openChat(page, username) {
+  phase = `Open chat with @${username}`;
   await page.locator("#newMessageBtn").click();
   await page.locator("#recipientUsername").fill("@" + username.replace(/^@/, ""));
   await page.locator("#loadMessagesBtn").click();
@@ -45,12 +51,14 @@ async function openChat(page, username) {
 }
 
 async function sendMessage(page, text) {
+  phase = "Send message";
   await page.locator("#messageInput").fill(text);
-  await page.locator("#messageForm button[type='submit'], #messageForm button.dm-send-button").click();
+  await page.locator("#messageForm button[type='submit']").click();
   await page.locator("#messagesContainer").getByText(text, { exact: true }).waitFor({ state: "visible", timeout: 20000 });
 }
 
 async function logout(page) {
+  phase = "Log out";
   await page.locator("#logoutBtn").click();
   await page.locator("#publicHome").waitFor({ state: "visible", timeout: 15000 });
 }
@@ -60,27 +68,29 @@ async function logout(page) {
   const context = await browser.newContext();
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
-  page.on("pageerror", () => {}); // Do not print page data or credentials to CI logs.
 
   try {
-    await signIn(page, A);
+    await signIn(page, A, "A");
     await openChat(page, B.username);
     await sendMessage(page, messageAtoB);
     await logout(page);
 
-    await signIn(page, B);
+    await signIn(page, B, "B");
     await openChat(page, A.username);
+    phase = "Verify Account B received Account A's message";
     await page.locator("#messagesContainer").getByText(messageAtoB, { exact: true }).waitFor({ state: "visible", timeout: 20000 });
     await sendMessage(page, messageBtoA);
     await logout(page);
 
-    await signIn(page, A);
+    await signIn(page, A, "A");
     await openChat(page, B.username);
+    phase = "Verify Account A received Account B's reply";
     await page.locator("#messagesContainer").getByText(messageBtoA, { exact: true }).waitFor({ state: "visible", timeout: 20000 });
 
     console.log("PASS: Account A sent a message received by B; Account B replied and A received the reply.");
   } catch (error) {
-    console.error("FAIL: Two-account messaging test did not complete. Check account secrets, usernames, and the application status. No credentials were printed.");
+    console.error(`FAIL during "${phase}": ${error?.name || "Error"}: ${error?.message || "Unknown error"}`);
+    console.error("Credentials were not printed. Check the named step and the corresponding app status.");
     process.exitCode = 1;
   } finally {
     await context.close();
