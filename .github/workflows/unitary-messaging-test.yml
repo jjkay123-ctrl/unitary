@@ -2,9 +2,18 @@ name: Unitary two-account messaging test
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "0 */6 * * *"
+  push:
+    branches:
+      - main
 
 permissions:
   contents: read
+
+concurrency:
+  group: unitary-two-account-messaging
+  cancel-in-progress: false
 
 jobs:
   messaging:
