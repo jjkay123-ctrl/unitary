@@ -71,15 +71,29 @@ async function sendMessage(page, text) {
       && getComputedStyle(input).visibility !== "hidden"
       && input.getClientRects().length > 0;
   }, { timeout: 10000 }).catch(async () => {
-    const state = await page.locator("#messageInput").evaluate((input) => ({
-      panelClass: document.querySelector("#messageConversationPanel")?.className,
-      formClass: input.closest("form")?.className,
-      ancestors: [input.parentElement, input.parentElement?.parentElement, input.parentElement?.parentElement?.parentElement]
-        .map(el => el && ({ tag: el.tagName, id: el.id, className: el.className, display: getComputedStyle(el).display, visibility: getComputedStyle(el).visibility })),
-      display: getComputedStyle(input).display,
-      visibility: getComputedStyle(input).visibility,
-      rects: input.getClientRects().length
-    }));
+    const state = await page.locator("#messageInput").evaluate((input) => {
+      const describe = (el) => {
+        const style = getComputedStyle(el);
+        const rect = el.getBoundingClientRect();
+        return {
+          tag: el.tagName, id: el.id, className: typeof el.className === "string" ? el.className : "",
+          display: style.display, visibility: style.visibility, opacity: style.opacity,
+          position: style.position, width: style.width, height: style.height,
+          offsetWidth: el.offsetWidth, offsetHeight: el.offsetHeight,
+          rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
+          rectCount: el.getClientRects().length, hidden: el.hidden,
+          ariaHidden: el.getAttribute("aria-hidden")
+        };
+      };
+      const ancestors = [];
+      for (let el = input; el; el = el.parentElement) ancestors.push(describe(el));
+      return {
+        panelClass: document.querySelector("#messageConversationPanel")?.className,
+        inputOuterHTML: input.outerHTML,
+        inputConnected: input.isConnected,
+        ancestors
+      };
+    });
     console.error("Composer visibility diagnostic:", JSON.stringify(state));
     throw new Error("Message composer did not become visible.");
   });
