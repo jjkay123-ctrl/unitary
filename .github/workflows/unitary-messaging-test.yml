@@ -30,8 +30,6 @@ jobs:
         run: |
           npm install --no-save playwright
           npx playwright install --with-deps chromium
-          npm install --no-save playwright
-          npx playwright install --with-deps chromium
       - name: Test two-way messaging
         env:
           UNITARY_BASE_URL: https://unitary.runs-at.dev/
