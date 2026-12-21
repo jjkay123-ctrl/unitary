@@ -48,9 +48,9 @@ async function signIn(page, account, label) {
 async function openChat(page, username) {
   phase = `Open chat with @${username}`;
   await page.locator("#newMessageBtn").click();
+  await page.locator("#messageConversationPanel").waitFor({ state: "visible", timeout: 10000 });
   await page.locator("#recipientUsername").fill("@" + username.replace(/^@/, ""));
   await page.locator("#loadMessagesBtn").click();
-  await page.locator("#messageConversationPanel").waitFor({ state: "visible", timeout: 10000 });
   await page.waitForFunction((expected) => {
     const handle = document.querySelector("#chatHeaderHandle");
     const messages = document.querySelector("#messagesContainer");
