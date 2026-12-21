@@ -130,8 +130,8 @@ async function logout(page) {
   page.setDefaultTimeout(15000);
   const browserErrors = [];
   const redact = value => String(value || "")
-    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi, "[email]")
-    .replace(/https?:\\/\\/[^\\s"'<>]+/g, url => url.split("?")[0]);
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[email]")
+    .replace(/https?:\/\/[^\s"'<>]+/g, url => url.split("?")[0]);
   page.on("pageerror", error => {
     browserErrors.push(redact(error?.message || error));
   });
