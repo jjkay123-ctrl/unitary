@@ -39,7 +39,22 @@ async function signIn(page, account, label) {
   await page.locator("#password").fill(account.password);
   phase = `Account ${label}: submit login and wait for app`;
   await page.locator("#submitBtn").click();
-  await page.locator("#appSection").waitFor({ state: "visible", timeout: 30000 });
+  try {
+    await page.locator("#appSection").waitFor({ state: "visible", timeout: 30000 });
+  } catch (error) {
+    const diagnostics = await page.evaluate(() => ({
+      url: location.origin + location.pathname,
+      authStatus: document.querySelector("#authStatus")?.textContent?.trim() || "",
+      dashboardStatus: document.querySelector("#dashboardStatus")?.textContent?.trim() || "",
+      authSectionClass: document.querySelector("#authSection")?.className || "",
+      appSectionClass: document.querySelector("#appSection")?.className || "",
+      submitButtonText: document.querySelector("#submitBtn")?.textContent?.trim() || ""
+    }));
+    console.error("Safe login diagnostics:", JSON.stringify(diagnostics));
+    throw new Error("Login did not reach the app screen. Visible status: " +
+      (diagnostics.authStatus || diagnostics.dashboardStatus || "none") +
+      ". Original error: " + error.message);
+  }
   phase = `Account ${label}: open messages`;
   await page.locator('.sidebar .nav-item[data-section="messages"]').click();
   await page.locator("#messageInboxPanel").waitFor({ state: "visible", timeout: 15000 });
@@ -113,6 +128,16 @@ async function logout(page) {
   const context = await browser.newContext();
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
+  const browserErrors = [];
+  const redact = value => String(value || "")
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi, "[email]")
+    .replace(/https?:\\/\\/[^\\s"'<>]+/g, url => url.split("?")[0]);
+  page.on("pageerror", error => {
+    browserErrors.push(redact(error?.message || error));
+  });
+  page.on("console", message => {
+    if (message.type() === "error") browserErrors.push(redact(message.text()));
+  });
 
   try {
     await signIn(page, A, "A");
@@ -135,6 +160,7 @@ async function logout(page) {
     console.log("PASS: Account A sent a message received by B; Account B replied and A received the reply.");
   } catch (error) {
     console.error(`FAIL during "${phase}": ${error?.name || "Error"}: ${error?.message || "Unknown error"}`);
+    console.error("Browser errors (redacted):", JSON.stringify(browserErrors.slice(-12)));
     console.error("Credentials were not printed. Check the named step and the corresponding app status.");
     process.exitCode = 1;
   } finally {
