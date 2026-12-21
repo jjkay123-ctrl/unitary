@@ -61,6 +61,28 @@ async function openChat(page, username) {
 
 async function sendMessage(page, text) {
   phase = "Send message";
+  const composer = page.locator("#messageForm");
+  await composer.waitFor({ state: "attached" });
+  await page.waitForFunction(() => {
+    const input = document.querySelector("#messageInput");
+    const panel = document.querySelector("#messageConversationPanel");
+    return !!input && !!panel && !panel.classList.contains("hidden")
+      && getComputedStyle(input).display !== "none"
+      && getComputedStyle(input).visibility !== "hidden"
+      && input.getClientRects().length > 0;
+  }, { timeout: 10000 }).catch(async () => {
+    const state = await page.locator("#messageInput").evaluate((input) => ({
+      panelClass: document.querySelector("#messageConversationPanel")?.className,
+      formClass: input.closest("form")?.className,
+      ancestors: [input.parentElement, input.parentElement?.parentElement, input.parentElement?.parentElement?.parentElement]
+        .map(el => el && ({ tag: el.tagName, id: el.id, className: el.className, display: getComputedStyle(el).display, visibility: getComputedStyle(el).visibility })),
+      display: getComputedStyle(input).display,
+      visibility: getComputedStyle(input).visibility,
+      rects: input.getClientRects().length
+    }));
+    console.error("Composer visibility diagnostic:", JSON.stringify(state));
+    throw new Error("Message composer did not become visible.");
+  });
   await page.locator("#messageInput").fill(text);
   await page.locator("#messageForm button[type='submit']").click();
   await page.locator("#messagesContainer").getByText(text, { exact: true }).waitFor({ state: "visible", timeout: 20000 });
