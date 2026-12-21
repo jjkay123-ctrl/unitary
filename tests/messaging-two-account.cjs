@@ -41,7 +41,7 @@ async function signIn(page, account, label) {
   await page.locator("#submitBtn").click();
   await page.locator("#appSection").waitFor({ state: "visible", timeout: 30000 });
   phase = `Account ${label}: open messages`;
-  await page.locator('[data-section="messages"]').click();
+  await page.locator('.sidebar .nav-item[data-section="messages"]').click();
   await page.locator("#messageInboxPanel").waitFor({ state: "visible", timeout: 15000 });
 }
 
