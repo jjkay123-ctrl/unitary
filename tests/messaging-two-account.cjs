@@ -26,7 +26,9 @@ let phase = "starting browser";
 async function signIn(page, account, label) {
   phase = `Account ${label}: open site and accept terms`;
   await page.goto(BASE_URL, { waitUntil: "domcontentloaded" });
-  await page.locator("#termsConsent").check({ force: true });
+  await page.locator("#termsConsent").evaluate((el) => { el.checked = true; el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true })); });
+  await page.locator("#openLogin").waitFor({ state: "visible" });
+  await page.waitForFunction(() => !document.querySelector("#openLogin")?.disabled);
   await page.locator("#openLogin").click();
   phase = `Account ${label}: wait for login form`;
   await page.locator("#authSection").waitFor({ state: "visible", timeout: 20000 });
