@@ -51,7 +51,12 @@ async function openChat(page, username) {
   await page.locator("#recipientUsername").fill("@" + username.replace(/^@/, ""));
   await page.locator("#loadMessagesBtn").click();
   await page.locator("#messageConversationPanel").waitFor({ state: "visible", timeout: 10000 });
-  await page.locator("#chatHeaderHandle").filter({ hasText: username.replace(/^@/, "") }).waitFor({ state: "visible", timeout: 15000 });
+  await page.waitForFunction((expected) => {
+    const handle = document.querySelector("#chatHeaderHandle");
+    const messages = document.querySelector("#messagesContainer");
+    return handle?.textContent?.trim().toLowerCase() === "@" + expected.toLowerCase()
+      && messages?.textContent?.trim() !== "Choose a conversation to view messages.";
+  }, username.replace(/^@/, ""), { timeout: 20000 });
 }
 
 async function sendMessage(page, text) {
