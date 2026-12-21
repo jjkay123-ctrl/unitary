@@ -28,7 +28,8 @@ jobs:
           node-version: 20
       - name: Install Playwright
         run: |
-          npm init -y
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
           npm install --no-save playwright
           npx playwright install --with-deps chromium
       - name: Test two-way messaging
