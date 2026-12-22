@@ -55,6 +55,29 @@ body::after{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;opa
 #unitary-cosmic-motion{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;opacity:.9}
 @media(prefers-reduced-motion:reduce){body::before,body::after{animation:none!important}#unitary-cosmic-motion{display:none}}
 
+/* Use the supplied Unitary artwork as the full-page background. */
+html,
+body{
+ min-height:100%;
+ background:#090511;
+}
+body::before{
+ content:"";
+ position:fixed;
+ inset:0;
+ z-index:-3;
+ pointer-events:none;
+ background:
+  linear-gradient(rgba(9,5,17,.22),rgba(9,5,17,.42)),
+  url("./unitary-cosmic-background.png") center center / cover no-repeat;
+ opacity:.96;
+ animation:none;
+ transform:none;
+}
+body::after{
+ opacity:.24;
+}
+
 </style>
 </head>
 <body>
