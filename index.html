@@ -37,6 +37,24 @@ body>*{position:relative;z-index:1}
 @keyframes unitaryNebulaDrift{0%{background-position:0% 20%;transform:scale(1)}50%{background-position:55% 65%;transform:scale(1.045)}100%{background-position:100% 35%;transform:scale(1.015)}}
 @keyframes unitaryStarDrift{from{background-position:0 0}to{background-position:360px 300px}}
 @media(prefers-reduced-motion:reduce){body::before,body::after{animation:none}}
+
+/* Unitary live cosmic scene: layered motion over the existing page background */
+html,body{min-height:100%;background:#090511}
+body{position:relative;isolation:isolate}
+body::before{content:"";position:fixed;inset:-3%;z-index:-3;pointer-events:none;background:
+ radial-gradient(ellipse at 50% 8%,rgba(171,64,255,.25),transparent 38%),
+ radial-gradient(ellipse at 8% 78%,rgba(107,24,220,.22),transparent 42%),
+ radial-gradient(ellipse at 92% 55%,rgba(219,65,255,.13),transparent 36%);
+ animation:unitary-nebula-drift 34s ease-in-out infinite alternate}
+body::after{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;opacity:.48;background:
+ linear-gradient(112deg,transparent 35%,rgba(193,115,255,.10) 48%,transparent 59%),
+ radial-gradient(ellipse at 50% 100%,rgba(148,55,255,.16),transparent 48%);
+ background-size:220% 180%,100% 100%;animation:unitary-lightflow 22s ease-in-out infinite alternate}
+@keyframes unitary-nebula-drift{0%{transform:translate3d(-1.5%,.5%,0) scale(1)}100%{transform:translate3d(1.5%,-1%,0) scale(1.07)}}
+@keyframes unitary-lightflow{0%{background-position:0% 50%,50% 50%}100%{background-position:100% 50%,50% 50%}}
+#unitary-cosmic-motion{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;opacity:.9}
+@media(prefers-reduced-motion:reduce){body::before,body::after{animation:none!important}#unitary-cosmic-motion{display:none}}
+
 </style>
 </head>
 <body>
@@ -177,5 +195,26 @@ async function enter(u){user=u;$("authView").classList.add("hidden");$("appView"
 function leave(){$("authView").classList.remove("hidden");$("appView").classList.add("hidden");$("signOut").classList.add("hidden");$("headerUser").textContent="";user=null;profile=null}
 supabase.auth.onAuthStateChange((event,session)=>{if(event==="PASSWORD_RECOVERY"){message("authStatus","Enter your new password in the password field, then submit sign-in is not enough; use the recovery flow from your email link.")}if(!session)leave();else if(!user||user.id!==session.user.id)enter(session.user).catch(e=>message("authStatus",e.message,true))});
 const {data:{session}}=await supabase.auth.getSession();if(session)await enter(session.user).catch(e=>message("authStatus",e.message,true));
+</script>
+
+<script id="unitary-cosmic-motion-script">
+(()=>{if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ const c=document.createElement('canvas');c.id='unitary-cosmic-motion';c.setAttribute('aria-hidden','true');
+ const mount=()=>{if(!document.body||document.getElementById(c.id))return;document.body.prepend(c);};
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
+ const ctx=c.getContext('2d');let w=0,h=0,dpr=1,stars=[],raf=0;
+ const resize=()=>{dpr=Math.min(window.devicePixelRatio||1,2);w=innerWidth;h=innerHeight;c.width=Math.round(w*dpr);c.height=Math.round(h*dpr);c.style.width=w+'px';c.style.height=h+'px';ctx.setTransform(dpr,0,0,dpr,0,0);
+ stars=Array.from({length:Math.min(150,Math.max(65,Math.floor(w*h/9500)))},()=>({x:Math.random()*w,y:Math.random()*h,r:.35+Math.random()*1.35,a:.2+Math.random()*.65,p:Math.random()*Math.PI*2,v:.08+Math.random()*.28}));
+ };
+ let last=0,comet={x:-100,y:0,active:false,next:0};
+ const draw=(t)=>{raf=requestAnimationFrame(draw);if(t-last<32)return;last=t;ctx.clearRect(0,0,w,h);
+ for(const q of stars){q.y-=q.v*.22;q.x+=Math.sin(t*.00018+q.p)*.12;if(q.y<0)q.y=h;if(q.x<0)q.x=w;if(q.x>w)q.x=0;
+ const tw=.55+.45*Math.sin(t*.0012+q.p);ctx.beginPath();ctx.fillStyle='rgba(232,207,255,'+(q.a*tw)+')';ctx.arc(q.x,q.y,q.r,0,Math.PI*2);ctx.fill();}
+ if(!comet.active&&t>comet.next){comet={x:-120,y:Math.random()*h*.72,active:true,next:t+8500+Math.random()*9000};}
+ if(comet.active){comet.x+=5.5;if(comet.x>w+160)comet.active=false;else{const g=ctx.createLinearGradient(comet.x-125,comet.y,comet.x+8,comet.y-28);g.addColorStop(0,'rgba(190,90,255,0)');g.addColorStop(1,'rgba(239,210,255,.85)');ctx.strokeStyle=g;ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(comet.x-125,comet.y+28);ctx.lineTo(comet.x,comet.y);ctx.stroke();ctx.beginPath();ctx.fillStyle='rgba(255,235,255,.95)';ctx.arc(comet.x,comet.y,1.8,0,Math.PI*2);ctx.fill();}}
+ };
+ resize();addEventListener('resize',resize,{passive:true});raf=requestAnimationFrame(draw);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelAnimationFrame(raf);else raf=requestAnimationFrame(draw);});
+})();
 </script>
 </body></html>
