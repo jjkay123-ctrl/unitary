@@ -370,8 +370,8 @@ const {data:{session}}=await supabase.auth.getSession();if(session)await enter(s
   dpr=Math.min(window.devicePixelRatio||1,1.5);w=innerWidth;h=innerHeight;
   c.width=Math.round(w*dpr);c.height=Math.round(h*dpr);c.style.width=w+'px';c.style.height=h+'px';
   ctx.setTransform(dpr,0,0,dpr,0,0);
-  stars=Array.from({length:Math.min(145,Math.max(55,Math.floor(w*h/10500)))},()=>({x:Math.random()*w,y:Math.random()*h,r:rand(.35,1.5),a:rand(.18,.68),p:rand(0,Math.PI*2),v:rand(.08,.3)}));
-  orbs=Array.from({length:Math.max(7,Math.min(13,Math.floor(w/95)))},()=>({x:rand(0,w),y:rand(0,h),r:rand(2,6),a:rand(.12,.34),p:rand(0,Math.PI*2),v:rand(.12,.34),hue:Math.random()>.5?278:310}));
+  stars=Array.from({length:Math.min(320,Math.max(110,Math.floor(w*h/4800)))},()=>({x:Math.random()*w,y:Math.random()*h,r:rand(.4,1.8),a:rand(.2,.78),p:rand(0,Math.PI*2),v:rand(.1,.38)}));
+  orbs=Array.from({length:Math.max(16,Math.min(28,Math.floor(w/48)))},()=>({x:rand(0,w),y:rand(0,h),r:rand(2,6),a:rand(.14,.4),p:rand(0,Math.PI*2),v:rand(.14,.42),hue:Math.random()>.5?278:310}));
  };
  const wave=(t,base,amp,period,phase,alpha,width)=>{
   ctx.beginPath();
