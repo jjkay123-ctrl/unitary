@@ -151,6 +151,10 @@ body::after{
  .ig-profile-tabs button span{display:none}
  .ig-post-grid{gap:2px}
 }
+
+/* Keep the personal profile summary and profile highlights off the Home feed; they remain on My profile. */
+#feedTab > .card:first-child,
+#feedTab > .card:nth-child(2){display:none!important}
 </style>
 </head>
 <body>
