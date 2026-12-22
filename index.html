@@ -188,6 +188,19 @@ body::after{
 @keyframes unitary-loader-float{0%,100%{transform:translate3d(0,0,0);opacity:.45}50%{transform:translate3d(8px,-16px,0);opacity:1}}
 @media(prefers-reduced-motion:reduce){.unitary-loader-orbit,.unitary-loader-glow,.unitary-loader-logo,.unitary-loader-dots,.unitary-loader-spark{animation:none!important}}
 
+
+<style id="unitary-legal-gate-style">
+.legal-gate{margin:14px 0 16px;padding:14px;border:1px solid #604078;border-radius:14px;background:linear-gradient(135deg,#211331eF,#180d25eF)}
+.legal-gate h3{font-size:15px;margin:0 0 6px;color:#fff}
+.legal-gate p{font-size:12px;color:var(--muted);margin:0 0 10px}
+.legal-links{display:flex;flex-wrap:wrap;gap:7px}
+.legal-links a{font-size:12px;color:#e9b7ff;border:1px solid #55366e;border-radius:999px;padding:6px 9px;text-decoration:none}
+.legal-links a.reviewed{border-color:#8b5cf6;background:#392052;color:#fff}
+.legal-progress{font-size:11px;color:#cbb8df;margin:10px 0}
+.legal-accept{display:flex;align-items:flex-start;gap:9px;color:#f3e8ff;font-size:12px;line-height:1.45}
+.legal-accept input{width:17px;height:17px;flex:none;margin:1px 0 0;accent-color:#a855f7}
+.legal-accept input:disabled{opacity:.45}
+</style>
 </style>
 </head>
 <body>
@@ -210,6 +223,23 @@ body::after{
 <section id="authView" class="authwrap">
  <div class="card"><img class="brand-logo" src="./unitary-logo.png" alt="Unitary"><p class="muted">A place to connect, create and discover.</p>
   <div id="authStatus" class="status hidden" role="status"></div>
+
+  <div class="legal-gate" id="legalGate">
+   <h3>Before you continue, review our policies</h3>
+   <p>Open and review each document below before signing in or creating an account. Each opens in a separate tab.</p>
+   <div class="legal-links">
+    <a href="./policies.html#terms" target="_blank" rel="noopener" data-policy-review>Terms & Conditions</a>
+    <a href="./policies.html#privacy" target="_blank" rel="noopener" data-policy-review>Privacy Policy</a>
+    <a href="./policies.html#community" target="_blank" rel="noopener" data-policy-review>Community Guidelines</a>
+    <a href="./policies.html#cookies" target="_blank" rel="noopener" data-policy-review>Cookie Policy</a>
+    <a href="./policies.html#copyright" target="_blank" rel="noopener" data-policy-review>Copyright Policy</a>
+    <a href="./policies.html#safety" target="_blank" rel="noopener" data-policy-review>Safety & Appeals</a>
+    <a href="./policies.html#business" target="_blank" rel="noopener" data-policy-review>Business & Payments</a>
+   </div>
+   <div id="legalProgress" class="legal-progress" aria-live="polite">0 of 7 documents opened.</div>
+   <label class="legal-accept"><input id="legalAccepted" type="checkbox" disabled><span>I confirm that I have read and understood the Terms & Conditions, Privacy Policy and other policies listed above, and agree to them.</span></label>
+  </div>
+
   <form id="authForm"><h2 id="authTitle">Welcome back</h2><label for="email">Email</label><input id="email" type="email" autocomplete="email" required placeholder="you@example.com">
   <label for="password">Password</label><input id="password" type="password" minlength="8" autocomplete="current-password" required placeholder="At least 8 characters">
   <div id="signupFields" class="hidden"><label for="displayName">Display name</label><input id="displayName" maxlength="60" placeholder="Your name"><label for="username">Choose a unique username</label><input id="username" maxlength="24" minlength="3" pattern="[A-Za-z0-9_]+" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="your_username" aria-describedby="usernameStatus"><div id="usernameStatus" class="small muted" role="status" aria-live="polite">3–24 characters. Letters, numbers and underscores only.</div></div>
@@ -296,6 +326,24 @@ function safeDate(v){return new Date(v).toLocaleString([], {dateStyle:"medium",t
 function showTab(tab){document.querySelectorAll("[data-panel]").forEach(x=>x.classList.toggle("hidden",x.dataset.panel!==tab));document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("active",x.dataset.tab===tab));if(tab==="reels")loadReels();if(tab==="profile")loadMyPosts();if(tab==="discover")loadPeople();if(tab==="messages")loadMessages();if(tab==="notifications")loadNotifications();if(tab==="hub")loadCommunities()}
 document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.tab)));
 document.querySelectorAll("[data-open-profile]").forEach(b=>b.addEventListener("click",()=>showTab("profile")));document.querySelectorAll("[data-open-discover]").forEach(b=>b.addEventListener("click",()=>showTab("discover")));
+
+const reviewedPolicies=new Set();
+document.querySelectorAll("[data-policy-review]").forEach(link=>{
+ link.addEventListener("click",()=>{
+  reviewedPolicies.add(link.getAttribute("href"));
+  link.classList.add("reviewed");
+  $("legalProgress").textContent=reviewedPolicies.size+" of 7 documents opened.";
+  if(reviewedPolicies.size===7){$("legalAccepted").disabled=false;$("legalProgress").textContent="All 7 documents opened. Please confirm you have read and understood them."}
+ });
+});
+$("authForm").addEventListener("submit",e=>{
+ if(!$("legalAccepted").checked){
+  e.preventDefault();
+  $("authStatus").textContent=reviewedPolicies.size===7?"Please confirm that you have read and agree to the policies.":"Please open all 7 policy documents and review them before continuing.";
+  $("authStatus").classList.remove("hidden");
+  $("legalGate").scrollIntoView({behavior:"smooth",block:"center"});
+ }
+});
 function authMode(){ $("authTitle").textContent=signup?"Create your account":"Welcome back";$("authSubmit").textContent=signup?"Create account":"Sign in";$("toggleAuth").textContent=signup?"I already have an account":"Create an account";$("signupFields").classList.toggle("hidden",!signup);$("password").autocomplete=signup?"new-password":"current-password";clearMessage("authStatus")}
 $("toggleAuth").onclick=()=>{signup=!signup;authMode();if(signup){$("username").value="";usernameCheckState="empty";$("usernameStatus").textContent="3–24 characters. Letters, numbers and underscores only.";$("usernameStatus").className="small muted"}};
 let usernameCheckTimer=null,usernameCheckState="empty",lastCheckedUsername="";
