@@ -256,8 +256,8 @@ body::after{
    <label class="legal-accept"><input id="legalAccepted" type="checkbox"><span><span style="display:block;margin-bottom:6px"><a href="./terms.html" target="_blank" rel="noopener">Terms & Conditions</a> · <a href="./privacy.html" target="_blank" rel="noopener">Privacy Policy</a></span>I confirm that I have read and agree to the Terms & Conditions and Privacy Policy.</span></label>
   </div>
 
-  <form id="authForm"><h2 id="authTitle">Welcome back</h2><label for="email">Email</label><input id="email" type="email" autocomplete="email" required placeholder="you@example.com">
-  <label for="password">Password</label><input id="password" type="password" minlength="8" autocomplete="current-password" required placeholder="At least 8 characters">
+  <form id="authForm" novalidate><h2 id="authTitle">Welcome back</h2><label for="email">Email</label><input id="email" type="email" autocomplete="email" required placeholder="you@example.com">
+  <label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required placeholder="Enter your password">
   <label class="small" style="display:flex;align-items:center;gap:8px;margin:10px 0"><input id="rememberEmail" type="checkbox" style="width:auto;margin:0"> Remember my email on this device</label>
   <div id="signupFields" class="hidden"><label for="displayName">Display name</label><input id="displayName" maxlength="60" placeholder="Your name"><label for="username">Choose a unique username</label><input id="username" maxlength="24" minlength="3" pattern="[A-Za-z0-9_]+" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="your_username" aria-describedby="usernameStatus"><div id="usernameStatus" class="small muted" role="status" aria-live="polite">3–24 characters. Letters, numbers and underscores only.</div></div>
   <button id="authSubmit" type="submit" style="width:100%">Sign in</button></form>
@@ -346,14 +346,6 @@ function showTab(tab){document.querySelectorAll("[data-panel]").forEach(x=>x.cla
 document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.tab)));
 document.querySelectorAll("[data-open-profile]").forEach(b=>b.addEventListener("click",()=>showTab("profile")));document.querySelectorAll("[data-open-discover]").forEach(b=>b.addEventListener("click",()=>showTab("discover")));
 
-$("authForm").addEventListener("submit",e=>{
- if(!$("legalAccepted").checked){
-  e.preventDefault();
-  $("authStatus").textContent="Please confirm that you agree to the Terms & Conditions and Privacy Policy before continuing.";
-  $("authStatus").classList.remove("hidden");
-  $("legalGate").scrollIntoView({behavior:"smooth",block:"center"});
- }
-});
 function authMode(){ $("authTitle").textContent=signup?"Create your account":"Welcome back";$("authSubmit").textContent=signup?"Create account":"Sign in";$("toggleAuth").textContent=signup?"I already have an account":"Create an account";$("signupFields").classList.toggle("hidden",!signup);$("password").autocomplete=signup?"new-password":"current-password";clearMessage("authStatus")}
 $("toggleAuth").onclick=()=>{signup=!signup;authMode();if(signup){$("username").value="";usernameCheckState="empty";$("usernameStatus").textContent="3–24 characters. Letters, numbers and underscores only.";$("usernameStatus").className="small muted"}};
 let usernameCheckTimer=null,usernameCheckState="empty",lastCheckedUsername="";
@@ -379,7 +371,35 @@ $("username").addEventListener("input",()=>{
 $("username").addEventListener("blur",()=>{clearTimeout(usernameCheckTimer);if($("username").value.trim())checkUsernameAvailability($("username").value)});
 
 $("forgot").onclick=async()=>{const email=$("email").value.trim();if(!email)return message("authStatus","Enter your email address first.",true);const {error}=await supabase.auth.resetPasswordForEmail(email,{redirectTo:location.origin});if(error)message("authStatus",error.message,true);else message("authStatus","Password reset instructions have been sent if the account exists.")};
-$("authForm").onsubmit=async e=>{e.preventDefault();clearMessage("authStatus");const email=$("email").value.trim(),password=$("password").value;const btn=$("authSubmit");btn.disabled=true;try{if(!signup){try{if($("rememberEmail").checked)localStorage.setItem("unitary_remembered_email",email);else localStorage.removeItem("unitary_remembered_email")}catch{}}if(signup){const username=$("username").value.trim().toLowerCase();if(!/^[a-z0-9_]{3,24}$/.test(username))throw new Error("Username must be 3–24 characters using letters, numbers or underscores.");clearTimeout(usernameCheckTimer);const available=await checkUsernameAvailability(username);if(!available){$("username").focus();throw new Error(usernameCheckState==="taken"?"That username is already taken. Please choose another.":"We could not confirm that username is available. Please try again.");}const {data,error}=await supabase.auth.signUp({email,password,options:{data:{username,display_name:$("displayName").value.trim()}}});if(error){if(/duplicate|unique|already exists|username/i.test(error.message||""))throw new Error("That username may have just been taken. Please choose another.");throw error;}if(!data.session)message("authStatus","Check your email to confirm your account, then sign in.");else message("authStatus","Account created. Loading Unitary.");}else{const {error}=await supabase.auth.signInWithPassword({email,password});if(error)throw error;}}catch(err){message("authStatus",err.message||"Could not complete sign in.",true)}finally{btn.disabled=false}};
+$("authForm").addEventListener("submit",async e=>{
+ e.preventDefault();
+ clearMessage("authStatus");
+ const email=$("email").value.trim(),password=$("password").value,btn=$("authSubmit");
+ const fail=text=>{message("authStatus",text,true);$("authStatus").scrollIntoView({behavior:"smooth",block:"center"})};
+ if(!$("legalAccepted").checked){fail("Please confirm that you agree to the Terms & Conditions and Privacy Policy before continuing.");$("legalGate").scrollIntoView({behavior:"smooth",block:"center"});return}
+ if(!$("email").value.trim()||$("email").validity.typeMismatch){fail("Enter a valid email address.");$("email").focus();return}
+ if(!password){fail("Enter your password.");$("password").focus();return}
+ if(signup&&password.length<8){fail("For a new account, your password must be at least 8 characters.");$("password").focus();return}
+ btn.disabled=true;
+ try{
+  if(!signup){
+   try{if($("rememberEmail").checked)localStorage.setItem("unitary_remembered_email",email);else localStorage.removeItem("unitary_remembered_email")}catch{}
+   const {error}=await supabase.auth.signInWithPassword({email,password});
+   if(error)throw error;
+  }else{
+   const username=$("username").value.trim().toLowerCase();
+   if(!/^[a-z0-9_]{3,24}$/.test(username))throw new Error("Username must be 3–24 characters using letters, numbers or underscores.");
+   clearTimeout(usernameCheckTimer);
+   const available=await checkUsernameAvailability(username);
+   if(!available){$("username").focus();throw new Error(usernameCheckState==="taken"?"That username is already taken. Please choose another.":"We could not confirm that username is available. Please try again.");}
+   const {data,error}=await supabase.auth.signUp({email,password,options:{data:{username,display_name:$("displayName").value.trim()}}});
+   if(error){if(/duplicate|unique|already exists|username/i.test(error.message||""))throw new Error("That username may have just been taken. Please choose another.");throw error;}
+   if(!data.session)message("authStatus","Check your email to confirm your account, then sign in.");
+   else message("authStatus","Account created. Loading Unitary.");
+  }
+ }catch(err){fail(err.message||"Could not complete sign in. Please try again.");}
+ finally{btn.disabled=false;}
+});
 $("signOut").onclick=async()=>{await supabase.auth.signOut()};
 async function loadProfile(){const {data,error}=await supabase.from("profiles").select("*").eq("id",user.id).maybeSingle();if(error)throw error;if(!data)throw new Error("Your profile is still being prepared. Sign out and try again.");profile=data;paintProfile()}
 function paintProfile(){$("profilePageUsername").textContent=profile.username?"@"+profile.username:"@username";$("profilePageName").textContent=profile.display_name||"Your name";$("profilePageBio").textContent=profile.bio||"Add bio";$("profilePageAvatar").textContent=initials(profile.display_name||profile.username);if(profile.avatar_path){$("profilePageAvatar").style.backgroundImage="url("+profile.avatar_path+")";$("profilePageAvatar").textContent=""}else $("profilePageAvatar").style.backgroundImage="";$("feedDisplayName").textContent=profile.display_name||"Your name";$("feedUsername").textContent=profile.username?"@"+profile.username:"Choose a username";$("feedBio").textContent=profile.bio||"Add bio";$("feedAvatar").textContent=initials(profile.display_name||profile.username);if(profile.avatar_path){$("feedAvatar").style.backgroundImage="url("+profile.avatar_path+")";$("feedAvatar").style.backgroundSize="cover";$("feedAvatar").style.backgroundPosition="center";$("feedAvatar").textContent=""}else $("feedAvatar").style.backgroundImage="";$("sideName").textContent=profile.display_name||"Your name";$("sideHandle").textContent=profile.username?"@"+profile.username:"Choose a username";$("sideAvatar").textContent=initials(profile.display_name||profile.username);[$("sideAvatar"),$("profileAvatarPreview")].forEach(el=>{if(profile.avatar_path){el.style.backgroundImage="url("+profile.avatar_path+")";el.style.backgroundSize="cover";el.style.backgroundPosition="center";el.textContent=""}else{el.style.backgroundImage="";el.textContent=initials(profile.display_name||profile.username)}});$("editName").value=profile.display_name||"";$("editUsername").value=profile.username||"";$("editBio").value=profile.bio||"";$("privateToggle").checked=!!profile.is_private;$("privacyLabel").textContent=profile.is_private?"Private profile":"Public profile"}
