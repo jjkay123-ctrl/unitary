@@ -6,6 +6,11 @@
 <title>Unitary</title>
 <link rel="icon" type="image/png" href="./unitary-logo.png">
 <link rel="apple-touch-icon" href="./unitary-logo.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Unitary">
 <style>
 :root{color-scheme:dark;--bg:#090511;--panel:#160d25;--panel2:#211331;--line:#38264c;--ink:#f8f2ff;--muted:#b7a8c9;--accent:#c084fc;--pink:#f0abfc;--danger:#fb7185}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 15% 0%,#28103e 0,transparent 42%),radial-gradient(ellipse at 90% 30%,#1d1737 0,transparent 35%),var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;min-height:100vh}
@@ -460,6 +465,40 @@ const {data:{session}}=await supabase.auth.getSession();if(session)await enter(s
  setInterval(check,CHECK_EVERY);
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')check();});
  document.addEventListener('focusout',()=>{if(reloadPending)setTimeout(()=>{if(!hasUnsavedFocus())location.reload();},800);});
+})();
+</script>
+
+
+<script id="unitary-pwa">
+(()=> {
+ let installPrompt=null;
+ const button=document.createElement('button');
+ button.type='button';
+ button.textContent='＋ Install Unitary';
+ button.setAttribute('aria-label','Install Unitary on this device');
+ button.style.cssText='position:fixed;right:16px;bottom:18px;z-index:30;padding:11px 16px;border:1px solid #d8b4fe;border-radius:999px;background:linear-gradient(120deg,#7e22ce,#c026d3);color:white;box-shadow:0 8px 28px #0008;font-weight:750;';
+ const isStandalone=()=>matchMedia('(display-mode:standalone)').matches||navigator.standalone===true;
+ const refresh=()=>{button.hidden=isStandalone();};
+ window.addEventListener('beforeinstallprompt',event=>{
+  event.preventDefault();installPrompt=event;button.textContent='＋ Install Unitary';button.hidden=isStandalone();
+ });
+ window.addEventListener('appinstalled',()=>{installPrompt=null;refresh();});
+ button.addEventListener('click',async()=>{
+  if(installPrompt){
+   installPrompt.prompt();
+   await installPrompt.userChoice;
+   installPrompt=null;
+   refresh();
+   return;
+  }
+  alert(/iphone|ipad|ipod/i.test(navigator.userAgent)
+   ? 'To add Unitary: tap the Share button in Safari, then choose “Add to Home Screen”.'
+   : 'To add Unitary: open your browser menu (⋮), then choose “Install app” or “Add to Home screen”.');
+ });
+ document.addEventListener('DOMContentLoaded',()=>{document.body.appendChild(button);refresh();});
+ if('serviceWorker' in navigator){
+  window.addEventListener('load',()=>navigator.serviceWorker.register('/service-worker.js',{scope:'/'}).catch(()=>{}));
+ }
 })();
 </script>
 
