@@ -1,8 +1,8 @@
 -- Unitary media storage for profile photos, post images, and Reels.
 -- Safe to run more than once; does not remove existing data.
 insert into storage.buckets (id,name,public,file_size_limit,allowed_mime_types)
-values ('unitary-media','unitary-media',true,104857600,array['image/jpeg','image/png','image/webp','image/gif','video/mp4','video/webm','video/quicktime'])
-on conflict (id) do update set public=true,file_size_limit=104857600,allowed_mime_types=excluded.allowed_mime_types;
+values ('unitary-media','unitary-media',true,52428800,array['image/jpeg','image/png','image/webp','image/gif','video/mp4','video/webm','video/quicktime'])
+on conflict (id) do update set public=true,file_size_limit=52428800,allowed_mime_types=excluded.allowed_mime_types;
 
 drop policy if exists "Unitary media is publicly readable" on storage.objects;
 create policy "Unitary media is publicly readable" on storage.objects for select using (bucket_id='unitary-media');
