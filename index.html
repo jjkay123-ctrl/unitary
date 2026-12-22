@@ -427,7 +427,7 @@ const {data:{session}}=await supabase.auth.getSession();if(session)await enter(s
 <script id="unitary-auto-update">
 /* Detect newly deployed site files and load them automatically. */
 (()=> {
- const CHECK_EVERY=5000;
+ const CHECK_EVERY=10000;
  let baseline=null,checking=false,reloadPending=false;
  const hasUnsavedFocus=()=> {
   const el=document.activeElement;
