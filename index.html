@@ -160,9 +160,51 @@ body::after{
 /* Keep the personal profile summary and profile highlights off the Home feed; they remain on My profile. */
 #feedTab > .card:first-child,
 #feedTab > .card:nth-child(2){display:none!important}
+
+/* Full-screen Unitary welcome loader */
+#unitary-loader{position:fixed;inset:0;z-index:1000000;display:grid;place-items:center;overflow:hidden;background:radial-gradient(ellipse at 50% 42%,rgba(116,48,170,.34),transparent 42%),radial-gradient(ellipse at 18% 82%,rgba(219,39,119,.16),transparent 35%),linear-gradient(145deg,#07020f,#130821 55%,#080311);opacity:1;visibility:visible;transition:opacity .55s ease,visibility .55s ease}
+#unitary-loader.is-hidden{opacity:0;visibility:hidden;pointer-events:none}
+.unitary-loader-scene{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.unitary-loader-orbit{position:absolute;width:min(76vw,420px);aspect-ratio:1;border:1px solid rgba(216,180,254,.15);border-radius:50%;left:50%;top:47%;transform:translate(-50%,-50%);box-shadow:0 0 70px rgba(168,85,247,.12),inset 0 0 70px rgba(168,85,247,.08);animation:unitary-loader-orbit 18s linear infinite}
+.unitary-loader-orbit:before,.unitary-loader-orbit:after{content:"";position:absolute;border:1px solid rgba(244,114,182,.15);border-radius:50%;inset:12%;transform:rotate(58deg) scaleX(.55)}
+.unitary-loader-orbit:after{inset:25%;transform:rotate(-42deg) scaleX(.7);border-color:rgba(192,132,252,.2)}
+.unitary-loader-glow{position:absolute;width:clamp(180px,48vw,330px);aspect-ratio:1;border-radius:50%;left:50%;top:47%;transform:translate(-50%,-50%);background:radial-gradient(circle,rgba(168,85,247,.2),rgba(219,39,119,.07) 42%,transparent 70%);filter:blur(8px);animation:unitary-loader-pulse 3.2s ease-in-out infinite}
+.unitary-loader-spark{position:absolute;width:5px;height:5px;border-radius:50%;background:#f5d0fe;box-shadow:0 0 12px 3px rgba(216,180,254,.75);animation:unitary-loader-float 5s ease-in-out infinite}
+.unitary-loader-spark:nth-child(1){left:16%;top:24%}.unitary-loader-spark:nth-child(2){left:78%;top:19%;animation-delay:-1.5s;background:#f9a8d4}.unitary-loader-spark:nth-child(3){left:83%;top:72%;animation-delay:-3s}.unitary-loader-spark:nth-child(4){left:21%;top:78%;animation-delay:-2s;background:#c4b5fd}.unitary-loader-spark:nth-child(5){left:50%;top:13%;width:3px;height:3px;animation-delay:-.8s}
+.unitary-loader-content{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:18px;padding:24px;text-align:center}
+.unitary-loader-logo{width:clamp(108px,25vw,154px);height:clamp(108px,25vw,154px);object-fit:contain;filter:drop-shadow(0 0 24px rgba(192,132,252,.38));animation:unitary-loader-logo 3.4s ease-in-out infinite}
+.unitary-loader-wordmark{font-size:clamp(25px,6vw,34px);font-weight:850;letter-spacing:2px;color:#fff;text-shadow:0 0 24px rgba(216,180,254,.45)}
+.unitary-loader-tagline{margin-top:-14px;color:#cbb8df;font-size:12px;letter-spacing:2.2px;text-transform:uppercase}
+.unitary-loader-dots{position:relative;width:54px;height:54px;margin-top:3px;animation:unitary-loader-spin 1.35s linear infinite}
+.unitary-loader-dots i{position:absolute;left:50%;top:50%;width:10px;height:10px;margin:-5px;border-radius:50%;box-shadow:0 0 15px currentColor}
+.unitary-loader-dots i:nth-child(1){color:#c084fc;background:#c084fc;transform:translateY(-20px)}
+.unitary-loader-dots i:nth-child(2){color:#f472b6;background:#f472b6;transform:translate(18px,11px)}
+.unitary-loader-dots i:nth-child(3){color:#67e8f9;background:#67e8f9;transform:translate(-18px,11px)}
+.unitary-loader-caption{color:#bba9cc;font-size:12px;letter-spacing:.6px}
+@keyframes unitary-loader-spin{to{transform:rotate(360deg)}}
+@keyframes unitary-loader-orbit{to{transform:translate(-50%,-50%) rotate(360deg)}}
+@keyframes unitary-loader-pulse{0%,100%{opacity:.55;transform:translate(-50%,-50%) scale(.88)}50%{opacity:1;transform:translate(-50%,-50%) scale(1.08)}}
+@keyframes unitary-loader-logo{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-7px) scale(1.035)}}
+@keyframes unitary-loader-float{0%,100%{transform:translate3d(0,0,0);opacity:.45}50%{transform:translate3d(8px,-16px,0);opacity:1}}
+@media(prefers-reduced-motion:reduce){.unitary-loader-orbit,.unitary-loader-glow,.unitary-loader-logo,.unitary-loader-dots,.unitary-loader-spark{animation:none!important}}
+
 </style>
 </head>
 <body>
+
+<div id="unitary-loader" role="status" aria-live="polite" aria-label="Loading Unitary">
+ <div class="unitary-loader-scene" aria-hidden="true">
+  <div class="unitary-loader-orbit"></div><div class="unitary-loader-glow"></div>
+  <i class="unitary-loader-spark"></i><i class="unitary-loader-spark"></i><i class="unitary-loader-spark"></i><i class="unitary-loader-spark"></i><i class="unitary-loader-spark"></i>
+ </div>
+ <div class="unitary-loader-content">
+  <img class="unitary-loader-logo" src="./unitary-logo.png" alt="Unitary logo">
+  <div class="unitary-loader-wordmark">UNITARY</div>
+  <div class="unitary-loader-tagline">Connect · Create · Discover</div>
+  <div class="unitary-loader-dots" aria-hidden="true"><i></i><i></i><i></i></div>
+  <div class="unitary-loader-caption">Preparing your universe…</div>
+ </div>
+</div>
 <header><a href="./" aria-label="Unitary home"><img class="brand-logo header-logo" src="./unitary-logo.png" alt="Unitary"></a><div class="row"><span id="headerUser" class="muted small"></span><button id="signOut" class="quiet hidden">Sign out</button></div></header>
 <main>
 <section id="authView" class="authwrap">
@@ -523,6 +565,26 @@ const {data:{session}}=await supabase.auth.getSession();if(session)await enter(s
  if('serviceWorker' in navigator){
   window.addEventListener('load',()=>navigator.serviceWorker.register('/service-worker.js',{scope:'/'}).catch(()=>{}));
  }
+})();
+</script>
+
+
+<script id="unitary-startup-loader">
+(()=> {
+ const loader=document.getElementById('unitary-loader');
+ if(!loader)return;
+ const started=Date.now();
+ let dismissed=false;
+ const dismiss=()=> {
+  if(dismissed)return;
+  dismissed=true;
+  const wait=Math.max(0,950-(Date.now()-started));
+  setTimeout(()=>{loader.classList.add('is-hidden');setTimeout(()=>loader.remove(),650);},wait);
+ };
+ if(document.readyState==='complete')dismiss();
+ else window.addEventListener('load',dismiss,{once:true});
+ // Keep the page usable if a third-party resource delays the load event.
+ setTimeout(dismiss,12000);
 })();
 </script>
 
