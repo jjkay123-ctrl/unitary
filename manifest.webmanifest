@@ -14,10 +14,10 @@
   "theme_color": "#090511",
   "icons": [
     {
-      "src": "/unitary-app-icon.svg",
+      "src": "/unitary-logo.png",
       "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "type": "image/png",
+      "purpose": "any"
     }
   ]
 }
