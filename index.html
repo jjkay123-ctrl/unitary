@@ -4,12 +4,14 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#090511"><meta name="description" content="Unitary — connect, create and discover your community.">
 <title>Unitary</title>
+<link rel="icon" type="image/png" href="./unitary-logo.png">
+<link rel="apple-touch-icon" href="./unitary-logo.png">
 <style>
 :root{color-scheme:dark;--bg:#090511;--panel:#160d25;--panel2:#211331;--line:#38264c;--ink:#f8f2ff;--muted:#b7a8c9;--accent:#c084fc;--pink:#f0abfc;--danger:#fb7185}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 15% 0%,#28103e 0,transparent 42%),radial-gradient(ellipse at 90% 30%,#1d1737 0,transparent 35%),var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;min-height:100vh}
 button,input,textarea{font:inherit}button{cursor:pointer;border:0;border-radius:12px;padding:10px 14px;background:linear-gradient(120deg,#9333ea,#c026d3);color:white;font-weight:650}button:disabled{opacity:.55;cursor:not-allowed}.quiet{background:transparent;border:1px solid var(--line);color:var(--ink)}.danger{background:#4c1427;color:#ffd9e2}
 header{position:sticky;top:0;z-index:5;background:#0d0716eF;backdrop-filter:blur(16px);border-bottom:1px solid var(--line);padding:12px max(16px,calc((100vw - 1040px)/2));display:flex;align-items:center;justify-content:space-between;gap:12px}
-.brand{font-size:24px;font-weight:850;letter-spacing:-1px;background:linear-gradient(100deg,#fff,#e9b7ff);color:transparent;background-clip:text}.brand span{color:#c084fc}
+.brand{font-size:24px;font-weight:850;letter-spacing:-1px;background:linear-gradient(100deg,#fff,#e9b7ff);color:transparent;background-clip:text}.brand span{color:#c084fc}.brand-logo{display:block;width:160px;height:auto}.brand-logo.header-logo{width:48px;height:48px;object-fit:contain}
 main{max-width:1040px;margin:auto;padding:22px 16px 90px}.layout{display:grid;grid-template-columns:250px minmax(0,1fr);gap:18px}.card{background:#160d25eF;border:1px solid var(--line);border-radius:20px;padding:18px;box-shadow:0 14px 45px #0003;margin-bottom:14px}.side{position:sticky;top:78px;align-self:start}.nav{display:grid;gap:6px}.nav button{text-align:left;background:transparent;color:var(--muted);border:1px solid transparent}.nav button.active,.nav button:hover{background:#2a1740;color:#fff;border-color:#52326f}.muted{color:var(--muted)}.small{font-size:12px}.hidden{display:none!important}
 input,textarea{width:100%;padding:12px 13px;border:1px solid var(--line);border-radius:12px;background:#0e0818;color:var(--ink);margin:5px 0 12px;outline:none}input:focus,textarea:focus{border-color:var(--accent)}textarea{resize:vertical;min-height:90px}
 h1,h2,h3,p{margin-top:0}h1{font-size:26px;letter-spacing:-.7px}h2{font-size:19px}label{font-size:13px;color:var(--muted)}.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.between{justify-content:space-between}.avatar{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#9333ea,#db2777);font-weight:800;flex:none}.post{padding:0;overflow:hidden}.posthead,.postbody,.postactions,.comments{padding:14px 16px}.postbody{white-space:pre-wrap;overflow-wrap:anywhere}.postactions{border-top:1px solid var(--line);display:flex;gap:8px;align-items:center}.postactions button{padding:7px 10px}.posthead{display:flex;align-items:center;gap:10px}.posthead .muted{margin-left:auto;font-size:12px}.comments{border-top:1px solid var(--line)}.comment{padding:7px 0;border-bottom:1px solid #30203f}.comment:last-child{border:0}.composer textarea{min-height:85px}.status{padding:10px 12px;border-radius:12px;background:#28163a;color:#e9d5ff;margin:10px 0}.status.error{background:#45172a;color:#ffd5df}.stats{display:flex;gap:20px;color:var(--muted)}.stats b{color:white}.section-title{display:flex;align-items:center;justify-content:space-between;gap:12px}.authwrap{max-width:440px;margin:7vh auto}.authwrap .card{padding:24px}.foot{color:var(--muted);font-size:12px;text-align:center;margin-top:28px}
@@ -81,10 +83,10 @@ body::after{
 </style>
 </head>
 <body>
-<header><div class="brand">u<span>nitary</span></div><div class="row"><span id="headerUser" class="muted small"></span><button id="signOut" class="quiet hidden">Sign out</button></div></header>
+<header><a href="./" aria-label="Unitary home"><img class="brand-logo header-logo" src="./unitary-logo.png" alt="Unitary"></a><div class="row"><span id="headerUser" class="muted small"></span><button id="signOut" class="quiet hidden">Sign out</button></div></header>
 <main>
 <section id="authView" class="authwrap">
- <div class="card"><div class="brand">u<span>nitary</span></div><p class="muted">A place to connect, create and discover.</p>
+ <div class="card"><img class="brand-logo" src="./unitary-logo.png" alt="Unitary"><p class="muted">A place to connect, create and discover.</p>
   <div id="authStatus" class="status hidden" role="status"></div>
   <form id="authForm"><h2 id="authTitle">Welcome back</h2><label for="email">Email</label><input id="email" type="email" autocomplete="email" required placeholder="you@example.com">
   <label for="password">Password</label><input id="password" type="password" minlength="8" autocomplete="current-password" required placeholder="At least 8 characters">
