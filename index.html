@@ -376,7 +376,7 @@ const {data:{session}}=await supabase.auth.getSession();if(session)await enter(s
  const wave=(t,base,amp,period,phase,alpha,width)=>{
   ctx.beginPath();
   for(let x=0;x<=w+8;x+=8){
-   const y=base+Math.sin(x/period+t*.00032+phase)*amp+Math.sin(x/(period*.48)-t*.0002+phase)*amp*.32;
+   const y=base+Math.sin(x/period+t*.00062+phase)*amp+Math.sin(x/(period*.48)-t*.00039+phase)*amp*.42+Math.sin(x/(period*.23)+t*.00024+phase)*amp*.16;
    if(x===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
   }
   const g=ctx.createLinearGradient(0,base-amp,0,base+amp);
@@ -401,11 +401,12 @@ const {data:{session}}=await supabase.auth.getSession();if(session)await enter(s
    ctx.fillStyle=glow;ctx.beginPath();ctx.arc(q.x,q.y,q.r*5,0,Math.PI*2);ctx.fill();
    ctx.fillStyle='rgba(255,239,255,'+(q.a*pulse*.8)+')';ctx.beginPath();ctx.arc(q.x,q.y,q.r*.55,0,Math.PI*2);ctx.fill();
   }
-  // Layered flowing energy waves, concentrated near the lower half.
-  wave(t,h*.38,19,170,0,.34,1.8);
-  wave(t,h*.55,25,205,2.1,.42,2.1);
-  wave(t,h*.72,31,250,4.2,.38,2);
-  wave(t,h*.86,27,285,1.2,.32,1.8);
+  // Four large, continuously moving energy waves span the full scene.
+  // Amplitudes scale with viewport height so the waves remain dramatic on phones and desktops.
+  wave(t,h*.22,Math.max(76,h*.105),145,0,.48,2.8);
+  wave(t,h*.43,Math.max(92,h*.135),185,2.1,.56,3.2);
+  wave(t,h*.65,Math.max(104,h*.155),225,4.2,.52,3.4);
+  wave(t,h*.86,Math.max(88,h*.125),265,1.2,.46,3);
   // Occasional shooting star.
   if(!comet.active&&t>comet.next)comet={x:-120,y:rand(0,h*.68),active:true,next:t+9000+Math.random()*10000};
   if(comet.active){
