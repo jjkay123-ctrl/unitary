@@ -476,11 +476,14 @@ const {data:{session}}=await supabase.auth.getSession();if(session)await enter(s
  button.type='button';
  button.textContent='＋ Install Unitary';
  button.setAttribute('aria-label','Install Unitary on this device');
- button.style.cssText='position:fixed;right:16px;bottom:18px;z-index:30;padding:11px 16px;border:1px solid #d8b4fe;border-radius:999px;background:linear-gradient(120deg,#7e22ce,#c026d3);color:white;box-shadow:0 8px 28px #0008;font-weight:750;';
+ button.style.cssText='position:fixed!important;right:16px!important;bottom:18px!important;z-index:99999!important;display:block!important;padding:11px 16px;border:1px solid #d8b4fe;border-radius:999px;background:linear-gradient(120deg,#7e22ce,#c026d3);color:white;box-shadow:0 8px 28px #0008;font-weight:750;visibility:visible!important;opacity:1!important;';
  const isStandalone=()=>matchMedia('(display-mode:standalone)').matches||navigator.standalone===true;
- const refresh=()=>{button.hidden=isStandalone();};
+ const refresh=()=>{button.style.display=isStandalone()?'none':'block';};
+ const mount=()=>{if(!button.isConnected)document.body.appendChild(button);refresh();};
+ if(document.body)mount();
+ else document.addEventListener('DOMContentLoaded',mount,{once:true});
  window.addEventListener('beforeinstallprompt',event=>{
-  event.preventDefault();installPrompt=event;button.textContent='＋ Install Unitary';button.hidden=isStandalone();
+  event.preventDefault();installPrompt=event;button.textContent='＋ Install Unitary';refresh();
  });
  window.addEventListener('appinstalled',()=>{installPrompt=null;refresh();});
  button.addEventListener('click',async()=>{
@@ -493,9 +496,8 @@ const {data:{session}}=await supabase.auth.getSession();if(session)await enter(s
   }
   alert(/iphone|ipad|ipod/i.test(navigator.userAgent)
    ? 'To add Unitary: tap the Share button in Safari, then choose “Add to Home Screen”.'
-   : 'To add Unitary: open your browser menu (⋮), then choose “Install app” or “Add to Home screen”.');
+   : 'To add Unitary: open Chrome’s menu (⋮), then choose “Install app” or “Add to Home screen”. If that option is unavailable, try opening this page in Chrome.');
  });
- document.addEventListener('DOMContentLoaded',()=>{document.body.appendChild(button);refresh();});
  if('serviceWorker' in navigator){
   window.addEventListener('load',()=>navigator.serviceWorker.register('/service-worker.js',{scope:'/'}).catch(()=>{}));
  }
