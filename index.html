@@ -32,7 +32,7 @@ h1,h2,h3,p{margin-top:0}h1{font-size:26px;letter-spacing:-.7px}h2{font-size:19px
 </section>
 <section id="appView" class="hidden">
  <div class="layout">
-  <aside class="side"><div class="card"><div class="row"><div id="sideAvatar" class="avatar">U</div><div><b id="sideName">Your profile</b><div id="sideHandle" class="muted small"></div></div></div><div class="stats" style="margin:16px 0"><span><b id="postCount">0</b> posts</span><span><b id="followingCount">0</b> following</span></div><div class="nav"><button class="active" data-tab="feed">⌂ &nbsp; Home feed</button><button data-tab="profile">◯ &nbsp; My profile</button><button data-tab="discover">⌕ &nbsp; Discover</button><button data-tab="hub">✦ &nbsp; Hub & communities</button><button data-tab="settings">⚙ &nbsp; Settings</button></div></div><div class="card small muted">Unitary is being rebuilt from the supplied design. More modules will be activated in stages.</div></aside>
+  <aside class="side"><div class="card"><div class="row"><div id="sideAvatar" class="avatar">U</div><div><b id="sideName">Your profile</b><div id="sideHandle" class="muted small"></div></div></div><div class="stats" style="margin:16px 0"><span><b id="postCount">0</b> posts</span><span><b id="followingCount">0</b> following</span></div><div class="nav"><button class="active" data-tab="feed">⌂ &nbsp; Home feed</button><button data-tab="profile">◯ &nbsp; My profile</button><button data-tab="discover">⌕ &nbsp; Discover</button><button data-tab="hub">✦ &nbsp; Hub & communities</button><button data-tab="messages">✉ &nbsp; Messages</button><button data-tab="notifications">♢ &nbsp; Notifications</button><button data-tab="settings">⚙ &nbsp; Settings</button></div></div><div class="card small muted">Unitary is being rebuilt from the supplied design. More modules will be activated in stages.</div></aside>
   <section>
    <div id="feedTab" data-panel="feed">
     <div class="card composer"><h1>Say hello to the community.</h1><p class="muted">Share an update with people on Unitary.</p><textarea id="postText" maxlength="3000" placeholder="What's happening?"></textarea><div class="row between"><span class="small muted">Please be respectful and kind.</span><button id="publish">Publish post</button></div><div id="postStatus" class="status hidden"></div></div>
@@ -40,7 +40,9 @@ h1,h2,h3,p{margin-top:0}h1{font-size:26px;letter-spacing:-.7px}h2{font-size:19px
    </div>
    <div id="profileTab" data-panel="profile" class="hidden"><div class="card"><h1>Your profile</h1><label>Display name</label><input id="editName" maxlength="60"><label>Username</label><input id="editUsername" maxlength="24" pattern="[A-Za-z0-9_]+"><label>Bio</label><textarea id="editBio" maxlength="300"></textarea><div class="row between"><span id="privacyLabel" class="muted small"></span><button id="saveProfile">Save profile</button></div><div id="profileStatus" class="status hidden"></div></div><h2>Your posts</h2><div id="myPosts"></div></div>
    <div id="discoverTab" data-panel="discover" class="hidden"><div class="card"><h1>Discover people</h1><p class="muted">Find creators and people in the Unitary community.</p><input id="peopleSearch" placeholder="Search names or usernames"><div id="peopleList"></div></div></div>
-   <div id="hubTab" data-panel="hub" class="hidden"><div class="card"><h1>Unitary Hub</h1><p>Communities, creator rewards and marketplace are part of the design reference. They are not activated in this first foundation build.</p><p class="muted small">They will be added after core accounts, profiles and posts pass testing.</p></div></div>
+   <div id="hubTab" data-panel="hub" class="hidden"><div class="card"><h1>Unitary communities</h1><p class="muted">Create a space around a shared interest and join communities.</p><label>Community name</label><input id="communityName" maxlength="60" placeholder="e.g. Photography Circle"><label>Description</label><textarea id="communityDescription" maxlength="500" placeholder="What is this community about?"></textarea><button id="createCommunity">Create community</button><div id="communityStatus" class="status hidden"></div></div><div class="card"><div class="section-title"><h2>Explore communities</h2><button id="refreshCommunities" class="quiet">Refresh</button></div><div id="communityList"></div></div></div>
+   <div id="messagesTab" data-panel="messages" class="hidden"><div class="card"><h1>Messages</h1><p class="muted">Private one-to-one messages between signed-in members.</p><label>Send to username</label><input id="messageTo" placeholder="username"><label>Your message</label><textarea id="messageBody" maxlength="4000" placeholder="Write a message..."></textarea><button id="sendMessage">Send message</button><div id="messageStatus" class="status hidden"></div></div><div class="card"><div class="section-title"><h2>Your inbox</h2><button id="refreshMessages" class="quiet">Refresh</button></div><div id="messageList"></div></div></div>
+   <div id="notificationsTab" data-panel="notifications" class="hidden"><div class="card"><div class="section-title"><h1>Notifications</h1><button id="refreshNotifications" class="quiet">Refresh</button></div><p class="muted">See new follows, likes and comments on your posts.</p><div id="notificationList"></div></div></div>
    <div id="settingsTab" data-panel="settings" class="hidden"><div class="card"><h1>Settings and activity</h1><h2>Account privacy</h2><p class="muted">Private profiles are hidden from the public feed. Follow approvals and private media access will be completed in the next security pass.</p><label class="row"><input id="privateToggle" type="checkbox" style="width:auto;margin:0"> Make my profile private</label><div id="settingsStatus" class="status hidden"></div></div><div class="card"><h2>Help & support</h2><p class="muted">Contact <a href="mailto:unitarysupport@gmail.com" style="color:#e9b7ff">unitarysupport@gmail.com</a></p></div></div>
   </section>
  </div>
@@ -59,7 +61,7 @@ function message(id,text,error=false){const el=$(id);el.textContent=text;el.clas
 function clearMessage(id){$(id).textContent="";$(id).classList.add("hidden");$(id).classList.remove("error")}
 function initials(s){return (s||"U").trim().slice(0,1).toUpperCase()}
 function safeDate(v){return new Date(v).toLocaleString([], {dateStyle:"medium",timeStyle:"short"})}
-function showTab(tab){document.querySelectorAll("[data-panel]").forEach(x=>x.classList.toggle("hidden",x.dataset.panel!==tab));document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("active",x.dataset.tab===tab));if(tab==="profile")loadMyPosts();if(tab==="discover")loadPeople()}
+function showTab(tab){document.querySelectorAll("[data-panel]").forEach(x=>x.classList.toggle("hidden",x.dataset.panel!==tab));document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("active",x.dataset.tab===tab));if(tab==="profile")loadMyPosts();if(tab==="discover")loadPeople();if(tab==="messages")loadMessages();if(tab==="notifications")loadNotifications();if(tab==="hub")loadCommunities()}
 document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.tab)));
 function authMode(){ $("authTitle").textContent=signup?"Create your account":"Welcome back";$("authSubmit").textContent=signup?"Create account":"Sign in";$("toggleAuth").textContent=signup?"I already have an account":"Create an account";$("signupFields").classList.toggle("hidden",!signup);$("password").autocomplete=signup?"new-password":"current-password";clearMessage("authStatus")}
 $("toggleAuth").onclick=()=>{signup=!signup;authMode()};
@@ -76,6 +78,76 @@ $("refresh").onclick=loadFeed;
 $("saveProfile").onclick=async()=>{const username=$("editUsername").value.trim().toLowerCase();if(!/^[a-z0-9_]{3,24}$/.test(username))return message("profileStatus","Username must be 3–24 characters using letters, numbers or underscores.",true);const updates={username,display_name:$("editName").value.trim(),bio:$("editBio").value.trim(),updated_at:new Date().toISOString()};const {data,error}=await supabase.from("profiles").update(updates).eq("id",user.id).select().single();if(error)message("profileStatus",error.message,true);else{profile=data;paintProfile();message("profileStatus","Profile saved.")}};
 $("privateToggle").onchange=async()=>{const {error}=await supabase.from("profiles").update({is_private:$("privateToggle").checked,updated_at:new Date().toISOString()}).eq("id",user.id);if(error){$("privateToggle").checked=!!profile.is_private;message("settingsStatus",error.message,true)}else{profile.is_private=$("privateToggle").checked;paintProfile();message("settingsStatus","Privacy setting saved. Private follow approvals and media restrictions are still being completed.")}};
 async function loadMyPosts(){const {data,error}=await supabase.from("posts").select("id,content,created_at").eq("user_id",user.id).order("created_at",{ascending:false});const box=$("myPosts");box.replaceChildren();if(error){box.textContent=error.message;return}for(const p of data||[]){const card=document.createElement("div");card.className="card";const content=document.createElement("p");content.textContent=p.content;const del=document.createElement("button");del.className="quiet danger";del.textContent="Delete";del.onclick=async()=>{if(!confirm("Delete this post?"))return;const {error}=await supabase.from("posts").delete().eq("id",p.id);if(error)alert(error.message);else{loadMyPosts();loadFeed()}};card.append(content,del);box.append(card)}}
+
+async function loadNotifications(){
+ const box=$("notificationList");box.replaceChildren();
+ const {data,error}=await supabase.from("unitary_notifications").select("id,actor_id,kind,post_id,created_at,read_at").order("created_at",{ascending:false}).limit(60);
+ if(error){box.textContent=error.message;return}
+ if(!data?.length){box.textContent="You're all caught up.";return}
+ const ids=[...new Set(data.map(n=>n.actor_id).filter(Boolean))];
+ const {data:people}=ids.length?await supabase.from("profiles").select("id,username,display_name").in("id",ids):{data:[]};
+ const map=new Map((people||[]).map(p=>[p.id,p]));
+ for(const n of data){
+  const actor=map.get(n.actor_id),row=document.createElement("div");row.className="comment";
+  const who=actor?.display_name||actor?.username||"A Unitary member";
+  row.textContent=who+" "+({follow:"started following you",like:"liked your post",comment:"commented on your post"}[n.kind]||"interacted with you")+" · "+safeDate(n.created_at);
+  if(!n.read_at){row.style.fontWeight="700";const mark=document.createElement("button");mark.className="quiet";mark.style.marginLeft="8px";mark.textContent="Mark read";mark.onclick=async()=>{const {error}=await supabase.from("unitary_notifications").update({read_at:new Date().toISOString()}).eq("id",n.id);if(error)alert(error.message);else loadNotifications()};row.append(mark)}
+  box.append(row);
+ }
+}
+async function loadMessages(){
+ const box=$("messageList");box.replaceChildren();
+ const {data,error}=await supabase.from("unitary_messages").select("id,sender_id,recipient_id,body,created_at,read_at").or("sender_id.eq."+user.id+",recipient_id.eq."+user.id).order("created_at",{ascending:false}).limit(100);
+ if(error){box.textContent=error.message;return}
+ if(!data?.length){box.textContent="No messages yet. Start a conversation using a member's username.";return}
+ const ids=[...new Set(data.flatMap(m=>[m.sender_id,m.recipient_id]))];
+ const {data:people}=await supabase.from("profiles").select("id,username,display_name").in("id",ids);
+ const map=new Map((people||[]).map(p=>[p.id,p]));
+ for(const m of data){
+  const mine=m.sender_id===user.id,other=map.get(mine?m.recipient_id:m.sender_id),row=document.createElement("div");row.className="comment";
+  const heading=document.createElement("b");heading.textContent=(mine?"To: ":"From: ")+(other?.display_name||other?.username||"Unitary member");
+  const body=document.createElement("p");body.textContent=m.body;body.style.margin="5px 0";
+  const date=document.createElement("span");date.className="muted small";date.textContent=safeDate(m.created_at);
+  row.append(heading,body,date);box.append(row);
+  if(!mine&&!m.read_at) await supabase.from("unitary_messages").update({read_at:new Date().toISOString()}).eq("id",m.id);
+ }
+}
+$("sendMessage").onclick=async()=>{
+ const username=$("messageTo").value.trim().replace(/^@/,"").toLowerCase(),body=$("messageBody").value.trim();
+ if(!username||!body)return message("messageStatus","Enter a username and message.",true);
+ const {data:target,error:lookupError}=await supabase.from("profiles").select("id").eq("username",username).maybeSingle();
+ if(lookupError||!target)return message("messageStatus","We couldn't find that username.",true);
+ const {error}=await supabase.from("unitary_messages").insert({sender_id:user.id,recipient_id:target.id,body});
+ if(error)message("messageStatus",error.message,true);else{$("messageBody").value="";message("messageStatus","Message sent.");loadMessages()}
+};
+$("refreshMessages").onclick=loadMessages;$("refreshNotifications").onclick=loadNotifications;
+async function loadCommunities(){
+ const box=$("communityList");box.replaceChildren();
+ const {data,error}=await supabase.from("unitary_communities").select("id,name,description,creator_id,created_at").order("created_at",{ascending:false}).limit(100);
+ if(error){box.textContent=error.message;return}
+ const {data:joined}=await supabase.from("unitary_community_members").select("community_id").eq("user_id",user.id);
+ const mine=new Set((joined||[]).map(x=>x.community_id));
+ if(!data?.length){box.textContent="No communities yet. Create the first one.";return}
+ for(const c of data){
+  const row=document.createElement("div");row.className="comment";
+  const title=document.createElement("b");title.textContent=c.name;
+  const desc=document.createElement("p");desc.className="muted";desc.textContent=c.description||"A Unitary community";
+  const join=document.createElement("button");join.className="quiet";join.textContent=mine.has(c.id)?"Joined":"Join";join.disabled=mine.has(c.id);
+  join.onclick=async()=>{const {error}=await supabase.from("unitary_community_members").insert({community_id:c.id,user_id:user.id});if(error)alert(error.message);else loadCommunities()};
+  row.append(title,desc,join);box.append(row);
+ }
+}
+$("createCommunity").onclick=async()=>{
+ const name=$("communityName").value.trim(),description=$("communityDescription").value.trim();
+ if(name.length<3)return message("communityStatus","Community name must be at least 3 characters.",true);
+ const {data,error}=await supabase.from("unitary_communities").insert({name,description,creator_id:user.id}).select("id").single();
+ if(error)message("communityStatus",error.message,true);else{
+  const {error:joinError}=await supabase.from("unitary_community_members").insert({community_id:data.id,user_id:user.id});
+  if(joinError)message("communityStatus","Community created, but automatic joining failed: "+joinError.message,true);
+  else{$("communityName").value="";$("communityDescription").value="";message("communityStatus","Community created.");loadCommunities()}
+ }
+};
+$("refreshCommunities").onclick=loadCommunities;
 async function loadPeople(){const {data,error}=await supabase.from("profiles").select("id,username,display_name,bio").neq("id",user.id).limit(60);const box=$("peopleList");box.replaceChildren();if(error){box.textContent=error.message;return}for(const p of data||[]){const row=document.createElement("div");row.className="row between";row.style.padding="12px 0";const who=document.createElement("span");who.textContent=(p.display_name||"Unitary member")+" · @"+(p.username||"member");const follow=document.createElement("button");follow.className="quiet";follow.textContent="Follow";follow.onclick=async()=>{const {data:{session}}=await supabase.auth.getSession();const {data,error}=await supabase.functions.invoke("unitary-social-supabase",{body:{action:"request-follow",targetUid:p.id},headers:{Authorization:"Bearer "+session.access_token}});if(error)alert(error.message);else{follow.textContent=data.status==="requested"?"Requested":"Following";follow.disabled=true}};row.append(who,follow);box.append(row)}}
 $("peopleSearch").oninput=()=>{const term=$("peopleSearch").value.toLowerCase();[...$("peopleList").children].forEach(x=>x.hidden=!x.textContent.toLowerCase().includes(term))};
 async function enter(u){user=u;$("authView").classList.add("hidden");$("appView").classList.remove("hidden");$("signOut").classList.remove("hidden");$("headerUser").textContent=u.email||"";await loadProfile();await loadFeed()}
