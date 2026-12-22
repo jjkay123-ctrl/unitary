@@ -162,7 +162,7 @@ body::after{
 #feedTab > .card:nth-child(2){display:none!important}
 
 /* Full-screen Unitary welcome loader */
-#unitary-loader{position:fixed;inset:0;z-index:1000000;display:grid;place-items:center;overflow:hidden;background:radial-gradient(ellipse at 50% 42%,rgba(116,48,170,.34),transparent 42%),radial-gradient(ellipse at 18% 82%,rgba(219,39,119,.16),transparent 35%),linear-gradient(145deg,#07020f,#130821 55%,#080311);opacity:1;visibility:visible;transition:opacity .55s ease,visibility .55s ease}
+#unitary-loader{position:fixed;inset:0;z-index:1000000;display:grid;place-items:center;overflow:hidden;background:linear-gradient(rgba(7,2,15,.22),rgba(7,2,15,.42)),url("./unitary-cosmic-background.png") center center / contain no-repeat,linear-gradient(145deg,#07020f,#130821 55%,#080311);opacity:1;visibility:visible;transition:opacity .55s ease,visibility .55s ease}
 #unitary-loader.is-hidden{opacity:0;visibility:hidden;pointer-events:none}
 .unitary-loader-scene{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .unitary-loader-orbit{position:absolute;width:min(76vw,420px);aspect-ratio:1;border:1px solid rgba(216,180,254,.15);border-radius:50%;left:50%;top:47%;transform:translate(-50%,-50%);box-shadow:0 0 70px rgba(168,85,247,.12),inset 0 0 70px rgba(168,85,247,.08);animation:unitary-loader-orbit 18s linear infinite}
@@ -202,6 +202,15 @@ body::after{
 .legal-accept input:disabled{opacity:.45}
 </style>
 </style>
+
+<style id="unitary-loader-and-legal-updates">
+#unitary-loader{background-image:linear-gradient(rgba(7,2,15,.22),rgba(7,2,15,.42)),url("./unitary-cosmic-background.png");background-position:center;background-size:100% 100%,contain;background-repeat:no-repeat}
+.unitary-loader-tagline{font-size:clamp(12px,3vw,15px);letter-spacing:2.4px}
+.unitary-legal-corner{position:fixed;left:12px;bottom:10px;z-index:9999;display:flex;gap:12px;padding:8px 11px;border:1px solid #604078;border-radius:999px;background:#10091aeb;backdrop-filter:blur(12px);font-size:12px}
+.unitary-legal-corner a{color:#e9b7ff;text-decoration:none}
+.unitary-legal-corner a:hover{text-decoration:underline}
+@media(max-width:480px){.unitary-legal-corner{left:8px;bottom:8px;font-size:11px;gap:9px}}
+</style>
 </head>
 <body>
 
@@ -213,31 +222,26 @@ body::after{
  <div class="unitary-loader-content">
   <img class="unitary-loader-logo" src="./unitary-logo.png" alt="Unitary logo">
   <div class="unitary-loader-wordmark">UNITARY</div>
-  <div class="unitary-loader-tagline">Connect · Create · Discover</div>
+  <div class="unitary-loader-tagline">Connect · Share · Belong</div>
   <div class="unitary-loader-dots" aria-hidden="true"><i></i><i></i><i></i></div>
   <div class="unitary-loader-caption">Preparing your universe…</div>
  </div>
 </div>
 <header><a href="./" aria-label="Unitary home"><img class="brand-logo header-logo" src="./unitary-logo.png" alt="Unitary"></a><div class="row"><span id="headerUser" class="muted small"></span><button id="signOut" class="quiet hidden">Sign out</button></div></header>
 <main>
+<nav class="unitary-legal-corner" aria-label="Legal documents"><a href="./terms.html">Terms & Conditions</a><a href="./privacy.html">Privacy Policy</a></nav>
 <section id="authView" class="authwrap">
  <div class="card"><img class="brand-logo" src="./unitary-logo.png" alt="Unitary"><p class="muted">A place to connect, create and discover.</p>
   <div id="authStatus" class="status hidden" role="status"></div>
 
   <div class="legal-gate" id="legalGate">
-   <h3>Before you continue, review our policies</h3>
-   <p>Open and review each document below before signing in or creating an account. Each opens in a separate tab.</p>
+   <h3>Before you continue</h3>
+   <p>Please read the Terms & Conditions and Privacy Policy. You can open either document below.</p>
    <div class="legal-links">
-    <a href="./policies.html#terms" target="_blank" rel="noopener" data-policy-review>Terms & Conditions</a>
-    <a href="./policies.html#privacy" target="_blank" rel="noopener" data-policy-review>Privacy Policy</a>
-    <a href="./policies.html#community" target="_blank" rel="noopener" data-policy-review>Community Guidelines</a>
-    <a href="./policies.html#cookies" target="_blank" rel="noopener" data-policy-review>Cookie Policy</a>
-    <a href="./policies.html#copyright" target="_blank" rel="noopener" data-policy-review>Copyright Policy</a>
-    <a href="./policies.html#safety" target="_blank" rel="noopener" data-policy-review>Safety & Appeals</a>
-    <a href="./policies.html#business" target="_blank" rel="noopener" data-policy-review>Business & Payments</a>
+    <a href="./terms.html" target="_blank" rel="noopener">Terms & Conditions</a>
+    <a href="./privacy.html" target="_blank" rel="noopener">Privacy Policy</a>
    </div>
-   <div id="legalProgress" class="legal-progress" aria-live="polite">0 of 7 documents opened.</div>
-   <label class="legal-accept"><input id="legalAccepted" type="checkbox" disabled><span>I confirm that I have read and understood the Terms & Conditions, Privacy Policy and other policies listed above, and agree to them.</span></label>
+   <label class="legal-accept"><input id="legalAccepted" type="checkbox"><span>I confirm that I have read and agree to the Terms & Conditions and Privacy Policy.</span></label>
   </div>
 
   <form id="authForm"><h2 id="authTitle">Welcome back</h2><label for="email">Email</label><input id="email" type="email" autocomplete="email" required placeholder="you@example.com">
@@ -327,19 +331,10 @@ function showTab(tab){document.querySelectorAll("[data-panel]").forEach(x=>x.cla
 document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.tab)));
 document.querySelectorAll("[data-open-profile]").forEach(b=>b.addEventListener("click",()=>showTab("profile")));document.querySelectorAll("[data-open-discover]").forEach(b=>b.addEventListener("click",()=>showTab("discover")));
 
-const reviewedPolicies=new Set();
-document.querySelectorAll("[data-policy-review]").forEach(link=>{
- link.addEventListener("click",()=>{
-  reviewedPolicies.add(link.getAttribute("href"));
-  link.classList.add("reviewed");
-  $("legalProgress").textContent=reviewedPolicies.size+" of 7 documents opened.";
-  if(reviewedPolicies.size===7){$("legalAccepted").disabled=false;$("legalProgress").textContent="All 7 documents opened. Please confirm you have read and understood them."}
- });
-});
 $("authForm").addEventListener("submit",e=>{
  if(!$("legalAccepted").checked){
   e.preventDefault();
-  $("authStatus").textContent=reviewedPolicies.size===7?"Please confirm that you have read and agree to the policies.":"Please open all 7 policy documents and review them before continuing.";
+  $("authStatus").textContent="Please confirm that you agree to the Terms & Conditions and Privacy Policy before continuing.";
   $("authStatus").classList.remove("hidden");
   $("legalGate").scrollIntoView({behavior:"smooth",block:"center"});
  }
