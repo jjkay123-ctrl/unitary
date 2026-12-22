@@ -211,6 +211,18 @@ body::after{
 .unitary-legal-corner a:hover{text-decoration:underline}
 @media(max-width:480px){.unitary-legal-corner{left:8px;bottom:8px;font-size:11px;gap:9px}}
 </style>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Permanent+Marker&display=swap" rel="stylesheet">
+<style id="unitary-graffiti-tagline">
+.unitary-loader-content{gap:22px}
+.unitary-loader-logo{width:clamp(150px,38vw,220px);height:clamp(150px,38vw,220px)}
+.unitary-loader-wordmark{display:none!important}
+.unitary-loader-tagline.unitary-graffiti{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:clamp(8px,2.5vw,18px);margin:0;max-width:min(94vw,700px);font-family:'Permanent Marker','Comic Sans MS',cursive;font-size:clamp(27px,7.5vw,48px);font-weight:400;line-height:1.12;letter-spacing:1px;text-transform:none;color:#fff;text-shadow:3px 3px 0 #3b0764,5px 5px 0 rgba(0,0,0,.55),0 0 18px rgba(216,180,254,.65)}
+.unitary-loader-tagline.unitary-graffiti span{display:inline-block;transform:rotate(-4deg);-webkit-text-stroke:.5px rgba(255,255,255,.7)}
+.unitary-loader-tagline.unitary-graffiti .graffiti-connect{color:#f9a8d4;transform:rotate(-5deg)}
+.unitary-loader-tagline.unitary-graffiti .graffiti-share{color:#d8b4fe;transform:rotate(3deg)}
+.unitary-loader-tagline.unitary-graffiti .graffiti-belong{color:#67e8f9;transform:rotate(-2deg)}
+@media(max-width:380px){.unitary-loader-content{gap:17px}.unitary-loader-tagline.unitary-graffiti{font-size:clamp(25px,8vw,34px);gap:8px}}
+</style>
 </head>
 <body>
 
@@ -221,7 +233,7 @@ body::after{
  </div>
  <div class="unitary-loader-content">
   <img class="unitary-loader-logo" src="./unitary-logo.png" alt="Unitary logo">
-  <div class="unitary-loader-tagline">Connect · Share · Belong</div>
+  <div class="unitary-loader-tagline unitary-graffiti" aria-label="Connect, Share, Belong"><span class="graffiti-connect">Connect</span><span class="graffiti-share">Share</span><span class="graffiti-belong">Belong</span></div>
   <div class="unitary-loader-dots" aria-hidden="true"><i></i><i></i><i></i></div>
   <div class="unitary-loader-caption">Preparing your universe…</div>
  </div>
