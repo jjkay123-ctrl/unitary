@@ -423,4 +423,43 @@ const {data:{session}}=await supabase.auth.getSession();if(session)await enter(s
  document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelAnimationFrame(raf);else raf=requestAnimationFrame(draw);});
 })();
 </script>
+
+<script id="unitary-auto-update">
+/* Detect newly deployed site files and load them automatically. */
+(()=> {
+ const CHECK_EVERY=60000;
+ let baseline=null,checking=false,reloadPending=false;
+ const hasUnsavedFocus=()=> {
+  const el=document.activeElement;
+  return !!el && (el.matches('input,textarea,select,[contenteditable="true"]'));
+ };
+ const fetchCurrent=async()=> {
+  const response=await fetch(location.pathname+location.search+(location.search?'&':'?')+'__unitary_check='+Date.now(),{
+   cache:'no-store',
+   headers:{'Cache-Control':'no-cache'}
+  });
+  if(!response.ok)throw new Error('Update check failed');
+  return await response.text();
+ };
+ const check=async()=> {
+  if(checking||document.visibilityState!=='visible')return;
+  checking=true;
+  try {
+   const latest=await fetchCurrent();
+   if(baseline===null){baseline=latest;return;}
+   if(latest!==baseline){
+    reloadPending=true;
+    if(!hasUnsavedFocus())location.reload();
+   }
+   if(reloadPending&&!hasUnsavedFocus())location.reload();
+  }catch(_){}
+  finally{checking=false;}
+ };
+ check();
+ setInterval(check,CHECK_EVERY);
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')check();});
+ document.addEventListener('focusout',()=>{if(reloadPending)setTimeout(()=>{if(!hasUnsavedFocus())location.reload();},800);});
+})();
+</script>
+
 </body></html>
