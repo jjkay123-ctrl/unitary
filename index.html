@@ -149,7 +149,7 @@ async function loadReels(){
  const box=$("reelsList");box.replaceChildren();
  const {data,error}=await supabase.from("posts").select("id,user_id,content,media_path,created_at").not("media_path","is",null).order("created_at",{ascending:false}).limit(60);
  if(error){box.textContent=error.message;return}
- const videos=(data||[]).filter(p=>/\\.(mp4|webm|mov|m4v)(\\?|$)/i.test(p.media_path||""));
+ const videos=(data||[]).filter(p=>/\.(mp4|webm|mov|m4v)(\?|$)/i.test(p.media_path||""));
  if(!videos.length){box.textContent="No reels yet. Video posts will appear here.";return}
  const ids=[...new Set(videos.map(p=>p.user_id))];const {data:people}=await supabase.from("profiles").select("id,username,display_name").in("id",ids);const map=new Map((people||[]).map(p=>[p.id,p]));
  for(const p of videos){const who=map.get(p.user_id)||{};const card=document.createElement("article");card.className="reel-card";const video=document.createElement("video");video.src=p.media_path;video.controls=true;video.playsInline=true;video.preload="metadata";video.loop=true;const caption=document.createElement("div");caption.className="reel-caption";const name=document.createElement("b");name.textContent=who.display_name||"Unitary creator";const txt=document.createElement("p");txt.textContent=p.content||"";caption.append(name,txt);card.append(video,caption);box.append(card)}
