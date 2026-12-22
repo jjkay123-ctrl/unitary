@@ -14,6 +14,29 @@ main{max-width:1040px;margin:auto;padding:22px 16px 90px}.layout{display:grid;gr
 input,textarea{width:100%;padding:12px 13px;border:1px solid var(--line);border-radius:12px;background:#0e0818;color:var(--ink);margin:5px 0 12px;outline:none}input:focus,textarea:focus{border-color:var(--accent)}textarea{resize:vertical;min-height:90px}
 h1,h2,h3,p{margin-top:0}h1{font-size:26px;letter-spacing:-.7px}h2{font-size:19px}label{font-size:13px;color:var(--muted)}.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.between{justify-content:space-between}.avatar{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#9333ea,#db2777);font-weight:800;flex:none}.post{padding:0;overflow:hidden}.posthead,.postbody,.postactions,.comments{padding:14px 16px}.postbody{white-space:pre-wrap;overflow-wrap:anywhere}.postactions{border-top:1px solid var(--line);display:flex;gap:8px;align-items:center}.postactions button{padding:7px 10px}.posthead{display:flex;align-items:center;gap:10px}.posthead .muted{margin-left:auto;font-size:12px}.comments{border-top:1px solid var(--line)}.comment{padding:7px 0;border-bottom:1px solid #30203f}.comment:last-child{border:0}.composer textarea{min-height:85px}.status{padding:10px 12px;border-radius:12px;background:#28163a;color:#e9d5ff;margin:10px 0}.status.error{background:#45172a;color:#ffd5df}.stats{display:flex;gap:20px;color:var(--muted)}.stats b{color:white}.section-title{display:flex;align-items:center;justify-content:space-between;gap:12px}.authwrap{max-width:440px;margin:7vh auto}.authwrap .card{padding:24px}.foot{color:var(--muted);font-size:12px;text-align:center;margin-top:28px}
 @media(max-width:720px){.layout{display:block}.side{position:static}.side .nav{display:flex;overflow:auto}.side .nav button{white-space:nowrap}.card{border-radius:16px}header{padding:10px 14px}main{padding:14px 12px 84px}}
+
+/* Unitary animated cosmic scene background */
+html{background:#080311}
+body{position:relative;isolation:isolate;background:#080311}
+body::before{content:"";position:fixed;inset:-18%;z-index:-2;pointer-events:none;background:
+radial-gradient(ellipse at 18% 24%,rgba(126,34,206,.42),transparent 34%),
+radial-gradient(ellipse at 78% 18%,rgba(88,28,135,.38),transparent 32%),
+radial-gradient(ellipse at 58% 78%,rgba(49,26,104,.48),transparent 38%),
+radial-gradient(ellipse at 35% 65%,rgba(192,38,211,.16),transparent 30%),
+linear-gradient(135deg,#05020d,#10051e 48%,#080311);
+background-size:150% 150%;animation:unitaryNebulaDrift 34s ease-in-out infinite alternate;will-change:background-position,transform}
+body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.48;background-image:
+radial-gradient(2px 2px at 12% 18%,#fff 55%,transparent 70%),
+radial-gradient(1px 1px at 28% 72%,#e9d5ff 55%,transparent 70%),
+radial-gradient(1.5px 1.5px at 68% 34%,#fff 55%,transparent 70%),
+radial-gradient(2px 2px at 84% 78%,#f5d0fe 55%,transparent 70%),
+radial-gradient(1px 1px at 48% 12%,#fff 55%,transparent 70%),
+radial-gradient(1px 1px at 92% 42%,#fff 55%,transparent 70%);
+background-size:360px 300px;animation:unitaryStarDrift 75s linear infinite}
+body>*{position:relative;z-index:1}
+@keyframes unitaryNebulaDrift{0%{background-position:0% 20%;transform:scale(1)}50%{background-position:55% 65%;transform:scale(1.045)}100%{background-position:100% 35%;transform:scale(1.015)}}
+@keyframes unitaryStarDrift{from{background-position:0 0}to{background-position:360px 300px}}
+@media(prefers-reduced-motion:reduce){body::before,body::after{animation:none}}
 </style>
 </head>
 <body>
