@@ -622,10 +622,10 @@ const {data:{session}}=await supabase.auth.getSession();if(session)await enter(s
  button.type='button';
  button.textContent='＋ Install Unitary';
  button.setAttribute('aria-label','Install Unitary on this device');
- button.style.cssText='position:fixed;right:16px;bottom:18px;z-index:99999;padding:11px 16px;border:1px solid #d8b4fe;border-radius:999px;background:linear-gradient(120deg,#7e22ce,#c026d3);color:white;box-shadow:0 8px 28px #0008;font-weight:750;display:none;';
+ button.style.cssText='position:fixed;right:16px;bottom:18px;z-index:99999;padding:11px 16px;border:1px solid #d8b4fe;border-radius:999px;background:linear-gradient(120deg,#7e22ce,#c026d3);color:white;box-shadow:0 8px 28px #0008;font-weight:750;display:block;';
  const refresh=()=>{
   if(matchMedia('(display-mode:standalone)').matches||navigator.standalone===true)installationComplete=true;
-  button.style.display=(!installationComplete&&installPrompt)?'block':'none';
+  button.style.display=installationComplete?'none':'block';
  };
  const mount=()=>{if(!button.isConnected)document.body.appendChild(button);refresh();};
  if(document.body)mount();
@@ -643,16 +643,22 @@ const {data:{session}}=await supabase.auth.getSession();if(session)await enter(s
   refresh();
  });
  button.addEventListener('click',async()=>{
-  if(!installPrompt||installationComplete)return;
+  if(installationComplete)return;
+  if(!installPrompt){
+   alert('Unitary is ready to be installed, but this browser has not provided its direct installation prompt. Open this website in a supported browser such as Chrome and try again. If the prompt is still unavailable, the browser may require its own Add to Home screen option; websites cannot bypass that device confirmation.');
+   return;
+  }
   const promptEvent=installPrompt;
   installPrompt=null;
   button.disabled=true;
   button.textContent='Installing…';
-  refresh();
   try{
    await promptEvent.prompt();
    const choice=await promptEvent.userChoice;
-   if(choice&&choice.outcome!=='accepted'){
+   if(choice&&choice.outcome==='accepted'){
+    installationComplete=true;
+    button.textContent='Installed';
+   }else{
     button.textContent='＋ Install Unitary';
     button.disabled=false;
    }
