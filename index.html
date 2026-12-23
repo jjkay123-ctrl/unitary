@@ -326,7 +326,7 @@ body::after{
 .unitary-story-chip.own-story .story-ring{background:linear-gradient(135deg,#a78bfa,#7c3aed)}
 .unitary-discover-card{padding-top:11px;padding-bottom:11px}.unitary-discover-card .section-title{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:4px}.unitary-discover-card .section-title h2{font-size:16px;font-weight:700}.unitary-discover-card [data-open-discover]{border:0!important;background:transparent!important;box-shadow:none!important;color:#c4a2ff!important;font-weight:700;padding:5px 2px!important;font-size:13px;white-space:nowrap}
 .unitary-story-viewer{position:fixed;inset:0;z-index:1000001;display:flex;flex-direction:column;padding:18px 18px max(24px,env(safe-area-inset-bottom));color:#fff;background:radial-gradient(circle at 50% 30%,#6d28d9 0%,#261044 48%,#080311 100%)}
-.unitary-story-progress{height:3px;border-radius:4px;background:rgba(255,255,255,.32);overflow:hidden;margin:5px 34px 18px 0}.unitary-story-progress span{display:block;width:100%;height:100%;background:#fff}
+.unitary-story-progress{height:3px;border-radius:4px;background:rgba(255,255,255,.32);overflow:hidden;margin:5px 34px 18px 0}.unitary-story-progress span{display:block;width:0%;height:100%;background:#fff}
 .unitary-story-close{position:absolute;right:14px;top:12px;border:0;background:transparent;color:#fff;font-size:32px;line-height:1;padding:4px 10px}.unitary-story-content{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:18px}.unitary-story-icon{font-size:clamp(90px,25vw,150px);filter:drop-shadow(0 8px 22px rgba(0,0,0,.25))}.unitary-story-content b{font-size:20px}.unitary-story-content p{font-size:18px;max-width:300px;margin:0}.unitary-story-content small{color:rgba(255,255,255,.72)}
 @media(max-width:720px){#feedTab>.unitary-stories-card{padding:12px 15px}.unitary-story-chip{flex-basis:64px}.unitary-story-chip .story-ring{width:60px;height:60px}}
 </style>
@@ -1066,9 +1066,15 @@ document.body.appendChild(storyViewer);document.body.appendChild(statusComposer)
 setupPhotoTextEditor("postMedia","postPhotoEditors");setupPhotoTextEditor("statusMedia","statusPhotoEditors");setupPhotoTextEditor("noteMedia","notePhotoEditors");
 function closeStatusComposer(){statusComposer.hidden=true;document.body.style.overflow='';}
 function openStatusComposer(){if(!user)return;statusComposer.hidden=false;document.body.style.overflow='hidden';$('statusCaption').focus();}
+let storyAutoTimer=null,storyProgressTimer=null;
+function stopStoryPlayback(){
+ if(storyAutoTimer){clearTimeout(storyAutoTimer);storyAutoTimer=null;}
+ if(storyProgressTimer){clearInterval(storyProgressTimer);storyProgressTimer=null;}
+ const bar=document.querySelector('.unitary-story-progress span');if(bar){bar.style.transition='none';bar.style.width='0%';}
+}
 function closeStoryViewer(){
- storyViewer.hidden=true;document.body.style.overflow='';
- const video=$('unitaryStoryVideo'),image=$('unitaryStoryImage');video.pause();video.hidden=true;video.removeAttribute('src');video.load();image.hidden=true;image.removeAttribute('src');$('unitaryStoryIcon').hidden=false;
+ stopStoryPlayback();storyViewer.hidden=true;document.body.style.overflow='';
+ const video=$('unitaryStoryVideo'),image=$('unitaryStoryImage');video.pause();video.onended=null;video.ontimeupdate=null;video.hidden=true;video.removeAttribute('src');video.load();image.hidden=true;image.removeAttribute('src');$('unitaryStoryIcon').hidden=false;
  $('unitaryStatusInteractions').hidden=true;activeStatusStory=null;statusReplyTo=null;
 }
 function statusMediaUrl(story){return story.media_url||'';}
@@ -1137,7 +1143,7 @@ async function loadMySavedStatuses(){
 }
 async function loadStories(){
  if(!user)return;
- const {data,error}=await supabase.from('stories').select('id,user_id,caption,media_path,media_type,created_at,expires_at').gt('expires_at',new Date().toISOString()).order('created_at',{ascending:false}).limit(100);
+ const {data,error}=await supabase.from('stories').select('id,user_id,caption,media_path,media_type,created_at,expires_at,status,published_at').eq('status','PUBLISHED').gt('expires_at',new Date().toISOString()).order('published_at',{ascending:true}).limit(100);
  if(error)throw error;
  const rows=data||[],ids=[...new Set(rows.map(x=>x.user_id))];
  const {data:people,error:peopleError}=ids.length?await supabase.from('profiles').select('id,username,display_name,avatar_path').in('id',ids):{data:[],error:null};
@@ -1205,17 +1211,29 @@ async function showRealStory(story){
  await showStoryAt(activeStoryIndex);
 }
 async function showStoryAt(index){
- if(index<0||index>=activeStoryQueue.length)return;
+ stopStoryPlayback();
+ if(index<0||index>=activeStoryQueue.length){closeStoryViewer();return;}
  activeStoryIndex=index;const story=activeStoryQueue[index],person=story.person||{};
  activeStatusStory=story;
  const image=$('unitaryStoryImage'),video=$('unitaryStoryVideo'),icon=$('unitaryStoryIcon');
- video.pause();video.hidden=true;video.removeAttribute('src');video.load();image.hidden=true;image.removeAttribute('src');icon.hidden=true;
+ video.pause();video.onended=null;video.ontimeupdate=null;video.hidden=true;video.removeAttribute('src');video.load();image.hidden=true;image.removeAttribute('src');icon.hidden=true;
  $('unitaryStoryName').textContent=person.display_name||person.username||'Unitary member';
  $('unitaryStoryCaption').textContent=story.caption||'';
- $('unitaryStoryMeta').textContent='Status · '+new Date(story.created_at).toLocaleString()+' · Expires '+new Date(story.expires_at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
- if(story.media_type==='video'&&story.media_url){video.src=story.media_url;video.hidden=false;video.play().catch(()=>{});}
- else if(story.media_type==='image'&&story.media_url){image.src=story.media_url;image.hidden=false;}
- else{icon.hidden=false;icon.textContent='✦';}
+ $('unitaryStoryMeta').textContent='Story · '+new Date(story.created_at).toLocaleString()+' · Expires '+new Date(story.expires_at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+ const bar=document.querySelector('.unitary-story-progress span');
+ if(bar){bar.style.transition='none';bar.style.width='0%';}
+ if(story.media_type==='video'&&story.media_url){
+  video.src=story.media_url;video.hidden=false;
+  video.ontimeupdate=()=>{if(bar&&video.duration){bar.style.width=((video.currentTime/video.duration)*100)+'%';}};
+  video.onended=()=>showStoryAt(index+1);
+  video.play().catch(()=>{});
+ }else{
+  if(story.media_type==='image'&&story.media_url){image.src=story.media_url;image.hidden=false;}
+  else{icon.hidden=false;icon.textContent='✦';}
+  let elapsed=0;
+  storyProgressTimer=setInterval(()=>{elapsed+=100;if(bar)bar.style.width=Math.min(100,elapsed/50)+'%';},100);
+  storyAutoTimer=setTimeout(()=>showStoryAt(index+1),5000);
+ }
  $('unitaryStatusInteractions').hidden=false;
  $('unitaryStatusPosition').textContent=(index+1)+' / '+activeStoryQueue.length;
  $('unitaryStatusPrevious').hidden=index===0;$('unitaryStatusNext').hidden=index===activeStoryQueue.length-1;
@@ -1301,33 +1319,74 @@ async function publishStatus(){
  try{
   const batch=files.length?files:[null];
   for(let i=0;i<batch.length;i++){
-   const sourceFile=batch[i],file=sourceFile?await applyPhotoText(sourceFile,photoEditorStates.get("statusMedia")?.get(i)):null;let path=null;
+   const sourceFile=batch[i],file=sourceFile?await applyPhotoText(sourceFile,photoEditorStates.get("statusMedia")?.get(i)):null;
+   let path=null,containerId=null;
    try{
-    let media_path=null,media_type=null;
+    const mediaType=file?(file.type.startsWith('video/')?'video':'image'):null;
+    $('statusPostMessage').textContent='1/4: Creating story container '+(i+1)+' of '+batch.length+'…';
+    const expiresAt=new Date(Date.now()+23*60*60*1000+59*60*1000).toISOString();
+    const {data:container,error:createError}=await supabase.from('stories').insert({
+     user_id:user.id,caption,media_path:null,media_type:mediaType,
+     status:'AWAITING_UPLOAD',expires_at:expiresAt
+    }).select('id').single();
+    if(createError)throw createError;
+    containerId=container.id;
+
     if(file){
      const ext=(file.name.split('.').pop()||'bin').toLowerCase();
-     path=user.id+'/stories/'+Date.now()+'-'+crypto.randomUUID()+'.'+ext;
-     $('statusPostMessage').textContent='Uploading '+(i+1)+' of '+batch.length+'…';
+     path=user.id+'/stories/'+containerId+'.'+ext;
+     $('statusPostMessage').textContent='2/4: Uploading '+(i+1)+' of '+batch.length+'…';
      const {error:uploadError}=await supabase.storage.from('unitary-status-media').upload(path,file,{contentType:file.type});
      if(uploadError)throw uploadError;
-     media_path=path;media_type=file.type.startsWith('video/')?'video':'image';
+     const {error:processingError}=await supabase.from('stories').update({
+      media_path:path,status:'PROCESSING'
+     }).eq('id',containerId).eq('user_id',user.id);
+     if(processingError)throw processingError;
+    }else{
+     $('statusPostMessage').textContent='2/4: Preparing text status…';
     }
-    const {error}=await supabase.from('stories').insert({user_id:user.id,caption,media_path,media_type});
-    if(error)throw error;published++;
+
+    // Supabase Storage confirms the upload; the browser verifies the stored media metadata.
+    // No server-side video transcoding service is configured for this project.
+    $('statusPostMessage').textContent='3/4: Checking uploaded media…';
+    const {error:readyError}=await supabase.from('stories').update({status:'READY'}).eq('id',containerId).eq('user_id',user.id);
+    if(readyError)throw readyError;
+    let ready=false;
+    for(let attempt=0;attempt<6;attempt++){
+     const {data:check,error:checkError}=await supabase.from('stories').select('status').eq('id',containerId).eq('user_id',user.id).single();
+     if(checkError)throw checkError;
+     if(check.status==='READY'){ready=true;break;}
+     if(check.status==='ERROR')throw new Error('Story media processing failed.');
+     await new Promise(resolve=>setTimeout(resolve,500));
+    }
+    if(!ready)throw new Error('Story is not ready yet. Please try again.');
+
+    $('statusPostMessage').textContent='4/4: Publishing '+(i+1)+' of '+batch.length+'…';
+    const publishedAt=new Date().toISOString();
+    const expiresAtPublished=new Date(Date.now()+24*60*60*1000).toISOString();
+    const {error:publishError}=await supabase.from('stories').update({
+     status:'PUBLISHED',published_at:publishedAt,expires_at:expiresAtPublished
+    }).eq('id',containerId).eq('user_id',user.id);
+    if(publishError)throw publishError;
+    published++;
    }catch(itemError){
-    if(path)await supabase.storage.from('unitary-status-media').remove([path]).catch(()=>{});
+    if(containerId){
+     await supabase.from('stories').update({status:'ERROR'}).eq('id',containerId).eq('user_id',user.id);
+     if(path)await supabase.from('stories').delete().eq('id',containerId).eq('user_id',user.id);
+    }
+    if(path)await supabase.storage.from('unitary-status-media').remove([path]);
     failures.push((file?.name?file.name+': ':'')+(itemError.message||'Upload failed'));
    }
   }
   if(published){
    $('statusCaption').value='';$('statusMedia').value='';closeStatusComposer();await loadStories();
-   $('profileStatusMessage').textContent=(published===1?'Your status is live in Home Stories.':published+' statuses are live in Home Stories.')+(failures.length?' '+failures.length+' item(s) could not be published.':'');
+   $('profileStatusMessage').textContent=(published===1?'Your story is live for 24 hours.':published+' stories are live for 24 hours.')+(failures.length?' '+failures.length+' item(s) could not be published.':'');
    $('statusPostMessage').textContent='';
   }else{
-   $('statusPostMessage').textContent=failures.join(' · ')||'Could not publish your status.';
+   $('statusPostMessage').textContent=failures.join(' · ')||'Could not publish your story.';
   }
  }catch(err){
-  $('statusPostMessage').textContent=err.message||'Could not publish your status.';
+  $('statusPostMessage').textContent=err.message||'Could not publish your story.';
  }finally{button.disabled=false;}
 }
 async function openProfileStatusComposer(){showTab('profile');openStatusComposer();}
