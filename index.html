@@ -290,6 +290,20 @@ body::after{
 .unitary-discover-card [data-open-discover]{border:0;border-radius:999px;padding:9px 17px;background:linear-gradient(135deg,#7c3aed,#c026d3);color:#fff;font-weight:700;box-shadow:0 5px 16px rgba(124,58,237,.28);white-space:nowrap;}
 .unitary-discover-card [data-open-discover]:active{transform:translateY(1px);filter:brightness(1.08);}
 </style>
+
+<style id="unitary-sample-stories-and-discover">
+.unitary-stories-card .story-strip{display:flex;gap:13px;overflow-x:auto;padding:10px 2px 6px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.unitary-story-chip{appearance:none;border:0!important;background:transparent!important;box-shadow:none!important;padding:0!important;display:flex;flex:0 0 66px;flex-direction:column;align-items:center;gap:5px;color:var(--ink)!important;font-size:12px;line-height:1.2;white-space:nowrap}
+.unitary-story-chip .story-ring{display:grid;place-items:center;width:62px;height:62px;margin:0;padding:3px;border-radius:50%;background:linear-gradient(135deg,#f9a8d4,#a855f7,#fbbf24)}
+.unitary-story-chip .story-ring>span{display:grid;place-items:center;width:100%;height:100%;border:3px solid #160d25;border-radius:50%;background:linear-gradient(145deg,#4c1d95,#831843);font-size:25px}
+.unitary-story-chip.own-story .story-ring{background:linear-gradient(135deg,#a78bfa,#7c3aed)}
+.story-maya{background:linear-gradient(145deg,#16a085,#f6d365)!important}.story-leo{background:linear-gradient(145deg,#f97316,#7c2d12)!important}.story-ana{background:linear-gradient(145deg,#ec4899,#7c3aed)!important}.story-sam{background:linear-gradient(145deg,#0ea5e9,#164e63)!important}.story-priya{background:linear-gradient(145deg,#06b6d4,#312e81)!important}.story-theo{background:linear-gradient(145deg,#f59e0b,#be123c)!important}
+.unitary-discover-card{padding-top:11px;padding-bottom:11px}.unitary-discover-card .section-title{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:4px}.unitary-discover-card .section-title h2{font-size:16px;font-weight:700}.unitary-discover-card [data-open-discover]{border:0!important;background:transparent!important;box-shadow:none!important;color:#c4a2ff!important;font-weight:700;padding:5px 2px!important;font-size:13px;white-space:nowrap}
+.unitary-story-viewer{position:fixed;inset:0;z-index:1000001;display:flex;flex-direction:column;padding:18px 18px max(24px,env(safe-area-inset-bottom));color:#fff;background:radial-gradient(circle at 50% 30%,#6d28d9 0%,#261044 48%,#080311 100%)}
+.unitary-story-progress{height:3px;border-radius:4px;background:rgba(255,255,255,.32);overflow:hidden;margin:5px 34px 18px 0}.unitary-story-progress span{display:block;width:100%;height:100%;background:#fff}
+.unitary-story-close{position:absolute;right:14px;top:12px;border:0;background:transparent;color:#fff;font-size:32px;line-height:1;padding:4px 10px}.unitary-story-content{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:18px}.unitary-story-icon{font-size:clamp(90px,25vw,150px);filter:drop-shadow(0 8px 22px rgba(0,0,0,.25))}.unitary-story-content b{font-size:20px}.unitary-story-content p{font-size:18px;max-width:300px;margin:0}.unitary-story-content small{color:rgba(255,255,255,.72)}
+@media(max-width:720px){#feedTab>.unitary-stories-card{padding:12px 15px}.unitary-story-chip{flex-basis:64px}.unitary-story-chip .story-ring{width:60px;height:60px}}
+</style>
 </head>
 <body>
 
@@ -340,8 +354,16 @@ body::after{
      <div class="profile-overview"><div id="feedAvatar" class="avatar">U</div><div><h1 id="feedDisplayName" style="margin:0 0 2px">Your name</h1><div id="feedUsername" class="muted small">@username</div><div class="profile-numbers"><span><b id="feedPostCount">0</b>posts</span><span><b id="feedFollowerCount">0</b>followers</span><span><b id="feedFollowingCount">0</b>following</span></div></div></div>
      <p id="feedBio" class="profile-bio">Add bio</p><div class="row" style="margin-top:12px"><button class="quiet" data-open-profile> Edit profile </button><button class="quiet" data-open-discover>Find people</button></div>
     </div>
-     <div class="card unitary-stories-card"><div class="section-title"><h2>Stories</h2><span class="muted small">Your space to share moments</span></div><div class="story-strip"><div class="story-item"><div class="story-ring"><span>＋</span></div>Your story</div></div><p class="small muted" style="margin:0">No stories available yet. Stories from the community will appear here.</p></div>
-     <div class="card unitary-discover-card"><div class="section-title"><h2>Discover people</h2><button type="button" class="quiet" data-open-discover>See all</button></div><p class="small muted">Meet people in the Unitary community.</p><div id="homePeopleList" aria-live="polite"><span class="small muted">Loading people…</span></div></div>
+     <div class="card unitary-stories-card"><div class="section-title"><h2>Stories</h2><span class="muted small">Sample stories</span></div><div class="story-strip">
+      <button type="button" class="story-item unitary-story-chip own-story" data-story-open="you" aria-label="Your story"><span class="story-ring"><span>＋</span></span><span>Your story</span></button>
+      <button type="button" class="story-item unitary-story-chip" data-story-open="maya" data-story-icon="🏔️" data-story-caption="Morning hike, worth the climb." aria-label="Maya's sample story"><span class="story-ring story-maya"><span>🏔️</span></span><span>Maya</span></button>
+      <button type="button" class="story-item unitary-story-chip" data-story-open="leo" data-story-icon="🍜" data-story-caption="Homemade ramen night!" aria-label="Leo's sample story"><span class="story-ring story-leo"><span>🍜</span></span><span>Leo</span></button>
+      <button type="button" class="story-item unitary-story-chip" data-story-open="ana" data-story-icon="🎨" data-story-caption="New painting finally finished." aria-label="Ana's sample story"><span class="story-ring story-ana"><span>🎨</span></span><span>Ana</span></button>
+      <button type="button" class="story-item unitary-story-chip" data-story-open="sam" data-story-icon="🐶" data-story-caption="Someone wants another walk." aria-label="Sam's sample story"><span class="story-ring story-sam"><span>🐶</span></span><span>Sam</span></button>
+      <button type="button" class="story-item unitary-story-chip" data-story-open="priya" data-story-icon="🌊" data-story-caption="Waves at sunset." aria-label="Priya's sample story"><span class="story-ring story-priya"><span>🌊</span></span><span>Priya</span></button>
+      <button type="button" class="story-item unitary-story-chip" data-story-open="theo" data-story-icon="🛹" data-story-caption="First clean kickflip." aria-label="Theo's sample story"><span class="story-ring story-theo"><span>🛹</span></span><span>Theo</span></button>
+     </div><div id="unitaryStoryViewer" class="unitary-story-viewer" hidden role="dialog" aria-modal="true" aria-label="Sample story"><div class="unitary-story-progress"><span></span></div><button type="button" class="unitary-story-close" data-story-close aria-label="Close story">×</button><div class="unitary-story-content"><div id="unitaryStoryIcon" class="unitary-story-icon">🏔️</div><b id="unitaryStoryName">Maya</b><p id="unitaryStoryCaption">Morning hike, worth the climb.</p><small>Sample story · Preview only</small></div></div></div>
+     <div class="card unitary-discover-card"><div class="section-title"><h2>Suggested for you</h2><button type="button" class="quiet" data-open-discover>Discover</button></div><div id="homePeopleList" aria-live="polite"><span class="small muted">Loading people…</span></div></div>
     <div class="section-title"><h2>Posts</h2><button id="refresh" class="quiet">Refresh</button></div><div id="feed"></div>
     
    </div>
@@ -781,4 +803,8 @@ const {data:{session}}=await supabase.auth.getSession();if(session)await enter(s
 })();
 </script>
 
+
+<script id="unitary-sample-story-viewer">
+(()=>{const viewer=document.getElementById('unitaryStoryViewer');if(!viewer)return;const close=()=>{viewer.hidden=true;document.body.style.overflow='';};document.querySelectorAll('[data-story-open]').forEach(button=>button.addEventListener('click',()=>{if(button.dataset.storyOpen==='you'){const name=document.getElementById('unitaryStoryName');const icon=document.getElementById('unitaryStoryIcon');const caption=document.getElementById('unitaryStoryCaption');name.textContent='Your story';icon.textContent='＋';caption.textContent='Your story space is ready. Story posting will be connected here.';}else{document.getElementById('unitaryStoryName').textContent=button.dataset.storyOpen.charAt(0).toUpperCase()+button.dataset.storyOpen.slice(1);document.getElementById('unitaryStoryIcon').textContent=button.dataset.storyIcon||'✨';document.getElementById('unitaryStoryCaption').textContent=button.dataset.storyCaption||'';}viewer.hidden=false;document.body.style.overflow='hidden';}));viewer.querySelector('[data-story-close]')?.addEventListener('click',close);viewer.addEventListener('click',event=>{if(event.target===viewer)close();});document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!viewer.hidden)close();});})();
+</script>
 </body></html>
