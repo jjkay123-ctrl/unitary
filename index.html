@@ -808,7 +808,7 @@ async function publishReel(){
   await loadReels();
  }catch(err){
   if(storagePath)await supabase.storage.from("post-media").remove([storagePath]).catch(()=>{});
-  if(containerId)await supabase.from("unitary_reel_containers").delete().eq("id",containerId).eq("user_id",user.id);
+  if(containerId)await supabase.from("unitary_reel_containers").update({status:"ERROR"}).eq("id",containerId).eq("user_id",user.id).catch(()=>{});
   status(err.message||"Could not publish this Reel.",true);
  }finally{button.disabled=false}
 }
