@@ -239,9 +239,9 @@ body::after{
   <div class="unitary-loader-caption">Preparing your universe…</div>
  </div>
 </div>
-<header><a href="./" aria-label="Unitary home"><img class="brand-logo header-logo" src="./unitary-logo.png" alt="Unitary"></a><div class="row"><span id="headerUser" class="muted small"></span><button id="signOut" class="quiet hidden">Sign out</button></div></header>
+<header><a href="./" aria-label="Unitary home"><img class="brand-logo header-logo" src="./unitary-logo.png" alt="Unitary"></a><div class="row home-header-account hidden"><span id="headerUser" class="muted small"></span><button id="signOut" class="quiet hidden">Sign out</button></div></header>
 <main>
-<nav class="unitary-legal-corner" aria-label="Legal documents"><a href="./terms.html">Terms & Conditions</a><a href="./privacy.html">Privacy Policy</a></nav>
+<nav class="unitary-legal-corner hidden" aria-label="Legal documents"><a href="./terms.html">Terms & Conditions</a><a href="./privacy.html">Privacy Policy</a></nav>
 <section id="authView" class="authwrap">
  <div class="card"><img class="brand-logo" src="./unitary-logo.png" alt="Unitary"><p class="muted">A place to connect, create and discover.</p>
   <div id="authStatus" class="status hidden" role="status"></div>
@@ -267,10 +267,10 @@ body::after{
 </section>
 <section id="appView" class="hidden">
  <div class="layout">
-  <aside class="side"><div class="card"><div class="row"><div id="sideAvatar" class="avatar">U</div><div><b id="sideName">Your profile</b><div id="sideHandle" class="muted small"></div></div></div><div class="stats" style="margin:16px 0"><span><b id="postCount">0</b> posts</span><span><b id="followingCount">0</b> following</span></div><div class="nav"><button class="active" data-tab="feed">⌂ &nbsp; Home feed</button><button data-tab="reels">▶ &nbsp; Reels</button><button data-tab="profile">◯ &nbsp; My profile</button><button data-tab="discover">⌕ &nbsp; Discover</button><button data-tab="hub">✦ &nbsp; Hub & communities</button><button data-tab="messages">✉ &nbsp; Messages</button><button data-tab="notifications">♢ &nbsp; Notifications</button><button data-tab="settings">⚙ &nbsp; Settings</button><button data-tab="earn">✦ &nbsp; Earn & business</button></div></div><div class="card small muted">Unitary is being rebuilt from the supplied design. More modules will be activated in stages.</div></aside>
+  <aside class="side"><div class="card"><div class="row hidden"><div id="sideAvatar" class="avatar">U</div><div><b id="sideName">Your profile</b><div id="sideHandle" class="muted small"></div></div></div><div class="stats hidden" style="margin:16px 0"><span><b id="postCount">0</b> posts</span><span><b id="followingCount">0</b> following</span></div><div class="nav"><button class="active" data-tab="feed">⌂ &nbsp; Home feed</button><button data-tab="reels">▶ &nbsp; Reels</button><button data-tab="profile">◯ &nbsp; My profile</button><button data-tab="discover">⌕ &nbsp; Discover</button><button data-tab="hub">✦ &nbsp; Hub & communities</button><button data-tab="messages">✉ &nbsp; Messages</button><button data-tab="notifications">♢ &nbsp; Notifications</button><button data-tab="settings">⚙ &nbsp; Settings</button><button data-tab="earn">✦ &nbsp; Earn & business</button></div></div></aside>
   <section>
    <div id="feedTab" data-panel="feed">
-    <div class="card">
+    <div class="card hidden">
      <div class="profile-overview"><div id="feedAvatar" class="avatar">U</div><div><h1 id="feedDisplayName" style="margin:0 0 2px">Your name</h1><div id="feedUsername" class="muted small">@username</div><div class="profile-numbers"><span><b id="feedPostCount">0</b>posts</span><span><b id="feedFollowerCount">0</b>followers</span><span><b id="feedFollowingCount">0</b>following</span></div></div></div>
      <p id="feedBio" class="profile-bio">Add bio</p><div class="row" style="margin-top:12px"><button class="quiet" data-open-profile> Edit profile </button><button class="quiet" data-open-discover>Find people</button></div>
     </div>
