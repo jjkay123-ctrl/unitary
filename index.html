@@ -549,7 +549,7 @@ const SUPABASE_URL="https://xyjpstrnyeiqhbajkxbs.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY="sb_publishable_ivrgL8JNJQSWOGZCnihbMw_qbcf2bKD";
 const supabase=createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
 const $=id=>document.getElementById(id);
-$("togglePassword").addEventListener("click",()=>{const input=$("password");const showing=input.type==="password";input.type=showing?"text":"password";$("togglePassword").textContent=showing?"Hide":"Show";$("togglePassword").setAttribute("aria-label",showing?"Hide password":"Show password");$("togglePassword").setAttribute("aria-pressed",String(showing));});
+// Password visibility is handled by a standalone script after the page markup.
 // Remember only the email address; never store account passwords in site storage.
 try{const savedEmail=localStorage.getItem("unitary_remembered_email");if(savedEmail){$("email").value=savedEmail;$("rememberEmail").checked=true}}catch{}
 let user=null,profile=null,signup=false,posts=[];
@@ -1384,5 +1384,26 @@ const {data:{session}}=await supabase.auth.getSession();if(session)await enter(s
 
 <script id="unitary-sample-story-viewer">
 (()=>{const viewer=document.getElementById('unitaryStoryViewer');if(!viewer)return;const close=()=>{viewer.hidden=true;document.body.style.overflow='';const v=document.getElementById('unitaryStoryVideo');v.pause();v.removeAttribute('src');v.load();document.getElementById('unitaryStoryImage').removeAttribute('src');};document.querySelectorAll('[data-story-open]:not([data-story-open="you"])').forEach(button=>button.addEventListener('click',()=>{const im=document.getElementById('unitaryStoryImage'),vd=document.getElementById('unitaryStoryVideo'),ic=document.getElementById('unitaryStoryIcon');im.hidden=true;vd.hidden=true;ic.hidden=false;const statusActions=document.getElementById('unitaryStatusInteractions');if(statusActions)statusActions.hidden=true;if(button.dataset.storyOpen==='you'){const name=document.getElementById('unitaryStoryName');const icon=document.getElementById('unitaryStoryIcon');const caption=document.getElementById('unitaryStoryCaption');name.textContent='Your story';icon.textContent='＋';caption.textContent='Your story space is ready. Story posting will be connected here.';}else{document.getElementById('unitaryStoryName').textContent=button.dataset.storyOpen.charAt(0).toUpperCase()+button.dataset.storyOpen.slice(1);document.getElementById('unitaryStoryIcon').textContent=button.dataset.storyIcon||'✨';document.getElementById('unitaryStoryCaption').textContent=button.dataset.storyCaption||'';}viewer.hidden=false;document.body.style.overflow='hidden';}));viewer.querySelector('[data-story-close]')?.addEventListener('click',close);viewer.addEventListener('click',event=>{if(event.target===viewer)close();});document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!viewer.hidden)close();});})();
+</script>
+
+<script id="unitary-password-visibility">
+(()=>{
+ const toggle=()=>{
+  const button=document.getElementById('togglePassword');
+  const input=document.getElementById('password');
+  if(!button||!input)return;
+  const show=input.type==='password';
+  input.type=show?'text':'password';
+  button.textContent=show?'Hide':'Show';
+  button.setAttribute('aria-label',show?'Hide password':'Show password');
+  button.setAttribute('aria-pressed',String(show));
+ };
+ document.addEventListener('click',event=>{
+  const button=event.target.closest('#togglePassword');
+  if(!button)return;
+  event.preventDefault();
+  toggle();
+ });
+})();
 </script>
 </body></html>
