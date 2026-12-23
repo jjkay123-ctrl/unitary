@@ -141,3 +141,68 @@ grant insert, update on public.profiles to authenticated;
 grant select, insert, update, delete on public.posts to authenticated;
 grant select, insert, delete on public.follows, public.post_likes, public.comments to authenticated;
 grant select, insert, update, delete on public.unitary_documents to authenticated;
+
+-- ==========================================
+-- UNITARY DIRECT MESSAGES + REALTIME
+-- ==========================================
+
+create table if not exists public.unitary_messages (
+  id uuid primary key default gen_random_uuid(),
+  sender_id uuid not null references public.profiles(id) on delete cascade,
+  recipient_id uuid not null references public.profiles(id) on delete cascade,
+  body text not null check (char_length(trim(body)) between 1 and 4000),
+  created_at timestamptz not null default now(),
+  read_at timestamptz,
+  constraint unitary_messages_no_self_message check (sender_id <> recipient_id)
+);
+
+alter table public.unitary_messages enable row level security;
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public'
+      and tablename = 'unitary_messages'
+      and policyname = 'Participants read messages'
+  ) then
+    create policy "Participants read messages"
+      on public.unitary_messages for select to authenticated
+      using ((select auth.uid()) = sender_id or (select auth.uid()) = recipient_id);
+  end if;
+
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public'
+      and tablename = 'unitary_messages'
+      and policyname = 'Users send messages'
+  ) then
+    create policy "Users send messages"
+      on public.unitary_messages for insert to authenticated
+      with check ((select auth.uid()) = sender_id and sender_id <> recipient_id);
+  end if;
+
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public'
+      and tablename = 'unitary_messages'
+      and policyname = 'Recipients mark messages read'
+  ) then
+    create policy "Recipients mark messages read"
+      on public.unitary_messages for update to authenticated
+      using (recipient_id = (select auth.uid()))
+      with check (recipient_id = (select auth.uid()));
+  end if;
+
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime'
+      and schemaname = 'public'
+      and tablename = 'unitary_messages'
+  ) then
+    alter publication supabase_realtime add table public.unitary_messages;
+  end if;
+end
+$$;
+
+grant select, insert, update on public.unitary_messages to authenticated;
