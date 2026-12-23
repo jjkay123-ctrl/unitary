@@ -1400,6 +1400,13 @@ storyStrip.addEventListener('click',e=>{
  const queue=activeStories.filter(x=>x.user_id===chip.dataset.statusUser);
  if(queue.length)showRealStory(queue[0]);
 });
+function handleStoryTap(event){
+ const rect=event.currentTarget.getBoundingClientRect(),x=event.clientX-rect.left;
+ if(x<rect.width*0.35)showStoryAt(activeStoryIndex-1);
+ else showStoryAt(activeStoryIndex+1);
+}
+$('unitaryStoryImage').addEventListener('click',handleStoryTap);
+$('unitaryStoryIcon').addEventListener('click',handleStoryTap);
 $('unitaryStatusPrevious').addEventListener('click',()=>showStoryAt(activeStoryIndex-1));
 $('unitaryStatusNext').addEventListener('click',()=>showStoryAt(activeStoryIndex+1));
 $('unitaryStatusLike').addEventListener('click',()=>toggleStatusReaction('like'));
