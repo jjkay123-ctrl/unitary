@@ -917,13 +917,16 @@ function renderStatusComments(comments,peopleMap){
  }
  addBranch('root',box,0);
 }
+let statusInteractionLoadVersion=0;
 async function loadStatusInteractions(story){
  if(!story||!user)return;
+ const requestVersion=++statusInteractionLoadVersion;
  const [reactionResult,saveResult,commentResult]=await Promise.all([
   supabase.from('story_reactions').select('user_id,reaction_type').eq('story_id',story.id),
   supabase.from('saved_stories').select('story_id').eq('story_id',story.id).eq('user_id',user.id).maybeSingle(),
   supabase.from('story_comments').select('id,user_id,content,parent_id,created_at').eq('story_id',story.id).order('created_at',{ascending:true}).limit(200)
  ]);
+ if(requestVersion!==statusInteractionLoadVersion||activeStatusStory?.id!==story.id)return;
  if(reactionResult.error)throw reactionResult.error;if(saveResult.error)throw saveResult.error;if(commentResult.error)throw commentResult.error;
  const reactions=reactionResult.data||[],mine=reactions.find(x=>x.user_id===user.id);
  $('unitaryStatusLikeCount').textContent=reactions.filter(x=>x.reaction_type==='like').length;
@@ -934,6 +937,7 @@ async function loadStatusInteractions(story){
  $('unitaryStatusSave').textContent=saveResult.data?'★ Saved':'☆ Save';
  const comments=commentResult.data||[],ids=[...new Set(comments.map(x=>x.user_id))];
  const {data:people,error:peopleError}=ids.length?await supabase.from('profiles').select('id,username,display_name').in('id',ids):{data:[],error:null};
+ if(requestVersion!==statusInteractionLoadVersion||activeStatusStory?.id!==story.id)return;
  if(peopleError)throw peopleError;
  renderStatusComments(comments,new Map((people||[]).map(x=>[x.id,x])));
 }
@@ -998,12 +1002,23 @@ async function sendStatusComment(){
  }catch(err){$('unitaryStatusCommentMessage').textContent=err.message||'Could not send comment.';}
  finally{button.disabled=false;}
 }
+let statusStoriesRefreshTimer=null,statusInteractionRefreshTimer=null;
 function ensureStatusRealtime(){
  if(statusRealtimeChannel||!user)return;
+ const scheduleStoriesRefresh=()=>{
+  clearTimeout(statusStoriesRefreshTimer);
+  statusStoriesRefreshTimer=setTimeout(()=>{loadStories().catch(e=>console.warn('Status refresh failed',e));},650);
+ };
+ const scheduleInteractionRefresh=()=>{
+  clearTimeout(statusInteractionRefreshTimer);
+  statusInteractionRefreshTimer=setTimeout(()=>{
+   if(activeStatusStory&&!storyViewer.hidden)loadStatusInteractions(activeStatusStory).catch(e=>console.warn('Status interaction refresh failed',e));
+  },350);
+ };
  statusRealtimeChannel=supabase.channel('unitary-status-live')
-  .on('postgres_changes',{event:'*',schema:'public',table:'stories'},()=>{loadStories().catch(e=>console.warn('Status refresh failed',e));})
-  .on('postgres_changes',{event:'*',schema:'public',table:'story_reactions'},payload=>{if(activeStatusStory&&(payload.new?.story_id||payload.old?.story_id)===activeStatusStory.id)loadStatusInteractions(activeStatusStory).catch(()=>{});})
-  .on('postgres_changes',{event:'*',schema:'public',table:'story_comments'},payload=>{if(activeStatusStory&&(payload.new?.story_id===activeStatusStory.id||payload.old?.story_id===activeStatusStory.id))loadStatusInteractions(activeStatusStory).catch(()=>{});})
+  .on('postgres_changes',{event:'*',schema:'public',table:'stories'},scheduleStoriesRefresh)
+  .on('postgres_changes',{event:'*',schema:'public',table:'story_reactions'},payload=>{if(activeStatusStory&&(payload.new?.story_id||payload.old?.story_id)===activeStatusStory.id)scheduleInteractionRefresh();})
+  .on('postgres_changes',{event:'*',schema:'public',table:'story_comments'},payload=>{if(activeStatusStory&&(payload.new?.story_id===activeStatusStory.id||payload.old?.story_id===activeStatusStory.id))scheduleInteractionRefresh();})
   .subscribe();
 }
 async function publishStatus(){
