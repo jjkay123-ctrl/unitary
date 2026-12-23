@@ -745,6 +745,20 @@ $("publish").onclick=async()=>{
   message("postStatus",err.message||"Could not publish your post.",true);
  }finally{$("publish").disabled=false;}
 }
+if(!window.unitaryMessageRealtime&&user){
+ const refreshMessagesLive=payload=>{
+  const messageRow=payload?.new||payload?.old||{};
+  if(messageRow.sender_id!==user.id&&messageRow.recipient_id!==user.id)return;
+  if(!document.querySelector('[data-panel="messages"]:not(.hidden)'))return;
+  clearTimeout(window.unitaryMessageRefreshTimer);
+  window.unitaryMessageRefreshTimer=setTimeout(()=>loadMessages(),250);
+ };
+ window.unitaryMessageRealtime=supabase.channel("unitary-direct-messages-"+user.id)
+  .on("postgres_changes",{event:"INSERT",schema:"public",table:"unitary_messages",filter:"recipient_id=eq."+user.id},refreshMessagesLive)
+  .on("postgres_changes",{event:"INSERT",schema:"public",table:"unitary_messages",filter:"sender_id=eq."+user.id},refreshMessagesLive)
+  .on("postgres_changes",{event:"UPDATE",schema:"public",table:"unitary_messages",filter:"recipient_id=eq."+user.id},refreshMessagesLive)
+  .subscribe();
+}
 if(!window.unitaryPostRealtime&&user){const refreshPostsLive=()=>{if(!document.querySelector('[data-panel="feed"]:not(.hidden)'))return;clearTimeout(window.unitaryPostRefreshTimer);window.unitaryPostRefreshTimer=setTimeout(()=>loadFeed(),250)};window.unitaryPostRealtime=supabase.channel("unitary-posts-live").on("postgres_changes",{event:"*",schema:"public",table:"posts"},refreshPostsLive).on("postgres_changes",{event:"*",schema:"public",table:"post_likes"},refreshPostsLive).on("postgres_changes",{event:"*",schema:"public",table:"post_dislikes"},refreshPostsLive).on("postgres_changes",{event:"*",schema:"public",table:"comments"},refreshPostsLive).subscribe()}
 $("refresh").onclick=loadFeed;
 $("saveProfile").onclick=async()=>{const username=$("editUsername").value.trim().toLowerCase();if(!/^[a-z0-9_]{3,24}$/.test(username))return message("profileStatus","Username must be 3–24 characters using letters, numbers or underscores.",true);const updates={username,display_name:$("editName").value.trim(),bio:$("editBio").value.trim(),updated_at:new Date().toISOString()};const {data,error}=await supabase.from("profiles").update(updates).eq("id",user.id).select().single();if(error)message("profileStatus",error.message,true);else{profile=data;paintProfile();message("profileStatus","Profile saved.")}};
