@@ -1015,7 +1015,13 @@ function renderStatusComments(comments,peopleMap){
    const body=document.createElement('p');body.textContent=c.content;
    const meta=document.createElement('small');meta.textContent=new Date(c.created_at).toLocaleString();
    const reply=document.createElement('button');reply.type='button';reply.textContent='Reply';reply.addEventListener('click',()=>{statusReplyTo=c.id;$('unitaryStatusReplyLabel').textContent='Replying to '+(person.display_name||person.username||'member');$('unitaryStatusReplying').hidden=false;$('unitaryStatusCommentInput').focus();});
-   item.append(who,body,meta,reply);target.append(item);
+   item.append(who,body,meta,reply);
+   if(c.user_id===user?.id){
+    const remove=document.createElement('button');remove.type='button';remove.textContent='Delete';remove.className='unitary-status-comment-delete';remove.setAttribute('aria-label','Delete your comment');
+    remove.addEventListener('click',()=>deleteStatusComment(c.id,remove));
+    item.append(remove);
+   }
+   target.append(item);
    const nested=children.get(c.id);if(nested?.length){const branch=document.createElement('div');branch.className='unitary-status-comment-replies';item.append(branch);addBranch(c.id,branch,depth+1);}
   }
  }
@@ -1094,6 +1100,19 @@ async function toggleSavedStatus(){
   await loadStatusInteractions(story);await loadMySavedStatuses();
  }catch(err){$('unitaryStatusCommentMessage').textContent=err.message||'Could not save this status.';}
  finally{button.disabled=false;}
+}
+async function deleteStatusComment(commentId,button){
+ if(!user||!commentId||!confirm('Delete this comment?'))return;
+ button.disabled=true;
+ try{
+  const {error}=await supabase.from('story_comments').delete().eq('id',commentId).eq('user_id',user.id);
+  if(error)throw error;
+  if(statusReplyTo===commentId){statusReplyTo=null;$('unitaryStatusReplying').hidden=true;}
+  if(activeStatusStory)await loadStatusInteractions(activeStatusStory);
+ }catch(err){
+  $('unitaryStatusCommentMessage').textContent=err.message||'Could not delete this comment.';
+  button.disabled=false;
+ }
 }
 async function sendStatusComment(){
  const story=activeStatusStory,content=$('unitaryStatusCommentInput').value.trim(),button=$('unitaryStatusCommentSend');
