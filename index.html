@@ -243,7 +243,7 @@ body::after{
 
 
 .ig-comments-panel{padding:12px 14px;border-top:1px solid var(--line)}.ig-comment-composer{display:flex;gap:8px;margin:10px 0}.ig-comment-composer input{min-width:0;flex:1}.ig-comment-composer button,.ig-reply{font-size:12px}.ig-comment{display:flex;flex-wrap:wrap;align-items:baseline;gap:5px}.ig-comment-list{margin-top:8px}
-</style>
+\n.unitary-photo-editors{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:12px 0}.unitary-photo-edit-card{min-width:0;padding:10px;border:1px solid var(--line,rgba(128,128,128,.3));border-radius:14px;display:grid;gap:8px}.unitary-photo-edit-preview{position:relative;aspect-ratio:4/5;max-height:300px;overflow:hidden;border-radius:10px;background:#171717}.unitary-photo-edit-preview img{width:100%;height:100%;object-fit:contain}.unitary-photo-edit-overlay{position:absolute;left:50%;max-width:90%;text-align:center;white-space:pre-wrap;overflow-wrap:anywhere;font-weight:800;text-shadow:0 2px 5px #000,1px 1px 2px #000;pointer-events:none;transform:translate(-50%,-50%)}.unitary-photo-edit-controls{display:flex;align-items:center;gap:10px}.unitary-photo-edit-controls input[type=range]{min-width:50px;flex:1}.unitary-note-media-thumb{width:48px;height:48px;object-fit:cover;border-radius:9px;flex:0 0 auto}\n</style>
 </style>
 
 <style id="unitary-loader-and-legal-updates">
@@ -457,7 +457,7 @@ body::after{
   <div id="unitaryStatusCommentMessage" class="unitary-status-help" aria-live="polite"></div>
  </section>
 </div></div></div></div>
-     <div id="statusComposer" class="unitary-status-composer" hidden role="dialog" aria-modal="true" aria-labelledby="statusComposerTitle"><div class="unitary-status-dialog"><h2 id="statusComposerTitle">Create a status</h2><p class="unitary-status-help">Share a text update or up to 10 photos/videos. Each media item becomes a status and appears in Home Stories for 24 hours.</p><label for="statusCaption">Caption</label><textarea id="statusCaption" maxlength="500" placeholder="What would you like to share?"></textarea><label for="statusMedia">Add a photo or video (optional)</label><input id="statusMedia" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" multiple><div id="statusPhotoEditors" class="unitary-photo-editors"></div><div id="statusPostMessage" class="unitary-status-help" aria-live="polite"></div><div class="unitary-status-actions"><button type="button" id="cancelStatus">Cancel</button><button type="button" id="publishStatus" class="unitary-status-primary">Share status</button></div></div></div>
+     <div id="statusComposer" class="unitary-status-composer" hidden role="dialog" aria-modal="true" aria-labelledby="statusComposerTitle"><div class="unitary-status-dialog"><h2 id="statusComposerTitle">Create a status</h2><p class="unitary-status-help">Share a text update or up to 10 photos/videos. Each media item becomes a status and appears in Home Stories for 24 hours.</p><label for="statusCaption">Caption</label><textarea id="statusCaption" maxlength="500" placeholder="What would you like to share?"></textarea><label for="statusMedia">Add a photo or video (optional)</label><input id="statusMedia" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" multiple><div id="statusPhotoEditors" class="unitary-photo-editors"></div><div id="statusPhotoEditors" class="unitary-photo-editors"></div><div id="statusPostMessage" class="unitary-status-help" aria-live="polite"></div><div class="unitary-status-actions"><button type="button" id="cancelStatus">Cancel</button><button type="button" id="publishStatus" class="unitary-status-primary">Share status</button></div></div></div>
      <div class="card unitary-discover-card"><div class="section-title"><h2>Discover people</h2><button type="button" class="quiet" data-open-discover>Discover</button></div><div id="homePeopleList" class="unitary-discover-row" aria-live="polite"><span class="small muted">Loading people…</span></div></div>
     <div class="section-title"><h2>Posts</h2><button id="refresh" class="quiet">Refresh</button></div><div id="feed"></div>
     
@@ -483,7 +483,7 @@ body::after{
  <div class="unitary-saved-status-heading"><b>Saved statuses</b><span class="small muted">Only you can see these</span></div>
  <div id="profileSavedStatuses" class="unitary-profile-status-list" aria-live="polite"><span class="small muted">Loading saved statuses…</span></div>
 </div>
-<div class="card composer"><div class="section-title"><h2>Create a post</h2></div><p class="muted">Share an update with people on Unitary.</p><textarea id="postText" maxlength="3000" placeholder="What's happening?"></textarea><label for="postMedia">Attach photos, videos or audio (up to 30 files in one post)</label><input id="postMedia" type="file" accept="image/*,video/*,audio/*" multiple><div id="postPhotoEditors" class="unitary-photo-editors"></div><div class="row between"><span class="small muted">Please be respectful and kind.</span><button id="publish">Publish post</button></div><div id="postStatus" class="status hidden"></div></div>
+<div class="card composer"><div class="section-title"><h2>Create a post</h2></div><p class="muted">Share an update with people on Unitary.</p><textarea id="postText" maxlength="3000" placeholder="What's happening?"></textarea><label for="postMedia">Attach photos, videos or audio (up to 30 files in one post)</label><input id="postMedia" type="file" accept="image/*,video/*,audio/*" multiple><div id="postPhotoEditors" class="unitary-photo-editors"></div><div id="postPhotoEditors" class="unitary-photo-editors"></div><div class="row between"><span class="small muted">Please be respectful and kind.</span><button id="publish">Publish post</button></div><div id="postStatus" class="status hidden"></div></div>
     <div class="ig-profile-tabs"><button class="active" data-profile-view="posts">▦ <span>POSTS</span></button><button data-profile-view="reels">▶ <span>REELS</span></button><button data-profile-view="tagged">♙ <span>TAGGED</span></button></div>
     <div id="myPosts" class="ig-post-grid"></div>
     
@@ -500,7 +500,7 @@ body::after{
   </div>
   <div id="noteComposer" class="unitary-note-composer hidden">
    <label for="noteContent">Share a note (up to 60 characters)</label>
-   <textarea id="noteContent" maxlength="60" rows="2" placeholder="What’s on your mind?"></textarea><label for="noteMedia">Add photos or videos (up to 10)</label><input id="noteMedia" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" multiple><div id="notePhotoEditors" class="unitary-photo-editors"></div>
+   <textarea id="noteContent" maxlength="60" rows="2" placeholder="What’s on your mind?"></textarea><label for="noteMedia">Add photos or videos (up to 10)</label><input id="noteMedia" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" multiple><div id="notePhotoEditors" class="unitary-photo-editors"></div><div id="notePhotoEditors" class="unitary-photo-editors"></div>
    <div class="row between"><span id="noteStatus" class="small muted">Notes disappear after 24 hours.</span><button type="button" id="publishNote">Publish note</button></div>
   </div>
  </section>
@@ -702,7 +702,7 @@ $("publish").onclick=async()=>{
  $("publish").disabled=true;let uploadedPaths=[];let createdPostId=null;
  try{
   const attachments=[];
-  for(let i=0;i<files.length;i++){const file=files[i],ext=(file.name.split(".").pop()||"bin").toLowerCase(),path=user.id+"/"+Date.now()+"-"+crypto.randomUUID()+"."+ext;
+  for(let i=0;i<files.length;i++){const original=files[i],file=await applyPhotoText(original,photoEditorStates.get("postMedia")?.get(i)),ext=(file.name.split(".").pop()||"bin").toLowerCase(),path=user.id+"/"+Date.now()+"-"+crypto.randomUUID()+"."+ext;
    message("postStatus","Uploading media "+(i+1)+" of "+files.length+"…");
    const {error:upErr}=await supabase.storage.from("post-media").upload(path,file,{contentType:file.type,upsert:false});if(upErr)throw upErr;
    uploadedPaths.push(path);attachments.push({media_path:path,media_type:file.type.startsWith("video/")?"video":file.type.startsWith("audio/")?"audio":"image",sort_order:i});
@@ -764,17 +764,20 @@ async function loadNotes(){
  const ids=[...latest.keys()];
  const {data:people}=ids.length?await supabase.from("profiles").select("id,username,display_name,avatar_path").in("id",ids):{data:[]};
  const peopleMap=new Map((people||[]).map(p=>[p.id,p]));
+ const noteIds=[...latest.values()].map(n=>n.id),{data:mediaRows}=noteIds.length?await supabase.from("unitary_note_media").select("id,note_id,media_path,media_type,sort_order").in("note_id",noteIds).order("sort_order",{ascending:true}):{data:[]};
+ const mediaByNote=new Map();for(const item of mediaRows||[]){if(!mediaByNote.has(item.note_id))mediaByNote.set(item.note_id,[]);const {data:link}=await supabase.storage.from("post-media").createSignedUrl(item.media_path,3600);if(link)mediaByNote.get(item.note_id).push({...item,url:link.signedUrl});}
+ const appendNoteMedia=(chip,note)=>{for(const item of mediaByNote.get(note.id)||[]){const media=document.createElement(item.media_type==="video"?"video":"img");media.src=item.url;media.className="unitary-note-media-thumb";if(media.tagName==="VIDEO"){media.muted=true;media.playsInline=true;media.preload="metadata";}else media.alt="Note attachment";chip.append(media);}};
  const own=latest.get(user.id);
  const add=document.createElement("button");add.type="button";add.className="unitary-note unitary-note-create";add.id="openNoteComposer";
  const avatar=document.createElement("span");avatar.className="unitary-note-avatar";avatar.textContent=own?"✎":"＋";
  const label=document.createElement("span");label.textContent=own?own.content:"Your note";
- add.append(avatar,label);add.addEventListener("click",()=>openNoteComposer(own?.content||""));box.append(add);
+ add.append(avatar,label);if(own)appendNoteMedia(add,own);add.addEventListener("click",()=>openNoteComposer(own?.content||""));box.append(add);
  for(const [personId,note] of latest){if(personId===user.id)continue;const person=peopleMap.get(personId)||{},chip=document.createElement("div");chip.className="unitary-note";
   const face=document.createElement("span");face.className="unitary-note-avatar";face.textContent=initials(person.display_name||person.username||"U");
   if(person.avatar_path){const img=document.createElement("img");img.src=person.avatar_path;img.alt="";img.style.cssText="width:100%;height:100%;object-fit:cover;border-radius:50%";face.textContent="";face.append(img);}
   const name=document.createElement("span");name.textContent=person.display_name||person.username||"Member";
   const content=document.createElement("span");content.className="unitary-note-content";content.textContent=note.content;
-  chip.append(face,name,content);box.append(chip);
+  chip.append(face,name,content);appendNoteMedia(chip,note);box.append(chip);
  }
 }
 function openNoteComposer(value=""){
@@ -783,16 +786,25 @@ function openNoteComposer(value=""){
 }
 $("openNoteComposer").onclick=()=>openNoteComposer();
 $("publishNote").onclick=async()=>{
- const content=$("noteContent").value.trim(),button=$("publishNote");
- if(!content)return message("noteStatus","Write a note before publishing.",true);
+ const content=$("noteContent").value.trim(),files=Array.from($("noteMedia").files||[]),button=$("publishNote");
+ if(!content&&!files.length)return message("noteStatus","Write a note or choose photos/videos first.",true);
  if(content.length>60)return message("noteStatus","Notes can contain up to 60 characters.",true);
- button.disabled=true;
+ if(files.length>10)return message("noteStatus","Choose up to 10 files.",true);
+ const allowed=["image/jpeg","image/png","image/webp","image/gif","video/mp4","video/webm","video/quicktime"];
+ const invalid=files.find(f=>!allowed.includes(f.type)||f.size>50*1024*1024);if(invalid)return message("noteStatus","Each file must be a supported photo/video under 50 MB.",true);
+ button.disabled=true;let noteId=null;const uploaded=[];
  try{
-  const {error}=await supabase.from("unitary_notes").insert({user_id:user.id,content,expires_at:new Date(Date.now()+24*60*60*1000).toISOString()});
-  if(error)throw error;
-  $("noteComposer").classList.add("hidden");$("noteContent").value="";await loadNotes();
-  message("noteStatus","Your note has been published.");
- }catch(err){message("noteStatus",err.message||"Could not publish your note.",true);}
+  const {data:note,error}=await supabase.from("unitary_notes").insert({user_id:user.id,content:content||"📷",expires_at:new Date(Date.now()+24*60*60*1000).toISOString()}).select("id").single();if(error)throw error;noteId=note.id;
+  const rows=[];
+  for(let i=0;i<files.length;i++){
+   const file=await applyPhotoText(files[i],photoEditorStates.get("noteMedia")?.get(i)),ext=(file.name.split(".").pop()||"bin").toLowerCase(),path=user.id+"/notes/"+Date.now()+"-"+crypto.randomUUID()+"."+ext;
+   message("noteStatus","Uploading attachment "+(i+1)+" of "+files.length+"…");
+   const {error:upErr}=await supabase.storage.from("post-media").upload(path,file,{contentType:file.type,upsert:false});if(upErr)throw upErr;
+   uploaded.push(path);rows.push({note_id:noteId,user_id:user.id,media_path:path,media_type:file.type.startsWith("video/")?"video":"image",sort_order:i});
+  }
+  if(rows.length){const {error:mediaErr}=await supabase.from("unitary_note_media").insert(rows);if(mediaErr)throw mediaErr;}
+  $("noteComposer").classList.add("hidden");$("noteContent").value="";$("noteMedia").value="";$("notePhotoEditors").replaceChildren();await loadNotes();message("noteStatus","Your note has been published.");
+ }catch(err){if(noteId)await supabase.from("unitary_notes").delete().eq("id",noteId);if(uploaded.length)await supabase.storage.from("post-media").remove(uploaded);message("noteStatus",err.message||"Could not publish your note.",true);}
  finally{button.disabled=false;}
 };
 async function loadMessages(){
@@ -905,7 +917,7 @@ async function applyPhotoText(file,state){
 
 let activeStoryQueue=[],activeStoryIndex=0,activeStatusStory=null,statusReplyTo=null,statusRealtimeChannel=null;
 document.body.appendChild(storyViewer);document.body.appendChild(statusComposer);
-setupPhotoTextEditor("postMedia","postPhotoEditors");setupPhotoTextEditor("statusMedia","statusPhotoEditors");setupPhotoTextEditor("noteMedia","notePhotoEditors");\nfunction closeStatusComposer(){statusComposer.hidden=true;document.body.style.overflow='';}
+setupPhotoTextEditor("postMedia","postPhotoEditors");setupPhotoTextEditor("statusMedia","statusPhotoEditors");setupPhotoTextEditor("noteMedia","notePhotoEditors");\nsetupPhotoTextEditor("postMedia","postPhotoEditors");setupPhotoTextEditor("statusMedia","statusPhotoEditors");setupPhotoTextEditor("noteMedia","notePhotoEditors");\nfunction closeStatusComposer(){statusComposer.hidden=true;document.body.style.overflow='';}
 function openStatusComposer(){if(!user)return;statusComposer.hidden=false;document.body.style.overflow='hidden';$('statusCaption').focus();}
 function closeStoryViewer(){
  storyViewer.hidden=true;document.body.style.overflow='';
@@ -1123,7 +1135,7 @@ async function publishStatus(){
  try{
   const batch=files.length?files:[null];
   for(let i=0;i<batch.length;i++){
-   const file=batch[i];let path=null;
+   const sourceFile=batch[i],file=sourceFile?await applyPhotoText(sourceFile,photoEditorStates.get("statusMedia")?.get(i)):null;let path=null;
    try{
     let media_path=null,media_type=null;
     if(file){
