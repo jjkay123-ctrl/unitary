@@ -764,11 +764,10 @@ async function loadNotes(){
  const ids=[...latest.keys()];
  const {data:people}=ids.length?await supabase.from("profiles").select("id,username,display_name,avatar_path").in("id",ids):{data:[]};
  const peopleMap=new Map((people||[]).map(p=>[p.id,p]));
- const own=latest.get(user.id),ownLabel=$("ownNoteLabel"),ownAvatar=$("inboxSelfAvatar");
- if(own){ownLabel.textContent=own.content;ownAvatar.textContent="✎";}else{ownLabel.textContent="Your note";ownAvatar.textContent=initials(profile?.display_name||profile?.username||"U");}
+ const own=latest.get(user.id);
  const add=document.createElement("button");add.type="button";add.className="unitary-note unitary-note-create";add.id="openNoteComposer";
- const avatar=document.createElement("span");avatar.className="unitary-note-avatar";avatar.textContent="＋";
- const label=document.createElement("span");label.textContent=own?"Edit your note":"Your note";
+ const avatar=document.createElement("span");avatar.className="unitary-note-avatar";avatar.textContent=own?"✎":"＋";
+ const label=document.createElement("span");label.textContent=own?own.content:"Your note";
  add.append(avatar,label);add.addEventListener("click",()=>openNoteComposer(own?.content||""));box.append(add);
  for(const [personId,note] of latest){if(personId===user.id)continue;const person=peopleMap.get(personId)||{},chip=document.createElement("div");chip.className="unitary-note";
   const face=document.createElement("span");face.className="unitary-note-avatar";face.textContent=initials(person.display_name||person.username||"U");
