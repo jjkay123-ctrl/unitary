@@ -1,12 +1,14 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#090511">
+<meta name="color-scheme" content="dark">
 <meta name="description" content="Unitary live cosmic background.">
 <title>Unitary</title>
 <style>
+:root{color-scheme:dark}
 *{box-sizing:border-box}
 html,body{margin:0;min-height:100%;width:100%;background:#090511}
 body{min-height:100vh;min-height:100dvh;overflow:hidden;isolation:isolate}
@@ -15,10 +17,12 @@ body::after{content:"";position:fixed;inset:-15%;z-index:-1;pointer-events:none;
 @keyframes cosmicArtworkDrift{0%{transform:scale(1.04) translate3d(-.4%,.2%,0)}100%{transform:scale(1.12) translate3d(.5%,-.3%,0)}}
 @keyframes nebulaFlow{0%{background-position:0% 20%}100%{background-position:100% 80%}}
 #unitary-cosmic-motion{position:fixed;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;opacity:1;mix-blend-mode:screen}
+#root{position:relative;z-index:2}
 @media(prefers-reduced-motion:reduce){body::before,body::after{animation:none!important}}
 </style>
 </head>
 <body>
+<div id="root"></div>
 <script id="unitary-cosmic-motion-script">
 (()=>{
  if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
@@ -47,12 +51,10 @@ body::after{content:"";position:fixed;inset:-15%;z-index:-1;pointer-events:none;
  let comet={x:-120,y:0,active:false,next:0};
  const draw=t=>{
   raf=requestAnimationFrame(draw);if(t-last<30)return;last=t;ctx.clearRect(0,0,w,h);
-  // Fine stars gently drift and twinkle.
   for(const q of stars){
    q.y-=q.v*.2;q.x+=Math.sin(t*.00018+q.p)*.12;if(q.y<0)q.y=h;if(q.x<0)q.x=w;if(q.x>w)q.x=0;
    const tw=.48+.52*Math.sin(t*.0011+q.p);ctx.beginPath();ctx.fillStyle='rgba(239,220,255,'+(q.a*tw)+')';ctx.arc(q.x,q.y,q.r,0,Math.PI*2);ctx.fill();
   }
-  // Slow floating luminous particles.
   for(const q of orbs){
    q.y-=q.v*.34;q.x+=Math.sin(t*.00022+q.p)*.22;
    if(q.y<-16){q.y=h+16;q.x=rand(0,w);}
@@ -62,13 +64,10 @@ body::after{content:"";position:fixed;inset:-15%;z-index:-1;pointer-events:none;
    ctx.fillStyle=glow;ctx.beginPath();ctx.arc(q.x,q.y,q.r*5,0,Math.PI*2);ctx.fill();
    ctx.fillStyle='rgba(255,239,255,'+(q.a*pulse*.8)+')';ctx.beginPath();ctx.arc(q.x,q.y,q.r*.55,0,Math.PI*2);ctx.fill();
   }
-  // Four large, continuously moving energy waves span the full scene.
-  // Amplitudes scale with viewport height so the waves remain dramatic on phones and desktops.
   wave(t,h*.22,Math.max(76,h*.105),145,0,.48,2.8);
   wave(t,h*.43,Math.max(92,h*.135),185,2.1,.56,3.2);
   wave(t,h*.65,Math.max(104,h*.155),225,4.2,.52,3.4);
   wave(t,h*.86,Math.max(88,h*.125),265,1.2,.46,3);
-  // Occasional shooting star.
   if(!comet.active&&t>comet.next)comet={x:-120,y:rand(0,h*.68),active:true,next:t+9000+Math.random()*10000};
   if(comet.active){
    comet.x+=5.2;
@@ -85,5 +84,6 @@ body::after{content:"";position:fixed;inset:-15%;z-index:-1;pointer-events:none;
  document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelAnimationFrame(raf);else raf=requestAnimationFrame(draw);});
 })();
 </script>
+<script type="module" src="/src/main.jsx"></script>
 </body>
 </html>
