@@ -282,6 +282,19 @@ body::after{
 .unitary-note-composer textarea{width:100%;resize:none;border:0;border-radius:10px;padding:10px;background:#241638;color:#f3edff;font:inherit}
 .unitary-note-composer button{border:0;border-radius:18px;padding:8px 14px;background:#7c3aed;color:white;font-weight:650;cursor:pointer}
 .unitary-note-composer .row{align-items:center;gap:10px;margin-top:8px}
+.unitary-notes-area{overflow:visible}
+.unitary-inbox-notes{gap:16px;padding:30px 4px 14px;min-height:126px}
+.unitary-note{position:relative;min-width:76px;flex:0 0 76px;gap:6px;overflow:visible}
+.unitary-note-thought{position:absolute;top:-27px;left:50%;transform:translateX(-50%);z-index:2;max-width:104px;min-width:54px;padding:6px 9px;border-radius:14px;background:#2e2e2e;color:#fff;font-size:11px;line-height:1.2;text-align:center;overflow-wrap:anywhere;box-shadow:0 4px 10px rgba(0,0,0,.28)}
+.unitary-note-thought:after{content:"";position:absolute;bottom:-4px;left:20px;width:8px;height:8px;border-radius:50%;background:#2e2e2e}
+.unitary-note-thought.empty{color:#aaa;font-style:italic}
+.unitary-note .username{font-size:11px;color:var(--muted,#aaa);max-width:82px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.unitary-note-input-row{display:flex;gap:7px}
+.unitary-note-input-row input{min-width:0;flex:1;padding:10px 12px;border:1px solid #55436b;border-radius:9px;background:#241638;color:#f3edff;font:inherit}
+.unitary-note-composer .unitary-note-input-row button{flex:none}
+.unitary-note-composer .unitary-note-input-row .unitary-note-delete{background:#333;color:#ff7777;padding:8px 12px}
+.unitary-note-meta{display:flex;justify-content:space-between;gap:8px;margin-top:8px;font-size:12px;color:#999}
+
 
 .unitary-note{display:flex;flex:0 0 78px;flex-direction:column;align-items:center;gap:7px;color:#c9bbdf;font-size:12px}
 .unitary-note-avatar,.unitary-chat-avatar{position:relative;width:58px;height:58px;border-radius:50%;display:grid;place-items:center;flex:none;background:linear-gradient(145deg,#7c3aed,#c026d3);color:white;font-size:22px;font-weight:600}
@@ -513,9 +526,9 @@ body::after{
    <button type="button" class="unitary-note unitary-note-create" id="openNoteComposer"><span class="unitary-note-avatar" id="inboxSelfAvatar">＋</span><span id="ownNoteLabel">Your note</span></button>
   </div>
   <div id="noteComposer" class="unitary-note-composer hidden">
-   <label for="noteContent">Share a note (up to 60 characters)</label>
-   <textarea id="noteContent" maxlength="60" rows="2" placeholder="What’s on your mind?"></textarea><label for="noteMedia">Add photos, videos or audio (up to 10 files together)</label><input id="noteMedia" type="file" accept="image/*,video/*,audio/*" multiple><div id="notePhotoEditors" class="unitary-photo-editors"></div>
-   <div class="row between"><span id="noteStatus" class="small muted">Notes disappear after 24 hours.</span><button type="button" id="publishNote">Publish note</button></div>
+   <label for="noteContent">Share a quick thought (up to 60 characters)</label>
+   <div class="unitary-note-input-row"><input id="noteContent" type="text" maxlength="60" placeholder="Share a quick thought…" autocomplete="off"><button type="button" id="publishNote">Share</button><button type="button" id="deleteNote" class="unitary-note-delete" title="Delete your note" aria-label="Delete your note">✕</button></div>
+   <div class="unitary-note-meta"><span id="noteStatus" class="small muted">Notes disappear after 24 hours.</span><span id="noteCharCount">0 / 60</span></div>
   </div>
  </section>
  <div class="unitary-inbox-title"><h2>Messages</h2><button type="button" disabled title="Message requests are not available yet">Requests</button></div>
@@ -872,61 +885,72 @@ function openNoteViewer(note,person,items=[]){
 async function loadNotes(){
  const box=$("messageNotes");if(!box||!user)return;
  box.replaceChildren();
- const {data:notes,error}=await supabase.from("unitary_notes").select("id,user_id,content,created_at,expires_at").gt("expires_at",new Date().toISOString()).order("created_at",{ascending:false}).limit(100);
+ const {data:notes,error}=await supabase.from("unitary_notes").select("id,user_id,content,created_at,expires_at").gt("expires_at",new Date().toISOString()).order("created_at",{ascending:false}).limit(200);
  if(error){const msg=document.createElement("span");msg.className="small muted";msg.textContent="Notes are temporarily unavailable.";box.append(msg);return;}
  const latest=new Map();for(const note of notes||[])if(!latest.has(note.user_id))latest.set(note.user_id,note);
  const ids=[...latest.keys()];
  const {data:people}=ids.length?await supabase.from("profiles").select("id,username,display_name,avatar_path").in("id",ids):{data:[]};
  const peopleMap=new Map((people||[]).map(p=>[p.id,p]));
- const noteIds=[...latest.values()].map(n=>n.id),{data:mediaRows}=noteIds.length?await supabase.from("unitary_note_media").select("id,note_id,media_path,media_type,sort_order").in("note_id",noteIds).order("sort_order",{ascending:true}):{data:[]};
- const mediaByNote=new Map();for(const item of mediaRows||[]){if(!mediaByNote.has(item.note_id))mediaByNote.set(item.note_id,[]);const {data:link}=await supabase.storage.from("post-media").createSignedUrl(item.media_path,3600);if(link)mediaByNote.get(item.note_id).push({...item,url:link.signedUrl});}
- const appendNoteMedia=(chip,note)=>{for(const item of mediaByNote.get(note.id)||[]){const media=item.media_type==="audio"?document.createElement("span"):document.createElement(item.media_type==="video"?"video":"img");if(item.media_type==="audio"){media.textContent="♫ Audio";media.className="unitary-note-audio-thumb";}else{media.src=item.url;media.className="unitary-note-media-thumb";if(media.tagName==="VIDEO"){media.muted=true;media.playsInline=true;media.preload="metadata";}else media.alt="Note attachment";}chip.append(media);}};
+ const makeAvatar=(person)=>{const face=document.createElement("span");face.className="unitary-note-avatar";face.textContent=initials(person?.display_name||person?.username||"U");if(person?.avatar_path){const img=document.createElement("img");img.src=person.avatar_path;img.alt="";img.style.cssText="width:100%;height:100%;object-fit:cover;border-radius:50%";face.textContent="";face.append(img);}return face;};
+ const makeBubble=(value,empty=false)=>{const bubble=document.createElement("span");bubble.className="unitary-note-thought"+(empty?" empty":"");bubble.textContent=value;bubble.setAttribute("aria-label",value);return bubble;};
  const own=latest.get(user.id);
- const add=document.createElement("button");add.type="button";add.className="unitary-note unitary-note-create";add.id="openNoteComposer";
- const addAvatar=document.createElement("span");addAvatar.className="unitary-note-avatar";addAvatar.textContent="＋";
- const addLabel=document.createElement("span");addLabel.textContent="Add note";
- add.append(addAvatar,addLabel);add.addEventListener("click",()=>openNoteComposer());box.append(add);
- if(own){
-  const ownChip=document.createElement("button");ownChip.type="button";ownChip.className="unitary-note";
-  const ownFace=document.createElement("span");ownFace.className="unitary-note-avatar";ownFace.textContent=initials(profile?.display_name||profile?.username||"U");
-  if(profile?.avatar_path){const img=document.createElement("img");img.src=profile.avatar_path;img.alt="";img.style.cssText="width:100%;height:100%;object-fit:cover;border-radius:50%";ownFace.textContent="";ownFace.append(img);}
-  const ownName=document.createElement("span");ownName.textContent="Your note";
-  const ownContent=document.createElement("span");ownContent.className="unitary-note-content";ownContent.textContent=own.content;
-  ownChip.append(ownFace,ownName,ownContent);appendNoteMedia(ownChip,own);ownChip.addEventListener("click",()=>openNoteViewer(own,profile,mediaByNote.get(own.id)||[]));box.append(ownChip);
- }
- for(const [personId,note] of latest){if(personId===user.id)continue;const person=peopleMap.get(personId)||{},chip=document.createElement("button");chip.type="button";chip.className="unitary-note";
-  const face=document.createElement("span");face.className="unitary-note-avatar";face.textContent=initials(person.display_name||person.username||"U");
-  if(person.avatar_path){const img=document.createElement("img");img.src=person.avatar_path;img.alt="";img.style.cssText="width:100%;height:100%;object-fit:cover;border-radius:50%";face.textContent="";face.append(img);}
-  const name=document.createElement("span");name.textContent=person.display_name||person.username||"Member";
-  const content=document.createElement("span");content.className="unitary-note-content";content.textContent=note.content;
-  chip.append(face,name,content);appendNoteMedia(chip,note);chip.addEventListener("click",()=>openNoteViewer(note,person,mediaByNote.get(note.id)||[]));box.append(chip);
+ const ownPerson=profile||{};
+ const ownChip=document.createElement("button");ownChip.type="button";ownChip.className="unitary-note unitary-note-create";ownChip.id="openNoteComposer";
+ ownChip.append(makeBubble(own?.content||"Note…",!own),makeAvatar(ownPerson));
+ const ownName=document.createElement("span");ownName.className="username";ownName.textContent="Your note";ownChip.append(ownName);
+ ownChip.addEventListener("click",()=>openNoteComposer(own?.content||""));box.append(ownChip);
+ for(const [personId,note] of latest){
+  if(personId===user.id)continue;
+  const person=peopleMap.get(personId)||{},chip=document.createElement("button");chip.type="button";chip.className="unitary-note";
+  chip.append(makeBubble(note.content||"",false),makeAvatar(person));
+  const name=document.createElement("span");name.className="username";name.textContent=person.username?"@"+person.username:(person.display_name||"Member");chip.append(name);
+  chip.addEventListener("click",()=>openNoteViewer(note,person,[]));box.append(chip);
  }
 }
+function updateNoteCounter(){const input=$("noteContent"),counter=$("noteCharCount");if(input&&counter)counter.textContent=input.value.length+" / 60";}
 function openNoteComposer(value=""){
  const composer=$("noteComposer");if(!composer)return;
- $("noteContent").value=value;message("noteStatus","Notes disappear after 24 hours.");composer.classList.remove("hidden");$("noteContent").focus();
+ $("noteContent").value=value;updateNoteCounter();message("noteStatus","Notes disappear after 24 hours.");composer.classList.remove("hidden");$("noteContent").focus();
 }
 $("openNoteComposer").onclick=()=>openNoteComposer();
+$("noteContent").addEventListener("input",updateNoteCounter);
 $("publishNote").onclick=async()=>{
- const content=$("noteContent").value.trim(),files=Array.from($("noteMedia").files||[]),button=$("publishNote");
- if(!content&&!files.length)return message("noteStatus","Write a note or choose media files first.",true);
+ const content=$("noteContent").value.trim(),button=$("publishNote");
+ if(!content)return message("noteStatus","Write a quick thought first.",true);
  if(content.length>60)return message("noteStatus","Notes can contain up to 60 characters.",true);
- if(files.length>10)return message("noteStatus","Choose up to 10 files.",true);
- const allowed=new Set(["image/jpeg","image/png","image/webp","image/gif","video/mp4","video/webm","video/quicktime","audio/mpeg","audio/mp4","audio/aac","audio/wav","audio/ogg","audio/webm","audio/flac","audio/x-m4a","audio/m4a"]);
- const invalid=files.find(f=>!allowed.has(f.type)||f.size>50*1024*1024);if(invalid)return message("noteStatus","Each file must be a supported photo, video or audio file under 50 MB.",true);
- button.disabled=true;let noteId=null;const uploaded=[];
+ button.disabled=true;
  try{
-  const {data:note,error}=await supabase.from("unitary_notes").insert({user_id:user.id,content:content||"📷",expires_at:new Date(Date.now()+24*60*60*1000).toISOString()}).select("id").single();if(error)throw error;noteId=note.id;
-  const rows=[];
-  for(let i=0;i<files.length;i++){
-   const file=await applyPhotoText(files[i],photoEditorStates.get("noteMedia")?.get(i)),ext=(file.name.split(".").pop()||"bin").toLowerCase(),path=user.id+"/notes/"+Date.now()+"-"+crypto.randomUUID()+"."+ext;
-   message("noteStatus","Uploading attachment "+(i+1)+" of "+files.length+"…");
-   const {error:upErr}=await supabase.storage.from("post-media").upload(path,file,{contentType:file.type,upsert:false});if(upErr)throw upErr;
-   uploaded.push(path);rows.push({note_id:noteId,user_id:user.id,media_path:path,media_type:file.type.startsWith("video/")?"video":file.type.startsWith("audio/")?"audio":"image",sort_order:i});
+  const {data:oldNotes,error:findErr}=await supabase.from("unitary_notes").select("id").eq("user_id",user.id);
+  if(findErr)throw findErr;
+  const oldIds=(oldNotes||[]).map(n=>n.id);
+  if(oldIds.length){
+   const {data:oldMedia,error:mediaFindErr}=await supabase.from("unitary_note_media").select("media_path").in("note_id",oldIds);
+   if(mediaFindErr)throw mediaFindErr;
+   const paths=(oldMedia||[]).map(m=>m.media_path).filter(Boolean);
+   if(paths.length){const {error:storageErr}=await supabase.storage.from("post-media").remove(paths);if(storageErr)throw storageErr;}
+   const {error:deleteMediaErr}=await supabase.from("unitary_note_media").delete().in("note_id",oldIds);if(deleteMediaErr)throw deleteMediaErr;
+   const {error:deleteNotesErr}=await supabase.from("unitary_notes").delete().eq("user_id",user.id);if(deleteNotesErr)throw deleteNotesErr;
   }
-  if(rows.length){const {error:mediaErr}=await supabase.from("unitary_note_media").insert(rows);if(mediaErr)throw mediaErr;}
-  $("noteComposer").classList.add("hidden");$("noteContent").value="";$("noteMedia").value="";$("notePhotoEditors").replaceChildren();await loadNotes();message("noteStatus","Your note has been published.");
- }catch(err){if(noteId)await supabase.from("unitary_notes").delete().eq("id",noteId);if(uploaded.length)await supabase.storage.from("post-media").remove(uploaded);message("noteStatus",err.message||"Could not publish your note.",true);}
+  const {error}=await supabase.from("unitary_notes").insert({user_id:user.id,content,expires_at:new Date(Date.now()+24*60*60*1000).toISOString()});
+  if(error)throw error;
+  $("noteComposer").classList.add("hidden");$("noteContent").value="";updateNoteCounter();await loadNotes();message("noteStatus","Note shared!");
+ }catch(err){message("noteStatus",err.message||"Could not publish your note.",true);}
+ finally{button.disabled=false;}
+};
+$("deleteNote").onclick=async()=>{
+ const button=$("deleteNote");button.disabled=true;
+ try{
+  const {data:oldNotes,error:findErr}=await supabase.from("unitary_notes").select("id").eq("user_id",user.id);if(findErr)throw findErr;
+  const ids=(oldNotes||[]).map(n=>n.id);
+  if(ids.length){
+   const {data:media,error:mediaErr}=await supabase.from("unitary_note_media").select("media_path").in("note_id",ids);if(mediaErr)throw mediaErr;
+   const paths=(media||[]).map(m=>m.media_path).filter(Boolean);
+   if(paths.length){const {error}=await supabase.storage.from("post-media").remove(paths);if(error)throw error;}
+   const {error:rowsErr}=await supabase.from("unitary_note_media").delete().in("note_id",ids);if(rowsErr)throw rowsErr;
+   const {error:notesErr}=await supabase.from("unitary_notes").delete().eq("user_id",user.id);if(notesErr)throw notesErr;
+  }
+  $("noteComposer").classList.add("hidden");$("noteContent").value="";updateNoteCounter();await loadNotes();message("noteStatus","Note removed.");
+ }catch(err){message("noteStatus",err.message||"Could not delete your note.",true);}
  finally{button.disabled=false;}
 };
 async function loadMessages(){
