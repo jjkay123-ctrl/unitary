@@ -756,6 +756,30 @@ async function loadNotifications(){
   box.append(row);
  }
 }
+function openNoteViewer(note,person,items=[]){
+ const overlay=document.createElement("div");
+ overlay.setAttribute("role","dialog");overlay.setAttribute("aria-modal","true");overlay.setAttribute("aria-label","View note");
+ overlay.style.cssText="position:fixed;inset:0;z-index:10050;background:rgba(0,0,0,.88);display:flex;align-items:center;justify-content:center;padding:16px";
+ const panel=document.createElement("section");
+ panel.style.cssText="width:min(680px,100%);max-height:92vh;overflow:auto;background:var(--card,#171221);color:var(--text,#fff);border:1px solid var(--line,rgba(255,255,255,.2));border-radius:18px;padding:16px";
+ const head=document.createElement("div");head.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px";
+ const who=document.createElement("b");who.textContent=person?.display_name||person?.username||"Your note";
+ const close=document.createElement("button");close.type="button";close.textContent="Close";close.setAttribute("aria-label","Close note");close.style.cssText="border:0;border-radius:18px;padding:8px 14px;cursor:pointer";
+ const dismiss=()=>{overlay.remove();document.removeEventListener("keydown",onKey);document.body.style.overflow="";};
+ const onKey=e=>{if(e.key==="Escape")dismiss();};
+ close.addEventListener("click",dismiss);overlay.addEventListener("click",e=>{if(e.target===overlay)dismiss();});
+ document.addEventListener("keydown",onKey);head.append(who,close);panel.append(head);
+ if(note.content&&note.content!=="📷"){const caption=document.createElement("p");caption.textContent=note.content;caption.style.cssText="white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 14px";panel.append(caption);}
+ for(const item of items){
+  const media=document.createElement(item.media_type==="video"?"video":"img");
+  media.src=item.url;media.style.cssText="display:block;width:100%;max-height:68vh;object-fit:contain;background:#080808;border-radius:12px;margin:10px 0";
+  if(media.tagName==="VIDEO"){media.controls=true;media.playsInline=true;media.preload="metadata";}
+  else media.alt="Note photo";
+  panel.append(media);
+ }
+ const expiry=document.createElement("small");expiry.textContent="Notes disappear after 24 hours.";expiry.style.cssText="display:block;color:var(--muted,#aaa);margin-top:12px";
+ panel.append(expiry);overlay.append(panel);document.body.append(overlay);document.body.style.overflow="hidden";close.focus();
+}
 async function loadNotes(){
  const box=$("messageNotes");if(!box||!user)return;
  box.replaceChildren();
@@ -770,15 +794,23 @@ async function loadNotes(){
  const appendNoteMedia=(chip,note)=>{for(const item of mediaByNote.get(note.id)||[]){const media=document.createElement(item.media_type==="video"?"video":"img");media.src=item.url;media.className="unitary-note-media-thumb";if(media.tagName==="VIDEO"){media.muted=true;media.playsInline=true;media.preload="metadata";}else media.alt="Note attachment";chip.append(media);}};
  const own=latest.get(user.id);
  const add=document.createElement("button");add.type="button";add.className="unitary-note unitary-note-create";add.id="openNoteComposer";
- const avatar=document.createElement("span");avatar.className="unitary-note-avatar";avatar.textContent=own?"✎":"＋";
- const label=document.createElement("span");label.textContent=own?own.content:"Your note";
- add.append(avatar,label);if(own)appendNoteMedia(add,own);add.addEventListener("click",()=>openNoteComposer(own?.content||""));box.append(add);
- for(const [personId,note] of latest){if(personId===user.id)continue;const person=peopleMap.get(personId)||{},chip=document.createElement("div");chip.className="unitary-note";
+ const addAvatar=document.createElement("span");addAvatar.className="unitary-note-avatar";addAvatar.textContent="＋";
+ const addLabel=document.createElement("span");addLabel.textContent="Add note";
+ add.append(addAvatar,addLabel);add.addEventListener("click",()=>openNoteComposer());box.append(add);
+ if(own){
+  const ownChip=document.createElement("button");ownChip.type="button";ownChip.className="unitary-note";
+  const ownFace=document.createElement("span");ownFace.className="unitary-note-avatar";ownFace.textContent=initials(profile?.display_name||profile?.username||"U");
+  if(profile?.avatar_path){const img=document.createElement("img");img.src=profile.avatar_path;img.alt="";img.style.cssText="width:100%;height:100%;object-fit:cover;border-radius:50%";ownFace.textContent="";ownFace.append(img);}
+  const ownName=document.createElement("span");ownName.textContent="Your note";
+  const ownContent=document.createElement("span");ownContent.className="unitary-note-content";ownContent.textContent=own.content;
+  ownChip.append(ownFace,ownName,ownContent);appendNoteMedia(ownChip,own);ownChip.addEventListener("click",()=>openNoteViewer(own,profile,mediaByNote.get(own.id)||[]));box.append(ownChip);
+ }
+ for(const [personId,note] of latest){if(personId===user.id)continue;const person=peopleMap.get(personId)||{},chip=document.createElement("button");chip.type="button";chip.className="unitary-note";
   const face=document.createElement("span");face.className="unitary-note-avatar";face.textContent=initials(person.display_name||person.username||"U");
   if(person.avatar_path){const img=document.createElement("img");img.src=person.avatar_path;img.alt="";img.style.cssText="width:100%;height:100%;object-fit:cover;border-radius:50%";face.textContent="";face.append(img);}
   const name=document.createElement("span");name.textContent=person.display_name||person.username||"Member";
   const content=document.createElement("span");content.className="unitary-note-content";content.textContent=note.content;
-  chip.append(face,name,content);appendNoteMedia(chip,note);box.append(chip);
+  chip.append(face,name,content);appendNoteMedia(chip,note);chip.addEventListener("click",()=>openNoteViewer(note,person,mediaByNote.get(note.id)||[]));box.append(chip);
  }
 }
 function openNoteComposer(value=""){
