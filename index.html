@@ -423,7 +423,7 @@ body::after{
   </div>
 
   <form id="authForm" novalidate><h2 id="authTitle">Welcome back</h2><label for="email">Email</label><input id="email" type="email" autocomplete="email" required placeholder="you@example.com">
-  <label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required placeholder="Enter your password">
+  <label for="password">Password</label><div class="password-field" style="position:relative"><input id="password" type="password" autocomplete="current-password" required placeholder="Enter your password" style="padding-right:78px"><button id="togglePassword" type="button" aria-label="Show password" aria-pressed="false" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);padding:6px 9px;background:transparent;border:0;box-shadow:none;color:inherit;font-size:13px">Show</button></div>
   <label class="small" style="display:flex;align-items:center;gap:8px;margin:10px 0"><input id="rememberEmail" type="checkbox" style="width:auto;margin:0"> Remember my email on this device</label>
   <div id="signupFields" class="hidden"><label for="displayName">Display name</label><input id="displayName" maxlength="60" placeholder="Your name"><label for="username">Choose a unique username</label><input id="username" maxlength="24" minlength="3" pattern="[A-Za-z0-9_]+" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="your_username" aria-describedby="usernameStatus"><div id="usernameStatus" class="small muted" role="status" aria-live="polite">3–24 characters. Letters, numbers and underscores only.</div></div>
   <button id="authSubmit" type="submit" style="width:100%">Sign in</button></form>
@@ -549,6 +549,7 @@ const SUPABASE_URL="https://xyjpstrnyeiqhbajkxbs.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY="sb_publishable_ivrgL8JNJQSWOGZCnihbMw_qbcf2bKD";
 const supabase=createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
 const $=id=>document.getElementById(id);
+$("togglePassword").addEventListener("click",()=>{const input=$("password");const showing=input.type==="password";input.type=showing?"text":"password";$("togglePassword").textContent=showing?"Hide":"Show";$("togglePassword").setAttribute("aria-label",showing?"Hide password":"Show password");$("togglePassword").setAttribute("aria-pressed",String(showing));});
 // Remember only the email address; never store account passwords in site storage.
 try{const savedEmail=localStorage.getItem("unitary_remembered_email");if(savedEmail){$("email").value=savedEmail;$("rememberEmail").checked=true}}catch{}
 let user=null,profile=null,signup=false,posts=[];
