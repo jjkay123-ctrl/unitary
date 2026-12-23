@@ -159,9 +159,8 @@ body::after{
 }
 
 .unitary-post-gallery{position:relative;background:#05020d;min-height:80px}.unitary-post-gallery-stage{min-height:80px;display:grid;place-items:center}.unitary-post-gallery-counter{position:absolute;right:12px;top:12px;padding:4px 9px;border-radius:999px;background:#090511cc;color:#fff;font-size:12px}.unitary-gallery-arrow{position:absolute;top:50%;transform:translateY(-50%);width:38px;height:38px;padding:0;border-radius:50%;background:#090511b8;border:1px solid #ffffff55;font-size:28px;line-height:1}.unitary-gallery-prev{left:10px}.unitary-gallery-next{right:10px}.unitary-gallery-arrow:disabled{opacity:.25}.unitary-delete-post{padding:6px 10px;font-size:12px;background:#5b182b;color:#ffe4eb}.ig-post-head .unitary-delete-post{margin-left:auto}
-/* Keep the personal profile summary and profile highlights off the Home feed; they remain on My profile. */
-#feedTab > .card:first-child,
-#feedTab > .card:nth-child(2){display:none!important}
+/* Keep only the personal profile summary off the Home feed; Stories must remain visible above Discover. */
+#feedTab > .card:first-child{display:none!important}
 
 /* Full-screen Unitary welcome loader */
 #unitary-loader{position:fixed;inset:0;z-index:1000000;display:grid;place-items:center;overflow:hidden;background:linear-gradient(rgba(7,2,15,.22),rgba(7,2,15,.42)),url("./unitary-cosmic-background.png") center center / contain no-repeat,linear-gradient(145deg,#07020f,#130821 55%,#080311);opacity:1;visibility:visible;transition:opacity .55s ease,visibility .55s ease}
