@@ -390,6 +390,9 @@ body::after{
 .unitary-status-primary{border:0;border-radius:9px;padding:9px 13px;background:#7c3aed;color:#fff;font-weight:700}
 @media(max-width:600px){.unitary-status-action-row button{font-size:12px;padding:8px 10px}.unitary-status-content{min-height:48dvh}}
 </style>
+
+/* Vertical, swipe-to-next Reel experience */
+.unitary-reel-studio{max-width:680px;margin:0 auto 18px}.unitary-reel-studio input[type=file]{padding:10px}.unitary-reels-feed-wrap{max-width:620px;margin:0 auto}.unitary-reels-feed{height:min(78vh,820px);min-height:420px;overflow-y:auto;overscroll-behavior-y:contain;scroll-snap-type:y mandatory;border:1px solid var(--line);border-radius:18px;background:#05020d;scrollbar-width:none}.unitary-reels-feed::-webkit-scrollbar{display:none}.unitary-reel-card{position:relative;min-height:100%;height:min(78vh,820px);scroll-snap-align:start;scroll-snap-stop:always;background:#000;overflow:hidden}.unitary-reel-card video{display:block;width:100%;height:100%;object-fit:contain;background:#000}.unitary-reel-overlay{position:absolute;inset:auto 0 0;padding:58px 18px 20px;background:linear-gradient(transparent,rgba(0,0,0,.88));color:#fff;pointer-events:none}.unitary-reel-overlay strong{display:block;margin-bottom:6px}.unitary-reel-overlay p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}.unitary-reel-mute{position:absolute;right:14px;bottom:118px;z-index:2;border:1px solid #ffffff66;background:#090511b8;border-radius:999px;padding:8px 12px}.unitary-reel-date{font-size:11px;color:#ddd;margin-top:8px}.unitary-reel-empty{min-height:300px;display:grid;place-items:center;text-align:center;padding:24px;color:var(--muted)}@media(max-width:720px){.unitary-reels-feed-wrap{margin:0 -2px}.unitary-reels-feed{height:calc(100dvh - 150px);min-height:460px;border-radius:12px}.unitary-reel-card{height:calc(100dvh - 150px);min-height:460px}.unitary-reel-studio{padding:14px}}
 </head>
 <body>
 
@@ -462,7 +465,18 @@ body::after{
     <div class="section-title"><h2>Posts</h2><button id="refresh" class="quiet">Refresh</button></div><div id="feed"></div>
     
    </div>
-   <div id="reelsTab" data-panel="reels" class="hidden"><div class="card"><h1>Reels</h1><p class="muted">Short videos from the Unitary community.</p><div id="reelsList"></div></div></div><div id="profileTab" data-panel="profile" class="hidden">
+   <div id="reelsTab" data-panel="reels" class="hidden">
+ <div class="card unitary-reel-studio">
+  <h1>Create a Reel</h1><p class="muted">Upload one short video and a caption. Your Reel is checked before it is published.</p>
+  <label for="reelVideoInput">Choose a video (MP4, WebM or MOV · maximum 50 MB)</label>
+  <input id="reelVideoInput" type="file" accept="video/mp4,video/webm,video/quicktime" />
+  <label for="reelCaptionInput">Caption</label>
+  <textarea id="reelCaptionInput" maxlength="2200" rows="3" placeholder="Write a caption…"></textarea>
+  <button type="button" id="publishReelButton">Post Reel</button>
+  <div id="reelUploadStatus" class="status hidden" role="status" aria-live="polite"></div>
+ </div>
+ <div class="unitary-reels-feed-wrap"><div class="section-title"><h2>Reels</h2><button type="button" id="refreshReels" class="quiet">Refresh</button></div><div id="reelsList" class="unitary-reels-feed"><div class="empty-state muted">Loading Reels…</div></div></div>
+</div><div id="profileTab" data-panel="profile" class="hidden">
     <div class="ig-profile card">
      <div class="ig-profile-top">
       <div class="ig-avatar-wrap"><div class="ig-avatar-holder"><div id="profilePageAvatar" class="ig-avatar">U</div><button id="profilePhotoAdd" type="button" aria-label="Change profile picture" title="Change profile picture">+</button></div><input id="avatarFile" type="file" accept="image/*" hidden><button id="uploadAvatar" type="button" hidden>Upload profile photo</button></div>
@@ -731,13 +745,76 @@ async function loadMyPosts(){const {data,error}=await supabase.from("posts").sel
 
 async function loadReels(){
  const box=$("reelsList");box.replaceChildren();
- const {data,error}=await supabase.from("posts").select("id,user_id,content,media_path,created_at").not("media_path","is",null).order("created_at",{ascending:false}).limit(60);
+ const {data,error}=await supabase.from("unitary_reel_containers").select("id,user_id,caption,media_path,status,created_at,published_at").eq("status","PUBLISHED").order("published_at",{ascending:false}).limit(60);
  if(error){box.textContent=error.message;return}
- const videos=(data||[]).filter(p=>/\.(mp4|webm|mov|m4v)(\?|$)/i.test(p.media_path||""));
- if(!videos.length){box.textContent="No reels yet. Video posts will appear here.";return}
- const ids=[...new Set(videos.map(p=>p.user_id))];const {data:people}=await supabase.from("profiles").select("id,username,display_name,avatar_path").in("id",ids);const map=new Map((people||[]).map(p=>[p.id,p]));
- for(const p of videos){try{p.media_url=await resolvePostMediaUrl(p.media_path)}catch(mediaError){continue}const who=map.get(p.user_id)||{};const card=document.createElement("article");card.className="reel-card";const video=document.createElement("video");video.src=p.media_url||p.media_path;video.controls=true;video.playsInline=true;video.preload="metadata";video.loop=true;const caption=document.createElement("div");caption.className="reel-caption";const name=document.createElement("b");name.textContent=who.display_name||"Unitary creator";const txt=document.createElement("p");txt.textContent=p.content||"";caption.append(name,txt);card.append(video,caption);box.append(card)}
+ if(!data?.length){const empty=document.createElement("div");empty.className="unitary-reel-empty";empty.textContent="No Reels published yet. Create the first one above.";box.append(empty);return}
+ const ids=[...new Set(data.map(p=>p.user_id))];
+ const {data:people,error:peopleError}=await supabase.from("profiles").select("id,username,display_name,avatar_path").in("id",ids);
+ if(peopleError)console.warn("Could not load Reel creator names",peopleError);
+ const map=new Map((people||[]).map(p=>[p.id,p]));
+ for(const p of data){
+  let url;try{url=await resolvePostMediaUrl(p.media_path)}catch(mediaError){console.warn("Reel media could not be opened",mediaError);continue}
+  const who=map.get(p.user_id)||{},card=document.createElement("article");card.className="unitary-reel-card";
+  const video=document.createElement("video");video.src=url;video.loop=true;video.muted=true;video.playsInline=true;video.preload="metadata";video.controls=true;video.setAttribute("aria-label","Reel video");
+  const mute=document.createElement("button");mute.type="button";mute.className="unitary-reel-mute";mute.textContent="Unmute";mute.setAttribute("aria-label","Unmute Reel");mute.addEventListener("click",()=>{video.muted=!video.muted;mute.textContent=video.muted?"Unmute":"Mute";mute.setAttribute("aria-label",video.muted?"Unmute Reel":"Mute Reel")});
+  const overlay=document.createElement("div");overlay.className="unitary-reel-overlay";
+  const name=document.createElement("strong");name.textContent="@"+(who.username||who.display_name||"unitarycreator");
+  const caption=document.createElement("p");caption.textContent=p.caption||"";
+  const date=document.createElement("div");date.className="unitary-reel-date";date.textContent=safeDate(p.published_at||p.created_at);
+  overlay.append(name,caption,date);card.append(video,mute,overlay);box.append(card);
+ }
+ const cards=[...box.querySelectorAll(".unitary-reel-card")];
+ if("IntersectionObserver" in window){
+  const observer=new IntersectionObserver(entries=>entries.forEach(entry=>{const v=entry.target.querySelector("video");if(entry.isIntersecting&&entry.intersectionRatio>.65){v.play().catch(()=>{});}else{v.pause();}}),{root:box,threshold:[.25,.65,.9]});
+  cards.forEach(card=>observer.observe(card));
+ }
 }
+async function publishReel(){
+ const button=$("publishReelButton"),file=$("reelVideoInput").files?.[0],caption=$("reelCaptionInput").value.trim();
+ const status=(text,error=false)=>{message("reelUploadStatus",text,error);};
+ if(!file){status("Choose a video before posting.",true);return}
+ const allowed=["video/mp4","video/webm","video/quicktime"];
+ if(!allowed.includes(file.type)){status("Choose an MP4, WebM or MOV video.",true);return}
+ if(file.size>50*1024*1024){status("The video must be 50 MB or smaller.",true);return}
+ if(!user?.id){status("Please sign in again before posting.",true);return}
+ button.disabled=true;let containerId=null,storagePath=null;
+ try{
+  status("1/4: Creating Reel container…");
+  const {data:container,error:createError}=await supabase.from("unitary_reel_containers").insert({user_id:user.id,caption,status:"AWAITING_UPLOAD"}).select("id").single();
+  if(createError)throw createError;containerId=container.id;
+  status("2/4: Uploading video…");
+  const ext=(file.name.split(".").pop()||"mp4").toLowerCase();
+  storagePath=user.id+"/reels/"+containerId+"."+ext;
+  const {error:uploadError}=await supabase.storage.from("post-media").upload(storagePath,file,{contentType:file.type,upsert:false});
+  if(uploadError)throw uploadError;
+  status("3/4: Verifying uploaded video…");
+  const {error:processingError}=await supabase.from("unitary_reel_containers").update({status:"PROCESSING"}).eq("id",containerId).eq("user_id",user.id);
+  if(processingError)throw processingError;
+  const {error:readyError}=await supabase.from("unitary_reel_containers").update({media_path:storagePath,status:"READY"}).eq("id",containerId).eq("user_id",user.id);
+  if(readyError)throw readyError;
+  let ready=false;
+  for(let attempt=0;attempt<8;attempt++){
+   const {data:check,error:checkError}=await supabase.from("unitary_reel_containers").select("status").eq("id",containerId).single();
+   if(checkError)throw checkError;
+   if(check.status==="READY"){ready=true;break}
+   if(check.status==="ERROR")throw new Error("Video verification failed.");
+   await new Promise(resolve=>setTimeout(resolve,500));
+  }
+  if(!ready)throw new Error("The video is taking longer than expected. Please refresh and try again.");
+  status("4/4: Publishing Reel to feed…");
+  const {error:publishError}=await supabase.from("unitary_reel_containers").update({status:"PUBLISHED",published_at:new Date().toISOString()}).eq("id",containerId).eq("user_id",user.id);
+  if(publishError)throw publishError;
+  $("reelVideoInput").value="";$("reelCaptionInput").value="";status("Success! Your Reel is published.");
+  await loadReels();
+ }catch(err){
+  if(storagePath)await supabase.storage.from("post-media").remove([storagePath]).catch(()=>{});
+  if(containerId)await supabase.from("unitary_reel_containers").delete().eq("id",containerId).eq("user_id",user.id);
+  status(err.message||"Could not publish this Reel.",true);
+ }finally{button.disabled=false}
+}
+$("publishReelButton").addEventListener("click",publishReel);
+$("refreshReels")?.addEventListener("click",loadReels);
+
 $("profilePhotoAdd").onclick=()=>$("avatarFile").click(); $("uploadAvatar").onclick=async()=>{const file=$("avatarFile").files[0];if(!file)return message("profileStatus","Choose a photo first.",true);const ext=(file.name.split(".").pop()||"jpg").toLowerCase();const path=user.id+"/avatar-"+Date.now()+"."+ext;const {error:upErr}=await supabase.storage.from("unitary-media").upload(path,file,{upsert:true,contentType:file.type});if(upErr)return message("profileStatus",upErr.message,true);const url=supabase.storage.from("unitary-media").getPublicUrl(path).data.publicUrl;const {data,error}=await supabase.from("profiles").update({avatar_path:url}).eq("id",user.id).select().single();if(error)return message("profileStatus",error.message,true);profile=data;paintProfile();message("profileStatus","Profile photo updated.")};
 $("avatarFile").onchange=()=>{if($("avatarFile").files[0])$("uploadAvatar").click()};
 async function loadNotifications(){
