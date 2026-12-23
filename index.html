@@ -770,12 +770,23 @@ function openNoteViewer(note,person,items=[]){
  close.addEventListener("click",dismiss);overlay.addEventListener("click",e=>{if(e.target===overlay)dismiss();});
  document.addEventListener("keydown",onKey);head.append(who,close);panel.append(head);
  if(note.content&&note.content!=="📷"){const caption=document.createElement("p");caption.textContent=note.content;caption.style.cssText="white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 14px";panel.append(caption);}
- for(const item of items){
-  const media=document.createElement(item.media_type==="video"?"video":"img");
-  media.src=item.url;media.style.cssText="display:block;width:100%;max-height:68vh;object-fit:contain;background:#080808;border-radius:12px;margin:10px 0";
-  if(media.tagName==="VIDEO"){media.controls=true;media.playsInline=true;media.preload="metadata";}
-  else media.alt="Note photo";
-  panel.append(media);
+ if(items.length){
+  const hint=document.createElement("small");hint.textContent="Swipe or scroll sideways to see all note contents";hint.style.cssText="display:block;color:var(--muted,#aaa);margin:0 0 8px";panel.append(hint);
+  const track=document.createElement("div");
+  track.setAttribute("aria-label","Note attachments");
+  track.style.cssText="display:flex;gap:12px;width:100%;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scroll-behavior:smooth;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;padding-bottom:10px";
+  for(const item of items){
+   const slide=document.createElement("div");
+   slide.style.cssText="flex:0 0 100%;min-width:0;scroll-snap-align:start;display:flex;align-items:center;justify-content:center";
+   const media=document.createElement(item.media_type==="video"?"video":"img");
+   media.src=item.url;media.style.cssText="display:block;width:100%;height:min(68vh,620px);object-fit:contain;background:#080808;border-radius:12px";
+   if(media.tagName==="VIDEO"){media.controls=true;media.playsInline=true;media.preload="metadata";}
+   else media.alt="Note photo";
+   slide.append(media);track.append(slide);
+  }
+  panel.append(track);
+  if(items.length>1){const count=document.createElement("small");count.textContent="1 / "+items.length;count.style.cssText="display:block;text-align:center;color:var(--muted,#aaa);margin-top:4px";
+   track.addEventListener("scroll",()=>{const index=Math.round(track.scrollLeft/Math.max(1,track.clientWidth+12))+1;count.textContent=Math.min(items.length,index)+" / "+items.length;},{passive:true});panel.append(count);}
  }
  const expiry=document.createElement("small");expiry.textContent="Notes disappear after 24 hours.";expiry.style.cssText="display:block;color:var(--muted,#aaa);margin-top:12px";
  panel.append(expiry);overlay.append(panel);document.body.append(overlay);document.body.style.overflow="hidden";close.focus();
