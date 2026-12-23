@@ -1,0 +1,742 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#090511"><meta name="description" content="Unitary — connect, create and discover your community.">
+<title>Unitary</title>
+<link rel="icon" type="image/png" href="./unitary-logo.png">
+<link rel="apple-touch-icon" href="./unitary-logo.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="preload" as="image" href="./unitary-cosmic-background.png" type="image/png" fetchpriority="high">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Unitary">
+<style>
+:root{color-scheme:dark;--bg:#090511;--panel:#160d25;--panel2:#211331;--line:#38264c;--ink:#f8f2ff;--muted:#b7a8c9;--accent:#c084fc;--pink:#f0abfc;--danger:#fb7185}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 15% 0%,#28103e 0,transparent 42%),radial-gradient(ellipse at 90% 30%,#1d1737 0,transparent 35%),var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;min-height:100vh}
+button,input,textarea{font:inherit}button{cursor:pointer;border:0;border-radius:12px;padding:10px 14px;background:linear-gradient(120deg,#9333ea,#c026d3);color:white;font-weight:650}button:disabled{opacity:.55;cursor:not-allowed}.quiet{background:transparent;border:1px solid var(--line);color:var(--ink)}.danger{background:#4c1427;color:#ffd9e2}
+header{position:sticky;top:0;z-index:5;background:#0d0716eF;backdrop-filter:blur(16px);border-bottom:1px solid var(--line);padding:12px max(16px,calc((100vw - 1040px)/2));display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand{font-size:24px;font-weight:850;letter-spacing:-1px;background:linear-gradient(100deg,#fff,#e9b7ff);color:transparent;background-clip:text}.brand span{color:#c084fc}.brand-logo{display:block;width:160px;height:auto}.brand-logo.header-logo{width:48px;height:48px;object-fit:contain}
+main{max-width:1040px;margin:auto;padding:22px 16px 90px}.layout{display:grid;grid-template-columns:250px minmax(0,1fr);gap:18px}.card{background:#160d25eF;border:1px solid var(--line);border-radius:20px;padding:18px;box-shadow:0 14px 45px #0003;margin-bottom:14px}.side{position:sticky;top:78px;align-self:start}.nav{display:grid;gap:6px}.nav button{text-align:left;background:transparent;color:var(--muted);border:1px solid transparent}.nav button.active,.nav button:hover{background:#2a1740;color:#fff;border-color:#52326f}.muted{color:var(--muted)}.small{font-size:12px}.hidden{display:none!important}
+input,textarea{width:100%;padding:12px 13px;border:1px solid var(--line);border-radius:12px;background:#0e0818;color:var(--ink);margin:5px 0 12px;outline:none}input:focus,textarea:focus{border-color:var(--accent)}textarea{resize:vertical;min-height:90px}
+h1,h2,h3,p{margin-top:0}h1{font-size:26px;letter-spacing:-.7px}h2{font-size:19px}label{font-size:13px;color:var(--muted)}.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.between{justify-content:space-between}.avatar{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#9333ea,#db2777);font-weight:800;flex:none}.post{padding:0;overflow:hidden}.posthead,.postbody,.postactions,.comments{padding:14px 16px}.postbody{white-space:pre-wrap;overflow-wrap:anywhere}.postactions{border-top:1px solid var(--line);display:flex;gap:8px;align-items:center}.postactions button{padding:7px 10px}.posthead{display:flex;align-items:center;gap:10px}.posthead .muted{margin-left:auto;font-size:12px}.comments{border-top:1px solid var(--line)}.comment{padding:7px 0;border-bottom:1px solid #30203f}.comment:last-child{border:0}.composer textarea{min-height:85px}.status{padding:10px 12px;border-radius:12px;background:#28163a;color:#e9d5ff;margin:10px 0}.status.error{background:#45172a;color:#ffd5df}.stats{display:flex;gap:20px;color:var(--muted)}.stats b{color:white}.section-title{display:flex;align-items:center;justify-content:space-between;gap:12px}.authwrap{max-width:440px;margin:7vh auto}.authwrap .card{padding:24px}.foot{color:var(--muted);font-size:12px;text-align:center;margin-top:28px}.reels-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}.reel-card{background:#0d0716;border:1px solid var(--line);border-radius:18px;overflow:hidden}.reel-card video{display:block;width:100%;max-height:70vh;aspect-ratio:9/16;object-fit:cover}.reel-caption{padding:12px}
+@media(max-width:720px){.layout{display:block}.side{position:static}.side .nav{display:flex;overflow:auto}.side .nav button{white-space:nowrap}.card{border-radius:16px}header{padding:10px 14px}main{padding:14px 12px 84px}}
+
+/* Unitary animated cosmic scene background */
+html{background:#080311}
+body{position:relative;isolation:isolate;background:#080311}
+body::before{content:"";position:fixed;inset:-18%;z-index:-2;pointer-events:none;background:
+radial-gradient(ellipse at 18% 24%,rgba(126,34,206,.42),transparent 34%),
+radial-gradient(ellipse at 78% 18%,rgba(88,28,135,.38),transparent 32%),
+radial-gradient(ellipse at 58% 78%,rgba(49,26,104,.48),transparent 38%),
+radial-gradient(ellipse at 35% 65%,rgba(192,38,211,.16),transparent 30%),
+linear-gradient(135deg,#05020d,#10051e 48%,#080311);
+background-size:150% 150%;animation:unitaryNebulaDrift 34s ease-in-out infinite alternate;will-change:background-position,transform}
+body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.48;background-image:
+radial-gradient(2px 2px at 12% 18%,#fff 55%,transparent 70%),
+radial-gradient(1px 1px at 28% 72%,#e9d5ff 55%,transparent 70%),
+radial-gradient(1.5px 1.5px at 68% 34%,#fff 55%,transparent 70%),
+radial-gradient(2px 2px at 84% 78%,#f5d0fe 55%,transparent 70%),
+radial-gradient(1px 1px at 48% 12%,#fff 55%,transparent 70%),
+radial-gradient(1px 1px at 92% 42%,#fff 55%,transparent 70%);
+background-size:360px 300px;animation:unitaryStarDrift 75s linear infinite}
+body>*{position:relative;z-index:1}
+@keyframes unitaryNebulaDrift{0%{background-position:0% 20%;transform:scale(1)}50%{background-position:55% 65%;transform:scale(1.045)}100%{background-position:100% 35%;transform:scale(1.015)}}
+@keyframes unitaryStarDrift{from{background-position:0 0}to{background-position:360px 300px}}
+@media(prefers-reduced-motion:reduce){body::before,body::after{animation:none}}
+
+/* Unitary live cosmic scene: layered motion over the existing page background */
+html,body{min-height:100%;background:#090511}
+body{position:relative;isolation:isolate}
+body::before{content:"";position:fixed;inset:-3%;z-index:-3;pointer-events:none;background:
+ radial-gradient(ellipse at 50% 8%,rgba(171,64,255,.25),transparent 38%),
+ radial-gradient(ellipse at 8% 78%,rgba(107,24,220,.22),transparent 42%),
+ radial-gradient(ellipse at 92% 55%,rgba(219,65,255,.13),transparent 36%);
+ animation:unitary-nebula-drift 34s ease-in-out infinite alternate}
+body::after{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;opacity:.48;background:
+ linear-gradient(112deg,transparent 35%,rgba(193,115,255,.10) 48%,transparent 59%),
+ radial-gradient(ellipse at 50% 100%,rgba(148,55,255,.16),transparent 48%);
+ background-size:220% 180%,100% 100%;animation:unitary-lightflow 22s ease-in-out infinite alternate}
+@keyframes unitary-nebula-drift{0%{transform:translate3d(-1.5%,.5%,0) scale(1)}100%{transform:translate3d(1.5%,-1%,0) scale(1.07)}}
+@keyframes unitary-lightflow{0%{background-position:0% 50%,50% 50%}100%{background-position:100% 50%,50% 50%}}
+#unitary-cosmic-motion{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;opacity:1;mix-blend-mode:screen}
+@media(prefers-reduced-motion:reduce){body::before,body::after{animation:none!important}#unitary-cosmic-motion{display:none}}
+
+/* Use the supplied Unitary artwork as the full-page background. */
+html,
+body{
+ min-height:100%;
+ background:#090511;
+}
+body::before{
+ content:"";
+ position:fixed;
+ inset:0;
+ z-index:-3;
+ pointer-events:none;
+ background:
+  linear-gradient(rgba(9,5,17,.22),rgba(9,5,17,.42)),
+  url("./unitary-cosmic-background.png") center center / cover no-repeat;
+ opacity:.96;
+ animation:none;
+ transform:none;
+}
+body::after{
+ opacity:.24;
+}
+
+
+/* Social profile and discovery layout */
+.profile-overview{display:grid;grid-template-columns:96px 1fr;gap:18px;align-items:center}
+.profile-overview .avatar{width:88px;height:88px;font-size:30px}
+.profile-numbers{display:flex;gap:22px;flex-wrap:wrap;margin:12px 0}
+.profile-numbers span{color:var(--muted);font-size:13px}.profile-numbers b{color:var(--ink);font-size:17px;display:block}
+.profile-bio{color:var(--muted);margin:6px 0 0;white-space:pre-wrap}
+.story-strip{display:flex;gap:15px;overflow-x:auto;padding:8px 2px 14px}
+.story-item{flex:0 0 70px;text-align:center;font-size:12px;color:var(--muted)}
+.story-ring{width:62px;height:62px;margin:0 auto 6px;padding:3px;border-radius:50%;background:linear-gradient(135deg,#f9a8d4,#a855f7,#fbbf24)}
+.story-ring>span{display:grid;place-items:center;width:100%;height:100%;border:3px solid #160d25;border-radius:50%;background:linear-gradient(135deg,#4c1d95,#831843);font-size:20px;color:white}
+.highlights{display:flex;gap:18px;overflow-x:auto;padding:8px 0 2px}
+.highlight{text-align:center;min-width:72px;color:var(--muted);font-size:12px}
+.highlight .story-ring{background:linear-gradient(135deg,#6b7280,#c084fc)}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.chip{padding:7px 12px;border:1px solid var(--line);border-radius:999px;color:var(--muted);font-size:12px;background:#160d25}
+.suggestion-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.suggestion{border:1px solid var(--line);background:#10091a;border-radius:14px;padding:12px;text-align:center;min-width:0}
+.suggestion .avatar{margin:0 auto 8px}
+.earn-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+.earn-item{border:1px solid var(--line);background:#10091a;border-radius:14px;padding:14px}
+.earn-item b{display:block;margin-bottom:5px}
+@media(max-width:560px){.profile-overview{grid-template-columns:70px 1fr;gap:12px}.profile-overview .avatar{width:66px;height:66px}.profile-numbers{gap:12px}.suggestion-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+ 
+/* Instagram-inspired profile layout for Unitary */
+.ig-profile{padding:24px 28px 18px}
+.ig-profile-top{display:grid;grid-template-columns:minmax(170px, .8fr) minmax(0,2fr);gap:28px;align-items:center;max-width:760px;margin:0 auto}
+.ig-avatar-wrap{display:flex;justify-content:center}
+.ig-avatar{width:150px;height:150px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#9333ea,#db2777);border:3px solid #c084fc;outline:3px solid #38264c;font-size:48px;font-weight:700;background-position:center;background-size:cover}
+.ig-profile-main{min-width:0}
+.ig-profile-heading{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:18px}
+.ig-profile-heading h1{font-size:22px;font-weight:400;letter-spacing:0;margin:0 8px 0 0}
+.ig-profile-heading button{padding:7px 13px;border-radius:8px;font-size:13px}
+.ig-profile-stats{display:flex;gap:34px;margin:0 0 18px}
+.ig-profile-stats span{color:var(--ink);font-size:14px}.ig-profile-stats b{font-weight:750}
+.ig-profile-bio b{font-size:14px}.ig-profile-bio p{margin:3px 0 0;color:var(--muted);white-space:pre-wrap}
+.ig-mobile-stats{display:none}
+.ig-highlights{display:flex;gap:30px;margin:34px 0 2px;padding:0 12px;overflow-x:auto}
+.ig-highlight{min-width:76px;text-align:center;display:grid;justify-items:center;gap:8px;color:var(--ink)}
+.ig-highlight-circle{width:76px;height:76px;border-radius:50%;padding:4px;border:1px solid #6d5a7d;background:#211331;display:grid;place-items:center}
+.ig-highlight-circle span{width:100%;height:100%;border-radius:50%;display:grid;place-items:center;background:#38264c;font-size:25px}
+.ig-highlight small{font-size:12px}
+.ig-profile-tabs{display:flex;justify-content:center;gap:58px;border-top:1px solid var(--line);margin-top:0}
+.ig-profile-tabs button{border-radius:0;background:transparent;color:var(--muted);padding:14px 4px;border-top:2px solid transparent;font-size:15px}
+.ig-profile-tabs button.active{color:var(--ink);border-top-color:var(--ink)}
+.ig-profile-tabs button span{font-size:11px;letter-spacing:1px;margin-left:5px}
+.ig-post-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.ig-post-tile{position:relative;aspect-ratio:1/1;overflow:hidden;background:#211331;border:0;border-radius:2px;padding:0;display:grid;place-items:center;color:#f8f2ff}
+.ig-post-tile img,.ig-post-tile video{width:100%;height:100%;object-fit:cover}
+.ig-post-tile .ig-tile-text{padding:12px;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-wrap;font-size:13px}
+.ig-post-tile .ig-tile-overlay{position:absolute;inset:0;background:#090511b8;display:none;place-items:center;font-weight:700}
+.ig-post-tile:hover .ig-tile-overlay{display:grid}
+.ig-edit-card{margin-top:24px}
+@media(max-width:650px){
+ .ig-profile{padding:18px 12px 12px}
+ .ig-profile-top{grid-template-columns:94px minmax(0,1fr);gap:14px;align-items:start}
+ .ig-avatar{width:82px;height:82px;font-size:30px}
+ .ig-profile-heading{gap:6px;margin-bottom:12px}
+ .ig-profile-heading h1{width:100%;font-size:20px}
+ .ig-profile-heading button{font-size:12px;padding:6px 9px}
+ .ig-profile-stats{display:none}
+ .ig-mobile-stats{display:flex;justify-content:space-around;border-top:1px solid var(--line);padding:12px 0 0;margin-top:18px}
+ .ig-mobile-stats span{text-align:center;font-size:12px;color:var(--muted)}
+ .ig-mobile-stats b{display:block;color:var(--ink);font-size:14px}
+ .ig-highlights{gap:18px;margin:22px 0 2px;padding:0 2px}
+ .ig-highlight-circle{width:62px;height:62px}
+ .ig-profile-tabs{gap:0;justify-content:space-around}
+ .ig-profile-tabs button{padding:12px 4px}
+ .ig-profile-tabs button span{display:none}
+ .ig-post-grid{gap:2px}
+}
+
+/* Keep the personal profile summary and profile highlights off the Home feed; they remain on My profile. */
+#feedTab > .card:first-child,
+#feedTab > .card:nth-child(2){display:none!important}
+
+/* Full-screen Unitary welcome loader */
+#unitary-loader{position:fixed;inset:0;z-index:1000000;display:grid;place-items:center;overflow:hidden;background:linear-gradient(rgba(7,2,15,.22),rgba(7,2,15,.42)),url("./unitary-cosmic-background.png") center center / contain no-repeat,linear-gradient(145deg,#07020f,#130821 55%,#080311);opacity:1;visibility:visible;transition:opacity .55s ease,visibility .55s ease}
+#unitary-loader.is-hidden{opacity:0;visibility:hidden;pointer-events:none}
+.unitary-loader-scene{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.unitary-loader-orbit{position:absolute;width:min(76vw,420px);aspect-ratio:1;border:1px solid rgba(216,180,254,.15);border-radius:50%;left:50%;top:47%;transform:translate(-50%,-50%);box-shadow:0 0 70px rgba(168,85,247,.12),inset 0 0 70px rgba(168,85,247,.08);animation:unitary-loader-orbit 18s linear infinite}
+.unitary-loader-orbit:before,.unitary-loader-orbit:after{content:"";position:absolute;border:1px solid rgba(244,114,182,.15);border-radius:50%;inset:12%;transform:rotate(58deg) scaleX(.55)}
+.unitary-loader-orbit:after{inset:25%;transform:rotate(-42deg) scaleX(.7);border-color:rgba(192,132,252,.2)}
+.unitary-loader-glow{position:absolute;width:clamp(180px,48vw,330px);aspect-ratio:1;border-radius:50%;left:50%;top:47%;transform:translate(-50%,-50%);background:radial-gradient(circle,rgba(168,85,247,.2),rgba(219,39,119,.07) 42%,transparent 70%);filter:blur(8px);animation:unitary-loader-pulse 3.2s ease-in-out infinite}
+.unitary-loader-spark{position:absolute;width:5px;height:5px;border-radius:50%;background:#f5d0fe;box-shadow:0 0 12px 3px rgba(216,180,254,.75);animation:unitary-loader-float 5s ease-in-out infinite}
+.unitary-loader-spark:nth-child(1){left:16%;top:24%}.unitary-loader-spark:nth-child(2){left:78%;top:19%;animation-delay:-1.5s;background:#f9a8d4}.unitary-loader-spark:nth-child(3){left:83%;top:72%;animation-delay:-3s}.unitary-loader-spark:nth-child(4){left:21%;top:78%;animation-delay:-2s;background:#c4b5fd}.unitary-loader-spark:nth-child(5){left:50%;top:13%;width:3px;height:3px;animation-delay:-.8s}
+.unitary-loader-content{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:18px;padding:24px;text-align:center}
+.unitary-loader-logo{width:clamp(108px,25vw,154px);height:clamp(108px,25vw,154px);object-fit:contain;filter:drop-shadow(0 0 24px rgba(192,132,252,.38));animation:unitary-loader-logo 3.4s ease-in-out infinite}
+.unitary-loader-wordmark{font-size:clamp(25px,6vw,34px);font-weight:850;letter-spacing:2px;color:#fff;text-shadow:0 0 24px rgba(216,180,254,.45)}
+.unitary-loader-tagline{margin-top:-14px;color:#cbb8df;font-size:12px;letter-spacing:2.2px;text-transform:uppercase}
+.unitary-loader-dots{position:relative;width:54px;height:54px;margin-top:3px;animation:unitary-loader-spin 1.35s linear infinite}
+.unitary-loader-dots i{position:absolute;left:50%;top:50%;width:10px;height:10px;margin:-5px;border-radius:50%;box-shadow:0 0 15px currentColor}
+.unitary-loader-dots i:nth-child(1){color:#c084fc;background:#c084fc;transform:translateY(-20px)}
+.unitary-loader-dots i:nth-child(2){color:#f472b6;background:#f472b6;transform:translate(18px,11px)}
+.unitary-loader-dots i:nth-child(3){color:#67e8f9;background:#67e8f9;transform:translate(-18px,11px)}
+.unitary-loader-caption{color:#bba9cc;font-size:12px;letter-spacing:.6px}
+@keyframes unitary-loader-spin{to{transform:rotate(360deg)}}
+@keyframes unitary-loader-orbit{to{transform:translate(-50%,-50%) rotate(360deg)}}
+@keyframes unitary-loader-pulse{0%,100%{opacity:.55;transform:translate(-50%,-50%) scale(.88)}50%{opacity:1;transform:translate(-50%,-50%) scale(1.08)}}
+@keyframes unitary-loader-logo{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-7px) scale(1.035)}}
+@keyframes unitary-loader-float{0%,100%{transform:translate3d(0,0,0);opacity:.45}50%{transform:translate3d(8px,-16px,0);opacity:1}}
+@media(prefers-reduced-motion:reduce){.unitary-loader-orbit,.unitary-loader-glow,.unitary-loader-logo,.unitary-loader-dots,.unitary-loader-spark{animation:none!important}}
+
+
+<style id="unitary-legal-gate-style">
+.legal-gate{margin:14px 0 16px;padding:14px;border:1px solid #604078;border-radius:14px;background:linear-gradient(135deg,#211331eF,#180d25eF)}
+.legal-gate h3{font-size:15px;margin:0 0 6px;color:#fff}
+.legal-gate p{font-size:12px;color:var(--muted);margin:0 0 10px}
+.legal-links{display:flex;flex-wrap:wrap;gap:7px}
+.legal-links a{font-size:12px;color:#e9b7ff;border:1px solid #55366e;border-radius:999px;padding:6px 9px;text-decoration:none}
+.legal-links a.reviewed{border-color:#8b5cf6;background:#392052;color:#fff}
+.legal-progress{font-size:11px;color:#cbb8df;margin:10px 0}
+.legal-accept{display:flex;align-items:flex-start;gap:9px;color:#f3e8ff;font-size:12px;line-height:1.45}
+.legal-accept input{width:17px;height:17px;flex:none;margin:1px 0 0;accent-color:#a855f7}
+.legal-accept input:disabled{opacity:.45}
+
+/* Profile photo quick-change control */
+.ig-avatar-holder{position:relative;display:inline-block}
+#profilePhotoAdd{position:absolute;right:2px;bottom:5px;width:34px;height:34px;padding:0;border:3px solid var(--panel);border-radius:50%;display:grid;place-items:center;font-size:25px;line-height:1;background:#a855f7;color:#fff;box-shadow:0 2px 12px #0005}
+#profilePhotoAdd:hover{filter:brightness(1.12)}
+</style>
+</style>
+
+<style id="unitary-loader-and-legal-updates">
+#unitary-loader{background-image:linear-gradient(rgba(7,2,15,.22),rgba(7,2,15,.42)),url("./unitary-cosmic-background.png");background-position:center;background-size:100% 100%,contain;background-repeat:no-repeat}
+.unitary-loader-tagline{font-size:clamp(12px,3vw,15px);letter-spacing:2.4px}
+.unitary-legal-corner{position:fixed;left:12px;bottom:10px;z-index:9999;display:flex;gap:12px;padding:8px 11px;border:1px solid #604078;border-radius:999px;background:#10091aeb;backdrop-filter:blur(12px);font-size:12px}
+.unitary-legal-corner a{color:#e9b7ff;text-decoration:none}
+.unitary-legal-corner a:hover{text-decoration:underline}
+@media(max-width:480px){.unitary-legal-corner{left:8px;bottom:8px;font-size:11px;gap:9px}}
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Permanent+Marker&display=swap" rel="stylesheet">
+<style id="unitary-graffiti-tagline">
+.unitary-loader-content{gap:22px}
+.unitary-loader-logo{width:clamp(150px,38vw,220px);height:clamp(150px,38vw,220px)}
+.unitary-loader-wordmark{display:none!important}
+.unitary-loader-tagline.unitary-graffiti{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:clamp(8px,2.5vw,18px);margin:0;max-width:min(94vw,700px);font-family:'Permanent Marker','Comic Sans MS',cursive;font-size:clamp(27px,7.5vw,48px);font-weight:400;line-height:1.12;letter-spacing:1px;text-transform:none;color:#fff;text-shadow:3px 3px 0 #3b0764,5px 5px 0 rgba(0,0,0,.55),0 0 18px rgba(216,180,254,.65)}
+.unitary-loader-tagline.unitary-graffiti span{display:inline-block;transform:rotate(-4deg);-webkit-text-stroke:.5px rgba(255,255,255,.7)}
+.unitary-loader-tagline.unitary-graffiti .graffiti-connect{color:#f9a8d4;transform:rotate(-5deg)}
+.unitary-loader-tagline.unitary-graffiti .graffiti-share{color:#d8b4fe;transform:rotate(3deg)}
+.unitary-loader-tagline.unitary-graffiti .graffiti-belong{color:#67e8f9;transform:rotate(-2deg)}
+@media(max-width:380px){.unitary-loader-content{gap:17px}.unitary-loader-tagline.unitary-graffiti{font-size:clamp(25px,8vw,34px);gap:8px}}
+</style>
+<style id="unitary-inbox-style">
+.unitary-inbox{max-width:480px;min-height:calc(100vh - 110px);margin:0 auto;padding:12px 16px 88px;background:#0a0218;color:#f3edff;border-radius:18px}
+.unitary-inbox-header,.unitary-inbox-title,.unitary-composer-heading{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.unitary-inbox-header{min-height:38px}.unitary-inbox-header button,.unitary-inbox-title button,.unitary-composer-heading button{border:0;background:none;color:inherit;font:inherit;cursor:pointer}
+.unitary-inbox-header b{font-size:16px}.unitary-inbox-header button{font-size:22px;min-width:36px}
+.unitary-inbox-search{width:100%;margin:14px 0;padding:12px 14px;border:0;border-radius:12px;background:#1c1030;color:#f3edff;font:inherit;outline:none}
+.unitary-inbox-search::placeholder{color:#b6a8d9}
+.unitary-inbox-notes{display:flex;gap:14px;overflow-x:auto;padding:8px 0 14px}
+.unitary-note{display:flex;flex:0 0 78px;flex-direction:column;align-items:center;gap:7px;color:#c9bbdf;font-size:12px}
+.unitary-note-avatar,.unitary-chat-avatar{position:relative;width:58px;height:58px;border-radius:50%;display:grid;place-items:center;flex:none;background:linear-gradient(145deg,#7c3aed,#c026d3);color:white;font-size:22px;font-weight:600}
+.unitary-inbox-title{margin:4px 0 8px}.unitary-inbox-title h2{font-size:19px;margin:8px 0}.unitary-inbox-title button{padding:7px 12px;border-radius:18px;background:#24143b;color:#b6a8d9;font-size:13px;opacity:.7;cursor:not-allowed}
+.unitary-conversations{display:flex;flex-direction:column;gap:2px}.unitary-chat-row{display:flex;align-items:center;gap:13px;width:100%;padding:10px 4px;text-align:left;border:0;border-radius:12px;background:transparent;color:inherit;cursor:pointer}
+.unitary-chat-row:active{background:#1c1030}.unitary-chat-avatar{width:56px;height:56px;font-size:20px;background:#7c3aed}
+.unitary-chat-copy{min-width:0;flex:1}.unitary-chat-copy b{display:block;font-size:15px;font-weight:600}.unitary-chat-preview{display:block;overflow:hidden;max-width:100%;color:#b6a8d9;font-size:13px;white-space:nowrap;text-overflow:ellipsis;margin-top:3px}.unitary-chat-time{color:#8e80ad;font-size:11px;white-space:nowrap}
+.unitary-empty{padding:24px 8px;text-align:center;color:#b6a8d9;font-size:14px}
+.unitary-message-composer{margin-top:16px;padding:14px;border:1px solid #382653;border-radius:16px;background:#140a24}.unitary-composer-heading{margin-bottom:12px}.unitary-message-composer label{display:block;margin:8px 0 4px;color:#c9bbdf;font-size:13px}.unitary-message-composer input,.unitary-message-composer textarea{width:100%;padding:11px 12px;border:0;border-radius:10px;background:#241638;color:#f3edff;font:inherit}.unitary-message-composer textarea{min-height:90px;resize:vertical}.unitary-message-composer #sendMessage{margin-top:10px;padding:10px 16px;border-radius:12px;background:#7c3aed;color:white;font-weight:600}
+@media(max-width:720px){.unitary-inbox{min-height:calc(100dvh - 82px);margin:0 -8px;border-radius:0;padding-left:16px;padding-right:16px}}
+</style>
+</head>
+<body>
+
+<div id="unitary-loader" role="status" aria-live="polite" aria-label="Loading Unitary">
+ <div class="unitary-loader-scene" aria-hidden="true">
+  <div class="unitary-loader-orbit"></div><div class="unitary-loader-glow"></div>
+  <i class="unitary-loader-spark"></i><i class="unitary-loader-spark"></i><i class="unitary-loader-spark"></i><i class="unitary-loader-spark"></i><i class="unitary-loader-spark"></i>
+ </div>
+ <div class="unitary-loader-content">
+  <img class="unitary-loader-logo" src="./unitary-logo.png" alt="Unitary logo">
+  <div class="unitary-loader-tagline unitary-graffiti" aria-label="Connect, Share, Belong"><span class="graffiti-connect">Connect</span><span class="graffiti-share">Share</span><span class="graffiti-belong">Belong</span></div>
+  <div class="unitary-loader-dots" aria-hidden="true"><i></i><i></i><i></i></div>
+  <div class="unitary-loader-caption">Preparing your universe…</div>
+ </div>
+</div>
+<header><a href="./" aria-label="Unitary home"><img class="brand-logo header-logo" src="./unitary-logo.png" alt="Unitary"></a><div class="row home-header-account hidden"><span id="headerUser" class="muted small"></span><button id="signOut" class="quiet hidden">Sign out</button></div></header>
+<main>
+<nav class="unitary-legal-corner hidden" aria-label="Legal documents"><a href="./terms.html">Terms & Conditions</a><a href="./privacy.html">Privacy Policy</a></nav>
+<section id="authView" class="authwrap">
+ <div class="card"><img class="brand-logo" src="./unitary-logo.png" alt="Unitary"><p class="muted">A place to connect, create and discover.</p>
+  <div id="authStatus" class="status hidden" role="status"></div>
+
+  <div class="legal-gate" id="legalGate">
+   <h3>Before you continue</h3>
+   <p>Please read the Terms & Conditions and Privacy Policy. You can open either document below.</p>
+   <div class="legal-links">
+    <a href="./terms.html" target="_blank" rel="noopener">Terms & Conditions</a>
+    <a href="./privacy.html" target="_blank" rel="noopener">Privacy Policy</a>
+   </div>
+   <label class="legal-accept"><input id="legalAccepted" type="checkbox"><span><span style="display:block;margin-bottom:6px"><a href="./terms.html" target="_blank" rel="noopener">Terms & Conditions</a> · <a href="./privacy.html" target="_blank" rel="noopener">Privacy Policy</a></span>I confirm that I have read and agree to the Terms & Conditions and Privacy Policy.</span></label>
+  </div>
+
+  <form id="authForm" novalidate><h2 id="authTitle">Welcome back</h2><label for="email">Email</label><input id="email" type="email" autocomplete="email" required placeholder="you@example.com">
+  <label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required placeholder="Enter your password">
+  <label class="small" style="display:flex;align-items:center;gap:8px;margin:10px 0"><input id="rememberEmail" type="checkbox" style="width:auto;margin:0"> Remember my email on this device</label>
+  <div id="signupFields" class="hidden"><label for="displayName">Display name</label><input id="displayName" maxlength="60" placeholder="Your name"><label for="username">Choose a unique username</label><input id="username" maxlength="24" minlength="3" pattern="[A-Za-z0-9_]+" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="your_username" aria-describedby="usernameStatus"><div id="usernameStatus" class="small muted" role="status" aria-live="polite">3–24 characters. Letters, numbers and underscores only.</div></div>
+  <button id="authSubmit" type="submit" style="width:100%">Sign in</button></form>
+  <div class="row between" style="margin-top:12px"><button id="toggleAuth" class="quiet">Create an account</button><button id="forgot" class="quiet">Forgot password?</button></div>
+  <p class="small muted" style="margin-top:16px">Email sign-in only. Google and phone sign-in are not enabled.</p>
+ </div>
+</section>
+<section id="appView" class="hidden">
+ <div class="layout">
+  <aside class="side"><div class="card"><div class="row hidden"><div id="sideAvatar" class="avatar">U</div><div><b id="sideName">Your profile</b><div id="sideHandle" class="muted small"></div></div></div><div class="stats hidden" style="margin:16px 0"><span><b id="postCount">0</b> posts</span><span><b id="followingCount">0</b> following</span></div><div class="nav"><button class="active" data-tab="feed">⌂ &nbsp; Home feed</button><button data-tab="reels">▶ &nbsp; Reels</button><button data-tab="profile">◯ &nbsp; My profile</button><button data-tab="discover">⌕ &nbsp; Discover</button><button data-tab="hub">✦ &nbsp; Hub & communities</button><button data-tab="messages">✉ &nbsp; Messages</button><button data-tab="notifications">♢ &nbsp; Notifications</button><button data-tab="settings">⚙ &nbsp; Settings</button><button data-tab="earn">✦ &nbsp; Earn & business</button></div></div></aside>
+  <section>
+   <div id="feedTab" data-panel="feed">
+    <div class="card hidden">
+     <div class="profile-overview"><div id="feedAvatar" class="avatar">U</div><div><h1 id="feedDisplayName" style="margin:0 0 2px">Your name</h1><div id="feedUsername" class="muted small">@username</div><div class="profile-numbers"><span><b id="feedPostCount">0</b>posts</span><span><b id="feedFollowerCount">0</b>followers</span><span><b id="feedFollowingCount">0</b>following</span></div></div></div>
+     <p id="feedBio" class="profile-bio">Add bio</p><div class="row" style="margin-top:12px"><button class="quiet" data-open-profile> Edit profile </button><button class="quiet" data-open-discover>Find people</button></div>
+    </div>
+    <div class="card"><div class="section-title"><h2>Highlights</h2><span class="muted small">Keep favorite stories on your profile</span></div><div class="highlights"><div class="highlight"><div class="story-ring"><span>＋</span></div>New</div><div class="highlight"><div class="story-ring"><span>✦</span></div>Travel</div><div class="highlight"><div class="story-ring"><span>♡</span></div>Friends</div><div class="highlight"><div class="story-ring"><span>♫</span></div>Music</div></div></div>
+    <div class="card"><div class="section-title"><h2>Stories</h2><span class="muted small">Sample stories</span></div><div class="story-strip"><div class="story-item"><div class="story-ring"><span>＋</span></div>Your story</div><div class="story-item"><div class="story-ring"><span>I</span></div>Iris</div><div class="story-item"><div class="story-ring"><span>M</span></div>Milo</div><div class="story-item"><div class="story-ring"><span>N</span></div>Nina</div><div class="story-item"><div class="story-ring"><span>M</span></div>Maya</div><div class="story-item"><div class="story-ring"><span>L</span></div>Leo</div><div class="story-item"><div class="story-ring"><span>A</span></div>Ana</div></div></div>
+    <div class="section-title"><h2>Your feed</h2><button id="refresh" class="quiet">Refresh</button></div><div id="feed"></div>
+    <div class="card"><div class="section-title"><h2>Discover people</h2><button class="quiet" data-open-discover>See all</button></div><div class="suggestion-grid"><div class="suggestion"><div class="avatar">I</div><b>Iris</b><div class="muted small">Sample account</div></div><div class="suggestion"><div class="avatar">M</div><b>Milo</b><div class="muted small">Sample account</div></div><div class="suggestion"><div class="avatar">N</div><b>Nina</b><div class="muted small">Sample account</div></div></div></div>
+    <div class="card"><h2>Explore interests</h2><div class="chips"><span class="chip">Travel</span><span class="chip">Food</span><span class="chip">Art</span><span class="chip">Pets</span><span class="chip">Music</span><span class="chip">Nature</span><span class="chip">Sport</span><span class="chip">Books</span><span class="chip">Design</span></div></div>
+    <div class="card composer"><h1>Say hello to the community.</h1><p class="muted">Share an update with people on Unitary.</p><textarea id="postText" maxlength="3000" placeholder="What's happening?"></textarea><label for="postMedia">Attach a photo or video</label><input id="postMedia" type="file" accept="image/*,video/*"><div class="row between"><span class="small muted">Please be respectful and kind.</span><button id="publish">Publish post</button></div><div id="postStatus" class="status hidden"></div></div>
+    
+   </div>
+   <div id="reelsTab" data-panel="reels" class="hidden"><div class="card"><h1>Reels</h1><p class="muted">Short videos from the Unitary community.</p><div id="reelsList"></div></div></div><div id="profileTab" data-panel="profile" class="hidden">
+    <div class="ig-profile card">
+     <div class="ig-profile-top">
+      <div class="ig-avatar-wrap"><div class="ig-avatar-holder"><div id="profilePageAvatar" class="ig-avatar">U</div><button id="profilePhotoAdd" type="button" aria-label="Change profile picture" title="Change profile picture">+</button></div><input id="avatarFile" type="file" accept="image/*" hidden><button id="uploadAvatar" type="button" hidden>Upload profile photo</button></div>
+      <div class="ig-profile-main">
+       <div class="ig-profile-heading"><h1 id="profilePageUsername">@username</h1><button id="profileEditButton" class="quiet">Edit account</button><button id="profileShareButton" class="quiet">Share profile</button><button id="profileMoreButton" class="quiet" aria-label="More profile options">•••</button></div>
+       <div class="ig-profile-stats"><span><b id="profilePagePosts">0</b> posts</span><span><b id="profilePageFollowers">0</b> followers</span><span><b id="profilePageFollowing">0</b> following</span></div>
+       <div class="ig-profile-bio"><b id="profilePageName">Your name</b><p id="profilePageBio">Add bio</p></div>
+      </div>
+     </div>
+     <div class="ig-mobile-stats"><span><b id="profilePagePostsMobile">0</b> posts</span><span><b id="profilePageFollowersMobile">0</b> followers</span><span><b id="profilePageFollowingMobile">0</b> following</span></div>
+     <div class="ig-highlights"><div class="ig-highlight"><div class="ig-highlight-circle"><span>＋</span></div><small>New</small></div><div class="ig-highlight"><div class="ig-highlight-circle"><span>✦</span></div><small>Travel</small></div><div class="ig-highlight"><div class="ig-highlight-circle"><span>♡</span></div><small>Friends</small></div><div class="ig-highlight"><div class="ig-highlight-circle"><span>♫</span></div><small>Music</small></div></div>
+    </div>
+    <div class="ig-profile-tabs"><button class="active" data-profile-view="posts">▦ <span>POSTS</span></button><button data-profile-view="reels">▶ <span>REELS</span></button><button data-profile-view="tagged">♙ <span>TAGGED</span></button></div>
+    <div id="myPosts" class="ig-post-grid"></div>
+    
+   </div>
+   <div id="discoverTab" data-panel="discover" class="hidden"><div class="card"><h1>Discover people</h1><p class="muted">Find creators and people in the Unitary community.</p><input id="peopleSearch" placeholder="Search names or usernames"><div id="peopleList"></div></div></div>
+   <div id="hubTab" data-panel="hub" class="hidden"><div class="card"><h1>Unitary communities</h1><p class="muted">Create a space around a shared interest and join communities.</p><label>Community name</label><input id="communityName" maxlength="60" placeholder="e.g. Photography Circle"><label>Description</label><textarea id="communityDescription" maxlength="500" placeholder="What is this community about?"></textarea><button id="createCommunity">Create community</button><div id="communityStatus" class="status hidden"></div></div><div class="card"><div class="section-title"><h2>Explore communities</h2><button id="refreshCommunities" class="quiet">Refresh</button></div><div id="communityList"></div></div></div>
+   <div id="messagesTab" data-panel="messages" class="hidden unitary-inbox">
+ <header class="unitary-inbox-header"><button type="button" class="unitary-inbox-back" data-tab="feed" aria-label="Back to home">←</button><b id="inboxUsername">Messages</b><button type="button" id="openMessageComposer" aria-label="New message">✎</button></header>
+ <input id="messageSearch" class="unitary-inbox-search" type="search" placeholder="Search" autocomplete="off" aria-label="Search conversations">
+ <div id="messageNotes" class="unitary-inbox-notes" aria-label="Notes"><div class="unitary-note"><span class="unitary-note-avatar" id="inboxSelfAvatar">U</span><span>Your note</span></div></div>
+ <div class="unitary-inbox-title"><h2>Messages</h2><button type="button" disabled title="Message requests are not available yet">Requests</button></div>
+ <div id="messageList" class="unitary-conversations" aria-live="polite"></div>
+ <div id="messageComposer" class="unitary-message-composer hidden">
+  <div class="unitary-composer-heading"><b id="messageComposerTitle">New message</b><button type="button" id="closeMessageComposer" aria-label="Close composer">×</button></div>
+  <label for="messageTo">To</label><input id="messageTo" placeholder="username" autocomplete="off">
+  <label for="messageBody">Message</label><textarea id="messageBody" maxlength="4000" placeholder="Write a message..."></textarea>
+  <button id="sendMessage" type="button">Send message</button><div id="messageStatus" class="status hidden"></div>
+ </div>
+ <button id="refreshMessages" type="button" class="hidden" aria-hidden="true" tabindex="-1">Refresh</button>
+</div>
+<div id="notificationsTab" data-panel="notifications" class="hidden"><div class="card"><div class="section-title"><h1>Notifications</h1><button id="refreshNotifications" class="quiet">Refresh</button></div><p class="muted">See new follows, likes and comments on your posts.</p><div id="notificationList"></div></div></div>
+   <div id="settingsTab" data-panel="settings" class="hidden"><div class="card"><h1>Settings</h1><h2>Account details</h2><p class="muted">Update the name, username and bio shown on your profile.</p><label>Display name</label><input id="editName" maxlength="60" autocomplete="name"><label>Username</label><input id="editUsername" maxlength="24" pattern="[A-Za-z0-9_]+" autocomplete="username"><label>Bio</label><textarea id="editBio" maxlength="300"></textarea><div class="row between"><span class="muted small">Your public profile details are shown according to your privacy settings.</span><button id="saveProfile">Save changes</button></div><div id="profileStatus" class="status hidden"></div></div><div class="card"><h2>Account privacy</h2><p class="muted">Private profiles are hidden from the public feed. Follow approvals and private media access will be completed in the next security pass.</p><label class="row"><input id="privateToggle" type="checkbox" style="width:auto;margin:0"> Make my profile private</label><div id="settingsStatus" class="status hidden"></div></div><div class="card"><h2>Help & support</h2><p class="muted">Contact <a href="mailto:unitarysupport@gmail.com" style="color:#e9b7ff">unitarysupport@gmail.com</a></p></div></div>
+   <div id="earnTab" data-panel="earn" class="hidden"><div class="card"><h1>Earn & business</h1><p class="muted">Ways Unitary may support creators and businesses. Payments are not enabled yet; no purchases or charges are made.</p><div class="earn-grid">
+    <div class="earn-item"><b>Premium subscriptions</b><span class="muted small">$15/month · planned</span></div>
+    <div class="earn-item"><b>Business advertisements</b><span class="muted small">$25 · planned</span></div>
+    <div class="earn-item"><b>Company accounts</b><span class="muted small">$100/month · planned</span></div>
+    <div class="earn-item"><b>Advertising partnerships</b><span class="muted small">Partner brand promotions</span></div>
+    <div class="earn-item"><b>Promotional services</b><span class="muted small">Boost business visibility</span></div>
+    <div class="earn-item"><b>Virtual gifts and creator tips</b><span class="muted small">Support creators</span></div>
+    <div class="earn-item"><b>Creator subscriptions</b><span class="muted small">Exclusive creator content</span></div>
+    <div class="earn-item"><b>Marketplace commissions</b><span class="muted small">Future marketplace sales</span></div>
+    <div class="earn-item"><b>Affiliate marketing</b><span class="muted small">Partner product referrals</span></div>
+    <div class="earn-item"><b>Event promotion</b><span class="muted small">Promote community events</span></div>
+    <div class="earn-item"><b>Paid communities</b><span class="muted small">Member-supported groups</span></div>
+    <div class="earn-item"><b>Verified business badges</b><span class="muted small">Business verification</span></div>
+    <div class="earn-item"><b>Digital products and courses</b><span class="muted small">Creator storefronts</span></div>
+    <div class="earn-item"><b>Job advertisements</b><span class="muted small">Company vacancies</span></div>
+    <div class="earn-item"><b>Sponsored communities</b><span class="muted small">Brand-supported spaces</span></div>
+    <div class="earn-item"><b>Business analytics</b><span class="muted small">Advanced audience insights</span></div>
+    <div class="earn-item"><b>API access and cloud upgrades</b><span class="muted small">Developer and storage tools</span></div>
+    <div class="earn-item"><b>Premium livestreaming</b><span class="muted small">Advanced live features</span></div>
+   </div><div class="status">Preview only: payments are not configured. Nothing can be purchased and no one is charged.</div></div></div>
+  </section>
+ </div>
+</section>
+<div class="foot">© <span id="year"></span> Unitary · Built for community.<br><a href="./policies.html" style="color:#e9b7ff">Terms & Conditions</a> · <a href="./policies.html#privacy" style="color:#e9b7ff">Privacy Policy</a> · <a href="./policies.html#community" style="color:#e9b7ff">Community Guidelines</a> · <a href="./policies.html#cookies" style="color:#e9b7ff">Cookie Policy</a> · <a href="mailto:unitarysupport@gmail.com" style="color:#e9b7ff">Support</a></div>
+<nav id="unitary-bottom-nav" class="unitary-bottom-nav" aria-label="Main navigation"><button type="button" data-tab="feed" class="active" aria-label="Home" title="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg></button><button type="button" data-tab="discover" aria-label="Search" title="Search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg></button><button type="button" data-tab="reels" aria-label="Reels" title="Reels"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m3 9 18 0M8 4l4 5m2-5 4 5"/><path d="m10 12 5 3-5 3z"/></svg></button><button type="button" data-tab="messages" aria-label="Direct messages" title="Direct messages"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8A8.5 8.5 0 0 1 8.7 3.9a8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8z"/><path d="m8 12 3 3 5-6"/></svg></button><button type="button" data-tab="profile" aria-label="My profile" title="My profile"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0z"/></svg></button></nav>
+</main>
+<style id="unitary-bottom-nav-style">.unitary-bottom-nav{display:none}@media(max-width:720px){body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}.unitary-bottom-nav{position:fixed;left:0;right:0;bottom:0;z-index:99990;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));background:rgba(13,7,23,.96);backdrop-filter:blur(18px);border-top:1px solid rgba(216,180,254,.24);box-shadow:0 -8px 28px rgba(0,0,0,.28)}.unitary-bottom-nav button{min-width:0;min-height:44px;display:flex;align-items:center;justify-content:center;padding:7px 2px;border:0;border-radius:12px;background:transparent;color:#b9abc9}.unitary-bottom-nav button svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.unitary-bottom-nav button.active{color:#fff;background:rgba(126,34,206,.28)}.side .nav{display:none!important}main{padding-bottom:20px!important}}@media(min-width:721px){.unitary-bottom-nav{display:none!important}}</style>
+<script type="module">
+import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+const SUPABASE_URL="https://xyjpstrnyeiqhbajkxbs.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY="sb_publishable_ivrgL8JNJQSWOGZCnihbMw_qbcf2bKD";
+const supabase=createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
+const $=id=>document.getElementById(id);
+// Remember only the email address; never store account passwords in site storage.
+try{const savedEmail=localStorage.getItem("unitary_remembered_email");if(savedEmail){$("email").value=savedEmail;$("rememberEmail").checked=true}}catch{}
+let user=null,profile=null,signup=false,posts=[];
+$("year").textContent=new Date().getFullYear();
+function message(id,text,error=false){const el=$(id);el.textContent=text;el.classList.remove("hidden","error");if(error)el.classList.add("error")}
+function clearMessage(id){$(id).textContent="";$(id).classList.add("hidden");$(id).classList.remove("error")}
+function initials(s){return (s||"U").trim().slice(0,1).toUpperCase()}
+function safeDate(v){return new Date(v).toLocaleString([], {dateStyle:"medium",timeStyle:"short"})}
+function showTab(tab){document.querySelectorAll("[data-panel]").forEach(x=>x.classList.toggle("hidden",x.dataset.panel!==tab));document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("active",x.dataset.tab===tab));if(tab==="reels")loadReels();if(tab==="profile")loadMyPosts();if(tab==="discover")loadPeople();if(tab==="messages")loadMessages();if(tab==="notifications")loadNotifications();if(tab==="hub")loadCommunities()}
+document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.tab)));
+document.querySelectorAll("[data-open-profile]").forEach(b=>b.addEventListener("click",()=>showTab("profile")));document.querySelectorAll("[data-open-discover]").forEach(b=>b.addEventListener("click",()=>showTab("discover")));
+
+function authMode(){ $("authTitle").textContent=signup?"Create your account":"Welcome back";$("authSubmit").textContent=signup?"Create account":"Sign in";$("toggleAuth").textContent=signup?"I already have an account":"Create an account";$("signupFields").classList.toggle("hidden",!signup);$("password").autocomplete=signup?"new-password":"current-password";clearMessage("authStatus")}
+$("toggleAuth").onclick=()=>{signup=!signup;authMode();if(signup){$("username").value="";usernameCheckState="empty";$("usernameStatus").textContent="3–24 characters. Letters, numbers and underscores only.";$("usernameStatus").className="small muted"}};
+let usernameCheckTimer=null,usernameCheckState="empty",lastCheckedUsername="";
+function usernameStatus(text,state){const el=$("usernameStatus");el.textContent=text;el.className="small "+(state==="available"?"success":state==="taken"||state==="invalid"||state==="error"?"error":"muted")}
+async function checkUsernameAvailability(raw,showChecking=true){
+ const username=(raw||"").trim().toLowerCase();
+ if(!/^[a-z0-9_]{3,24}$/.test(username)){usernameCheckState=username?"invalid":"empty";lastCheckedUsername=username;usernameStatus(username?"Use 3–24 letters, numbers or underscores.":"3–24 characters. Letters, numbers and underscores only.",username?"invalid":"idle");return false}
+ if(showChecking){usernameCheckState="checking";lastCheckedUsername=username;usernameStatus("Checking username availability…","checking")}
+ const {data,error}=await supabase.from("profiles").select("id").eq("username",username).limit(1);
+ if(error){usernameCheckState="error";lastCheckedUsername=username;usernameStatus("Could not check availability. Please try again.","error");return false}
+ const available=!data||data.length===0;
+ usernameCheckState=available?"available":"taken";lastCheckedUsername=username;
+ usernameStatus(available?"✓ Username is available":"That username is already taken. Try another one.",available?"available":"taken");
+ return available;
+}
+$("username").addEventListener("input",()=>{
+ clearTimeout(usernameCheckTimer);
+ const username=$("username").value.trim().toLowerCase();
+ if(!username){usernameCheckState="empty";lastCheckedUsername="";usernameStatus("3–24 characters. Letters, numbers and underscores only.","idle");return}
+ usernameCheckState="checking";usernameStatus("Checking username availability…","checking");
+ usernameCheckTimer=setTimeout(()=>checkUsernameAvailability(username),350);
+});
+$("username").addEventListener("blur",()=>{clearTimeout(usernameCheckTimer);if($("username").value.trim())checkUsernameAvailability($("username").value)});
+
+$("forgot").onclick=async()=>{const email=$("email").value.trim();if(!email)return message("authStatus","Enter your email address first.",true);const {error}=await supabase.auth.resetPasswordForEmail(email,{redirectTo:location.origin});if(error)message("authStatus",error.message,true);else message("authStatus","Password reset instructions have been sent if the account exists.")};
+$("authForm").addEventListener("submit",async e=>{
+ e.preventDefault();
+ clearMessage("authStatus");
+ const email=$("email").value.trim(),password=$("password").value,btn=$("authSubmit");
+ const fail=text=>{message("authStatus",text,true);$("authStatus").scrollIntoView({behavior:"smooth",block:"center"})};
+ if(!$("legalAccepted").checked){fail("Please confirm that you agree to the Terms & Conditions and Privacy Policy before continuing.");$("legalGate").scrollIntoView({behavior:"smooth",block:"center"});return}
+ if(!$("email").value.trim()||$("email").validity.typeMismatch){fail("Enter a valid email address.");$("email").focus();return}
+ if(!password){fail("Enter your password.");$("password").focus();return}
+ if(signup&&password.length<8){fail("For a new account, your password must be at least 8 characters.");$("password").focus();return}
+ btn.disabled=true;
+ try{
+  if(!signup){
+   try{if($("rememberEmail").checked)localStorage.setItem("unitary_remembered_email",email);else localStorage.removeItem("unitary_remembered_email")}catch{}
+   const {error}=await supabase.auth.signInWithPassword({email,password});
+   if(error)throw error;
+  }else{
+   const username=$("username").value.trim().toLowerCase();
+   if(!/^[a-z0-9_]{3,24}$/.test(username))throw new Error("Username must be 3–24 characters using letters, numbers or underscores.");
+   clearTimeout(usernameCheckTimer);
+   const available=await checkUsernameAvailability(username);
+   if(!available){$("username").focus();throw new Error(usernameCheckState==="taken"?"That username is already taken. Please choose another.":"We could not confirm that username is available. Please try again.");}
+   const {data,error}=await supabase.auth.signUp({email,password,options:{data:{username,display_name:$("displayName").value.trim()}}});
+   if(error){if(/duplicate|unique|already exists|username/i.test(error.message||""))throw new Error("That username may have just been taken. Please choose another.");throw error;}
+   if(!data.session)message("authStatus","Check your email to confirm your account, then sign in.");
+   else message("authStatus","Account created. Loading Unitary.");
+  }
+ }catch(err){fail(err.message||"Could not complete sign in. Please try again.");}
+ finally{btn.disabled=false;}
+});
+$("signOut").onclick=async()=>{await supabase.auth.signOut()};
+async function loadProfile(){const {data,error}=await supabase.from("profiles").select("*").eq("id",user.id).maybeSingle();if(error)throw error;if(!data)throw new Error("Your profile is still being prepared. Sign out and try again.");profile=data;paintProfile()}
+function paintProfile(){$("profilePageUsername").textContent=profile.username?"@"+profile.username:"@username";$("profilePageName").textContent=profile.display_name||"Your name";$("profilePageBio").textContent=profile.bio||"Add bio";$("profilePageAvatar").textContent=initials(profile.display_name||profile.username);if(profile.avatar_path){$("profilePageAvatar").style.backgroundImage="url("+profile.avatar_path+")";$("profilePageAvatar").textContent=""}else $("profilePageAvatar").style.backgroundImage="";$("feedDisplayName").textContent=profile.display_name||"Your name";$("feedUsername").textContent=profile.username?"@"+profile.username:"Choose a username";$("feedBio").textContent=profile.bio||"Add bio";$("feedAvatar").textContent=initials(profile.display_name||profile.username);if(profile.avatar_path){$("feedAvatar").style.backgroundImage="url("+profile.avatar_path+")";$("feedAvatar").style.backgroundSize="cover";$("feedAvatar").style.backgroundPosition="center";$("feedAvatar").textContent=""}else $("feedAvatar").style.backgroundImage="";$("sideName").textContent=profile.display_name||"Your name";$("inboxUsername").textContent=profile.username||profile.display_name||"Messages";$("inboxSelfAvatar").textContent=initials(profile.display_name||profile.username);$("sideHandle").textContent=profile.username?"@"+profile.username:"Choose a username";$("sideAvatar").textContent=initials(profile.display_name||profile.username);[ $("sideAvatar") ].forEach(el=>{if(profile.avatar_path){el.style.backgroundImage="url("+profile.avatar_path+")";el.style.backgroundSize="cover";el.style.backgroundPosition="center";el.textContent=""}else{el.style.backgroundImage="";el.textContent=initials(profile.display_name||profile.username)}});$("editName").value=profile.display_name||"";$("editUsername").value=profile.username||"";$("editBio").value=profile.bio||"";$("privateToggle").checked=!!profile.is_private;$("privacyLabel").textContent=profile.is_private?"Private profile":"Public profile"}
+async function loadFeed(){const [{count:followers},{count:following}]=await Promise.all([supabase.from("follows").select("*",{count:"exact",head:true}).eq("following_id",user.id),supabase.from("follows").select("*",{count:"exact",head:true}).eq("follower_id",user.id)]);$("feedFollowerCount").textContent=followers||0;$("feedFollowingCount").textContent=following||0;$("followingCount").textContent=following||0;const feed=$("feed");feed.replaceChildren();const {data,error}=await supabase.from("posts").select("id,user_id,content,media_path,created_at").order("created_at",{ascending:false}).limit(50);if(error){feed.textContent=error.message;return}posts=data||[];$("postCount").textContent=posts.filter(p=>p.user_id===user.id).length;$("feedPostCount").textContent=posts.filter(p=>p.user_id===user.id).length;if(!posts.length){const p=document.createElement("div");p.className="card muted";p.textContent="No posts yet. Write the first one.";feed.append(p);return}const ids=[...new Set(posts.map(p=>p.user_id))];const [{data:profiles},{data:likes},{data:comments}]=await Promise.all([supabase.from("profiles").select("id,username,display_name").in("id",ids),supabase.from("post_likes").select("post_id,user_id").in("post_id",posts.map(p=>p.id)),supabase.from("comments").select("post_id").in("post_id",posts.map(p=>p.id))]);const pm=new Map((profiles||[]).map(p=>[p.id,p]));for(const post of posts){const p=pm.get(post.user_id)||{};const article=document.createElement("article");article.className="card post";const head=document.createElement("div");head.className="posthead";const av=document.createElement("div");av.className="avatar";av.textContent=initials(p.display_name||p.username);const name=document.createElement("b");name.textContent=p.display_name||"Unitary member";const date=document.createElement("span");date.className="muted";date.textContent=safeDate(post.created_at);head.append(av,name,date);const body=document.createElement("div");body.className="postbody";body.textContent=post.content||"";if(post.media_path){const videoFile=/\.(mp4|webm|mov|m4v)(\?|$)/i.test(post.media_path);const media=document.createElement(videoFile?"video":"img");media.src=post.media_path;media.style.cssText="display:block;width:100%;max-height:520px;object-fit:contain;background:#05020d";if(videoFile){media.controls=true;media.playsInline=true}else media.alt="Post media";article.append(media)}const actions=document.createElement("div");actions.className="postactions";const liked=(likes||[]).some(l=>l.post_id===post.id&&l.user_id===user.id);const like=document.createElement("button");like.className="quiet";like.textContent=(liked?"♥":"♡")+" "+(likes||[]).filter(l=>l.post_id===post.id).length;like.onclick=()=>toggleLike(post.id,liked);const comment=document.createElement("button");comment.className="quiet";comment.textContent="Comment · "+(comments||[]).filter(c=>c.post_id===post.id).length;comment.onclick=()=>addComment(post.id);actions.append(like,comment);article.append(head,body,actions);feed.append(article)}}
+async function toggleLike(postId,liked){const q=liked?supabase.from("post_likes").delete().eq("post_id",postId).eq("user_id",user.id):supabase.from("post_likes").insert({post_id:postId,user_id:user.id});const {error}=await q;if(error)alert(error.message);else loadFeed()}
+async function addComment(postId){const content=prompt("Write a comment");if(!content?.trim())return;const {error}=await supabase.from("comments").insert({post_id:postId,user_id:user.id,content:content.trim()});if(error)alert(error.message);else loadFeed()}
+$("publish").onclick=async()=>{const content=$("postText").value.trim(),file=$("postMedia").files[0];if(!content&&!file)return message("postStatus","Write something or attach media.",true);$("publish").disabled=true;try{let media_path=null;if(file){if(file.size>50*1024*1024)throw new Error("Choose a file smaller than 50 MB.");const ext=(file.name.split(".").pop()||"bin").toLowerCase(),path=user.id+"/"+Date.now()+"-"+crypto.randomUUID()+"."+ext;const {error:uploadError}=await supabase.storage.from("unitary-media").upload(path,file,{contentType:file.type});if(uploadError)throw uploadError;media_path=supabase.storage.from("unitary-media").getPublicUrl(path).data.publicUrl;}const {error}=await supabase.from("posts").insert({user_id:user.id,content,media_path});if(error)throw error;$("postText").value="";$("postMedia").value="";message("postStatus","Your post is live.");await loadFeed();}catch(err){message("postStatus",err.message||"Could not publish.",true)}finally{$("publish").disabled=false}};
+$("refresh").onclick=loadFeed;
+$("saveProfile").onclick=async()=>{const username=$("editUsername").value.trim().toLowerCase();if(!/^[a-z0-9_]{3,24}$/.test(username))return message("profileStatus","Username must be 3–24 characters using letters, numbers or underscores.",true);const updates={username,display_name:$("editName").value.trim(),bio:$("editBio").value.trim(),updated_at:new Date().toISOString()};const {data,error}=await supabase.from("profiles").update(updates).eq("id",user.id).select().single();if(error)message("profileStatus",error.message,true);else{profile=data;paintProfile();message("profileStatus","Profile saved.")}};
+$("privateToggle").onchange=async()=>{const {error}=await supabase.from("profiles").update({is_private:$("privateToggle").checked,updated_at:new Date().toISOString()}).eq("id",user.id);if(error){$("privateToggle").checked=!!profile.is_private;message("settingsStatus",error.message,true)}else{profile.is_private=$("privateToggle").checked;paintProfile();message("settingsStatus","Privacy setting saved. Private follow approvals and media restrictions are still being completed.")}};
+let activeProfileView="posts";
+document.querySelectorAll("[data-profile-view]").forEach(b=>b.addEventListener("click",()=>{activeProfileView=b.dataset.profileView;document.querySelectorAll("[data-profile-view]").forEach(x=>x.classList.toggle("active",x===b));loadMyPosts()}));
+$("profileEditButton").onclick=()=>{document.querySelector('[data-tab="settings"]')?.click();$("editName").focus()};
+$("profileShareButton").onclick=async()=>{const url=location.origin+location.pathname+"#profile";try{if(navigator.share)await navigator.share({title:"Unitary profile",text:"Connect with me on Unitary",url});else{await navigator.clipboard.writeText(url);message("profileStatus","Profile link copied.")}}catch(e){if(e.name!=="AbortError")message("profileStatus","Could not share this profile link.",true)}};
+$("profileMoreButton").onclick=()=>message("profileStatus","More profile options will be available soon.");
+async function loadMyPosts(){const {data,error}=await supabase.from("posts").select("id,content,media_path,created_at").eq("user_id",user.id).order("created_at",{ascending:false});const box=$("myPosts");box.replaceChildren();if(error){box.textContent=error.message;return}const all=data||[],videos=all.filter(p=>/\.(mp4|webm|mov|m4v)(\\?|$)/i.test(p.media_path||""));const shown=activeProfileView==="reels"?videos:activeProfileView==="tagged"?[]:all;const count=all.length;const followerCount=$("feedFollowerCount").textContent||"0",followingCount=$("feedFollowingCount").textContent||"0";["profilePagePosts","profilePagePostsMobile"].forEach(id=>$(id).textContent=count);["profilePageFollowers","profilePageFollowersMobile"].forEach(id=>$(id).textContent=followerCount);["profilePageFollowing","profilePageFollowingMobile"].forEach(id=>$(id).textContent=followingCount);if(!shown.length){const empty=document.createElement("div");empty.className="card muted";empty.style.gridColumn="1/-1";empty.style.textAlign="center";empty.textContent=activeProfileView==="tagged"?"Posts you're tagged in will appear here.":activeProfileView==="reels"?"Your video reels will appear here.":"Share your first photo or update to start your profile grid.";box.append(empty);return}for(const p of shown){const tile=document.createElement("button");tile.className="ig-post-tile";tile.type="button";if(p.media_path){const video=/\.(mp4|webm|mov|m4v)(\\?|$)/i.test(p.media_path);const media=document.createElement(video?"video":"img");media.src=p.media_path;if(video){media.muted=true;media.playsInline=true;media.preload="metadata"}else media.alt=p.content||"Profile post";tile.append(media)}else{const txt=document.createElement("span");txt.className="ig-tile-text";txt.textContent=p.content||"Unitary post";tile.append(txt)}const overlay=document.createElement("span");overlay.className="ig-tile-overlay";overlay.textContent="♡  Open post";tile.append(overlay);tile.onclick=()=>{const detail=document.createElement("div");detail.className="card";detail.style.gridColumn="1/-1";const text=document.createElement("p");text.textContent=p.content||" ";const close=document.createElement("button");close.className="quiet";close.textContent="Close";close.onclick=()=>detail.remove();detail.append(text,close);if(p.media_path){const media=document.createElement(/\.(mp4|webm|mov|m4v)(\\?|$)/i.test(p.media_path)?"video":"img");media.src=p.media_path;media.style.cssText="display:block;width:100%;max-height:520px;object-fit:contain";if(media.tagName==="VIDEO"){media.controls=true;media.playsInline=true}detail.append(media)}box.prepend(detail)};box.append(tile)}}
+
+async function loadReels(){
+ const box=$("reelsList");box.replaceChildren();
+ const {data,error}=await supabase.from("posts").select("id,user_id,content,media_path,created_at").not("media_path","is",null).order("created_at",{ascending:false}).limit(60);
+ if(error){box.textContent=error.message;return}
+ const videos=(data||[]).filter(p=>/\.(mp4|webm|mov|m4v)(\?|$)/i.test(p.media_path||""));
+ if(!videos.length){box.textContent="No reels yet. Video posts will appear here.";return}
+ const ids=[...new Set(videos.map(p=>p.user_id))];const {data:people}=await supabase.from("profiles").select("id,username,display_name").in("id",ids);const map=new Map((people||[]).map(p=>[p.id,p]));
+ for(const p of videos){const who=map.get(p.user_id)||{};const card=document.createElement("article");card.className="reel-card";const video=document.createElement("video");video.src=p.media_path;video.controls=true;video.playsInline=true;video.preload="metadata";video.loop=true;const caption=document.createElement("div");caption.className="reel-caption";const name=document.createElement("b");name.textContent=who.display_name||"Unitary creator";const txt=document.createElement("p");txt.textContent=p.content||"";caption.append(name,txt);card.append(video,caption);box.append(card)}
+}
+$("profilePhotoAdd").onclick=()=>$("avatarFile").click(); $("uploadAvatar").onclick=async()=>{const file=$("avatarFile").files[0];if(!file)return message("profileStatus","Choose a photo first.",true);const ext=(file.name.split(".").pop()||"jpg").toLowerCase();const path=user.id+"/avatar-"+Date.now()+"."+ext;const {error:upErr}=await supabase.storage.from("unitary-media").upload(path,file,{upsert:true,contentType:file.type});if(upErr)return message("profileStatus",upErr.message,true);const url=supabase.storage.from("unitary-media").getPublicUrl(path).data.publicUrl;const {data,error}=await supabase.from("profiles").update({avatar_path:url}).eq("id",user.id).select().single();if(error)return message("profileStatus",error.message,true);profile=data;paintProfile();message("profileStatus","Profile photo updated.")};
+$("avatarFile").onchange=()=>{if($("avatarFile").files[0])$("uploadAvatar").click()};
+async function loadNotifications(){
+ const box=$("notificationList");box.replaceChildren();
+ const {data,error}=await supabase.from("unitary_notifications").select("id,actor_id,kind,post_id,created_at,read_at").order("created_at",{ascending:false}).limit(60);
+ if(error){box.textContent=error.message;return}
+ if(!data?.length){box.textContent="You're all caught up.";return}
+ const ids=[...new Set(data.map(n=>n.actor_id).filter(Boolean))];
+ const {data:people}=ids.length?await supabase.from("profiles").select("id,username,display_name").in("id",ids):{data:[]};
+ const map=new Map((people||[]).map(p=>[p.id,p]));
+ for(const n of data){
+  const actor=map.get(n.actor_id),row=document.createElement("div");row.className="comment";
+  const who=actor?.display_name||actor?.username||"A Unitary member";
+  row.textContent=who+" "+({follow:"started following you",like:"liked your post",comment:"commented on your post"}[n.kind]||"interacted with you")+" · "+safeDate(n.created_at);
+  if(!n.read_at){row.style.fontWeight="700";const mark=document.createElement("button");mark.className="quiet";mark.style.marginLeft="8px";mark.textContent="Mark read";mark.onclick=async()=>{const {error}=await supabase.from("unitary_notifications").update({read_at:new Date().toISOString()}).eq("id",n.id);if(error)alert(error.message);else loadNotifications()};row.append(mark)}
+  box.append(row);
+ }
+}
+async function loadMessages(){
+ const box=$("messageList");box.replaceChildren();
+ const {data,error}=await supabase.from("unitary_messages").select("id,sender_id,recipient_id,body,created_at,read_at").or("sender_id.eq."+user.id+",recipient_id.eq."+user.id).order("created_at",{ascending:false}).limit(100);
+ if(error){const e=document.createElement("div");e.className="unitary-empty";e.textContent=error.message;box.append(e);return}
+ const unreadIds=(data||[]).filter(m=>m.recipient_id===user.id&&!m.read_at).map(m=>m.id);if(unreadIds.length)await supabase.from("unitary_messages").update({read_at:new Date().toISOString()}).in("id",unreadIds);
+ if(!data?.length){const e=document.createElement("div");e.className="unitary-empty";e.textContent="No messages yet. Start a conversation by selecting New message.";box.append(e);return}
+ const ids=[...new Set(data.flatMap(m=>[m.sender_id,m.recipient_id]))];
+ const {data:people,error:peopleError}=await supabase.from("profiles").select("id,username,display_name").in("id",ids);
+ if(peopleError){const e=document.createElement("div");e.className="unitary-empty";e.textContent=peopleError.message;box.append(e);return}
+ const map=new Map((people||[]).map(p=>[p.id,p])),latest=new Map();
+ for(const m of data){const otherId=m.sender_id===user.id?m.recipient_id:m.sender_id;if(!latest.has(otherId))latest.set(otherId,{message:m,unread:0});if(m.recipient_id===user.id&&!m.read_at)latest.get(otherId).unread++}
+ const rows=[];
+ for(const [otherId,item] of latest){const person=map.get(otherId)||{},name=person.display_name||person.username||"Unitary member",handle=person.username?"@"+person.username:"";const row=document.createElement("button");row.type="button";row.className="unitary-chat-row";row.dataset.search=(name+" "+handle+" "+item.message.body).toLowerCase();
+  const avatar=document.createElement("span");avatar.className="unitary-chat-avatar";avatar.textContent=(name.trim()[0]||"U").toUpperCase();
+  const copy=document.createElement("span");copy.className="unitary-chat-copy";const title=document.createElement("b");title.textContent=name+(handle?" · "+handle:"");const preview=document.createElement("small");preview.className="unitary-chat-preview";preview.textContent=(item.message.sender_id===user.id?"You: ":"")+item.message.body;copy.append(title,preview);
+  const time=document.createElement("span");time.className="unitary-chat-time";time.textContent=safeDate(item.message.created_at);
+  row.append(avatar,copy,time);row.onclick=()=>{const field=$("messageTo");field.value=person.username||"";$("messageComposerTitle").textContent="Message "+name;$("messageComposer").classList.remove("hidden");$("messageBody").focus();$("messageComposer").scrollIntoView({behavior:"smooth",block:"nearest"})};rows.push(row);box.append(row);
+ }
+ const filter=$("messageSearch").value.trim().toLowerCase();rows.forEach(row=>row.hidden=!!filter&&!row.dataset.search.includes(filter));
+}
+$("sendMessage").onclick=async()=>{
+ const username=$("messageTo").value.trim().replace(/^@/,"").toLowerCase(),body=$("messageBody").value.trim();
+ if(!username||!body)return message("messageStatus","Enter a username and message.",true);
+ const {data:target,error:lookupError}=await supabase.from("profiles").select("id").eq("username",username).maybeSingle();
+ if(lookupError||!target)return message("messageStatus","We couldn't find that username.",true);
+ const {error}=await supabase.from("unitary_messages").insert({sender_id:user.id,recipient_id:target.id,body});
+ if(error)message("messageStatus",error.message,true);else{$("messageBody").value="";message("messageStatus","Message sent.");loadMessages()}
+};
+$("refreshMessages").onclick=loadMessages;$("refreshNotifications").onclick=loadNotifications;
+$("messageSearch").oninput=()=>{const term=$("messageSearch").value.trim().toLowerCase();document.querySelectorAll(".unitary-chat-row").forEach(row=>row.hidden=!!term&&!row.dataset.search.includes(term))};
+$("openMessageComposer").onclick=()=>{$("messageTo").value="";$("messageBody").value="";$("messageComposerTitle").textContent="New message";$("messageComposer").classList.remove("hidden");$("messageTo").focus()};
+$("closeMessageComposer").onclick=()=>$("messageComposer").classList.add("hidden");
+async function loadCommunities(){
+ const box=$("communityList");box.replaceChildren();
+ const {data,error}=await supabase.from("unitary_communities").select("id,name,description,creator_id,created_at").order("created_at",{ascending:false}).limit(100);
+ if(error){box.textContent=error.message;return}
+ const {data:joined}=await supabase.from("unitary_community_members").select("community_id").eq("user_id",user.id);
+ const mine=new Set((joined||[]).map(x=>x.community_id));
+ if(!data?.length){box.textContent="No communities yet. Create the first one.";return}
+ for(const c of data){
+  const row=document.createElement("div");row.className="comment";
+  const title=document.createElement("b");title.textContent=c.name;
+  const desc=document.createElement("p");desc.className="muted";desc.textContent=c.description||"A Unitary community";
+  const join=document.createElement("button");join.className="quiet";join.textContent=mine.has(c.id)?"Joined":"Join";join.disabled=mine.has(c.id);
+  join.onclick=async()=>{const {error}=await supabase.from("unitary_community_members").insert({community_id:c.id,user_id:user.id});if(error)alert(error.message);else loadCommunities()};
+  row.append(title,desc,join);box.append(row);
+ }
+}
+$("createCommunity").onclick=async()=>{
+ const name=$("communityName").value.trim(),description=$("communityDescription").value.trim();
+ if(name.length<3)return message("communityStatus","Community name must be at least 3 characters.",true);
+ const {data,error}=await supabase.from("unitary_communities").insert({name,description,creator_id:user.id}).select("id").single();
+ if(error)message("communityStatus",error.message,true);else{
+  const {error:joinError}=await supabase.from("unitary_community_members").insert({community_id:data.id,user_id:user.id});
+  if(joinError)message("communityStatus","Community created, but automatic joining failed: "+joinError.message,true);
+  else{$("communityName").value="";$("communityDescription").value="";message("communityStatus","Community created.");loadCommunities()}
+ }
+};
+$("refreshCommunities").onclick=loadCommunities;
+async function loadPeople(){const {data,error}=await supabase.from("profiles").select("id,username,display_name,bio").neq("id",user.id).limit(60);const box=$("peopleList");box.replaceChildren();if(error){box.textContent=error.message;return}for(const p of data||[]){const row=document.createElement("div");row.className="row between";row.style.padding="12px 0";const who=document.createElement("span");who.textContent=(p.display_name||"Unitary member")+" · @"+(p.username||"member");const follow=document.createElement("button");follow.className="quiet";follow.textContent="Follow";follow.onclick=async()=>{const {data:{session}}=await supabase.auth.getSession();const {data,error}=await supabase.functions.invoke("unitary-social-supabase",{body:{action:"request-follow",targetUid:p.id},headers:{Authorization:"Bearer "+session.access_token}});if(error)alert(error.message);else{follow.textContent=data.status==="requested"?"Requested":"Following";follow.disabled=true}};row.append(who,follow);box.append(row)}}
+$("peopleSearch").oninput=()=>{const term=$("peopleSearch").value.toLowerCase();[...$("peopleList").children].forEach(x=>x.hidden=!x.textContent.toLowerCase().includes(term))};
+let activeUserId=null;
+async function enter(u){if(activeUserId===u.id)return;activeUserId=u.id;user=u;$("authView").classList.add("hidden");$("appView").classList.remove("hidden");$("signOut").classList.remove("hidden");$("headerUser").textContent=u.email||"";const results=await Promise.allSettled([loadProfile(),loadFeed()]);const failed=results.find(x=>x.status==="rejected");if(failed)message("authStatus",failed.reason?.message||"Your account is signed in, but some profile data could not be loaded.",true)}
+function leave(){activeUserId=null;$("authView").classList.remove("hidden");$("appView").classList.add("hidden");$("signOut").classList.add("hidden");$("headerUser").textContent="";user=null;profile=null}
+// Keep the auth-state callback synchronous. Supabase warns against awaiting other work
+// inside this callback; doing so can hold the auth lock while profile/feed queries run.
+supabase.auth.onAuthStateChange((event,session)=>{setTimeout(()=>{if(event==="PASSWORD_RECOVERY"){message("authStatus","Enter your new password in the password field, then use the recovery flow from your email link.")}if(!session)leave();else if(activeUserId!==session.user.id)enter(session.user).catch(e=>message("authStatus",e.message,true))},0)});
+const {data:{session}}=await supabase.auth.getSession();if(session)await enter(session.user).catch(e=>message("authStatus",e.message,true));
+</script>
+
+<script id="unitary-cosmic-motion-script">
+(()=>{
+ if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ const c=document.createElement('canvas');c.id='unitary-cosmic-motion';c.setAttribute('aria-hidden','true');
+ const mount=()=>{if(!document.body||document.getElementById(c.id))return;document.body.prepend(c);};
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
+ const ctx=c.getContext('2d');let w=0,h=0,dpr=1,stars=[],orbs=[],raf=0,last=0;
+ const rand=(a,b)=>a+Math.random()*(b-a);
+ const resize=()=>{
+  dpr=Math.min(window.devicePixelRatio||1,1.5);w=innerWidth;h=innerHeight;
+  c.width=Math.round(w*dpr);c.height=Math.round(h*dpr);c.style.width=w+'px';c.style.height=h+'px';
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  stars=Array.from({length:Math.min(320,Math.max(110,Math.floor(w*h/4800)))},()=>({x:Math.random()*w,y:Math.random()*h,r:rand(.4,1.8),a:rand(.2,.78),p:rand(0,Math.PI*2),v:rand(.1,.38)}));
+  orbs=Array.from({length:Math.max(16,Math.min(28,Math.floor(w/48)))},()=>({x:rand(0,w),y:rand(0,h),r:rand(2,6),a:rand(.14,.4),p:rand(0,Math.PI*2),v:rand(.14,.42),hue:Math.random()>.5?278:310}));
+ };
+ const wave=(t,base,amp,period,phase,alpha,width)=>{
+  ctx.beginPath();
+  for(let x=0;x<=w+8;x+=8){
+   const y=base+Math.sin(x/period+t*.00062+phase)*amp+Math.sin(x/(period*.48)-t*.00039+phase)*amp*.42+Math.sin(x/(period*.23)+t*.00024+phase)*amp*.16;
+   if(x===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+  }
+  const g=ctx.createLinearGradient(0,base-amp,0,base+amp);
+  g.addColorStop(0,'rgba(192,132,252,0)');g.addColorStop(.5,'rgba(211,158,255,'+alpha+')');g.addColorStop(1,'rgba(126,72,220,0)');
+  ctx.strokeStyle=g;ctx.lineWidth=width;ctx.shadowColor='rgba(185,112,255,.5)';ctx.shadowBlur=14;ctx.stroke();ctx.shadowBlur=0;
+ };
+ let comet={x:-120,y:0,active:false,next:0};
+ const draw=t=>{
+  raf=requestAnimationFrame(draw);if(t-last<30)return;last=t;ctx.clearRect(0,0,w,h);
+  // Fine stars gently drift and twinkle.
+  for(const q of stars){
+   q.y-=q.v*.2;q.x+=Math.sin(t*.00018+q.p)*.12;if(q.y<0)q.y=h;if(q.x<0)q.x=w;if(q.x>w)q.x=0;
+   const tw=.48+.52*Math.sin(t*.0011+q.p);ctx.beginPath();ctx.fillStyle='rgba(239,220,255,'+(q.a*tw)+')';ctx.arc(q.x,q.y,q.r,0,Math.PI*2);ctx.fill();
+  }
+  // Slow floating luminous particles.
+  for(const q of orbs){
+   q.y-=q.v*.34;q.x+=Math.sin(t*.00022+q.p)*.22;
+   if(q.y<-16){q.y=h+16;q.x=rand(0,w);}
+   const pulse=.65+.35*Math.sin(t*.001+q.p);
+   const glow=ctx.createRadialGradient(q.x,q.y,0,q.x,q.y,q.r*5);
+   glow.addColorStop(0,'hsla('+q.hue+',95%,85%,'+(q.a*pulse)+')');glow.addColorStop(1,'hsla('+q.hue+',90%,65%,0)');
+   ctx.fillStyle=glow;ctx.beginPath();ctx.arc(q.x,q.y,q.r*5,0,Math.PI*2);ctx.fill();
+   ctx.fillStyle='rgba(255,239,255,'+(q.a*pulse*.8)+')';ctx.beginPath();ctx.arc(q.x,q.y,q.r*.55,0,Math.PI*2);ctx.fill();
+  }
+  // Four large, continuously moving energy waves span the full scene.
+  // Amplitudes scale with viewport height so the waves remain dramatic on phones and desktops.
+  wave(t,h*.22,Math.max(76,h*.105),145,0,.48,2.8);
+  wave(t,h*.43,Math.max(92,h*.135),185,2.1,.56,3.2);
+  wave(t,h*.65,Math.max(104,h*.155),225,4.2,.52,3.4);
+  wave(t,h*.86,Math.max(88,h*.125),265,1.2,.46,3);
+  // Occasional shooting star.
+  if(!comet.active&&t>comet.next)comet={x:-120,y:rand(0,h*.68),active:true,next:t+9000+Math.random()*10000};
+  if(comet.active){
+   comet.x+=5.2;
+   if(comet.x>w+160)comet.active=false;
+   else{
+    const g=ctx.createLinearGradient(comet.x-145,comet.y+30,comet.x,comet.y);
+    g.addColorStop(0,'rgba(190,90,255,0)');g.addColorStop(1,'rgba(245,224,255,.9)');
+    ctx.strokeStyle=g;ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(comet.x-145,comet.y+30);ctx.lineTo(comet.x,comet.y);ctx.stroke();
+    ctx.fillStyle='rgba(255,245,255,.95)';ctx.beginPath();ctx.arc(comet.x,comet.y,2,0,Math.PI*2);ctx.fill();
+   }
+  }
+ };
+ resize();addEventListener('resize',resize,{passive:true});raf=requestAnimationFrame(draw);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelAnimationFrame(raf);else raf=requestAnimationFrame(draw);});
+})();
+</script>
+
+<script id="unitary-auto-update">
+/* Detect newly deployed site files and load them automatically. */
+(()=> {
+ const CHECK_EVERY=5000;
+ let baseline=null,checking=false,reloadPending=false;
+ const hasUnsavedFocus=()=> {
+  const el=document.activeElement;
+  return !!el && (el.matches('input,textarea,select,[contenteditable="true"]'));
+ };
+ const fetchCurrent=async()=> {
+  const response=await fetch(location.pathname+location.search+(location.search?'&':'?')+'__unitary_check='+Date.now(),{
+   cache:'no-store',
+   headers:{'Cache-Control':'no-cache'}
+  });
+  if(!response.ok)throw new Error('Update check failed');
+  return await response.text();
+ };
+ const check=async()=> {
+  if(checking||document.visibilityState!=='visible')return;
+  checking=true;
+  try {
+   const latest=await fetchCurrent();
+   if(baseline===null){baseline=latest;return;}
+   if(latest!==baseline){
+    reloadPending=true;
+    if(!hasUnsavedFocus())location.reload();
+   }
+   if(reloadPending&&!hasUnsavedFocus())location.reload();
+  }catch(_){}
+  finally{checking=false;}
+ };
+ check();
+ setInterval(check,CHECK_EVERY);
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')check();});
+ document.addEventListener('focusout',()=>{if(reloadPending)setTimeout(()=>{if(!hasUnsavedFocus())location.reload();},800);});
+})();
+</script>
+
+
+<script id="unitary-pwa">
+(()=>{
+ let installPrompt=null;
+ let installationComplete=matchMedia('(display-mode:standalone)').matches||navigator.standalone===true;
+ const button=document.createElement('button');
+ button.type='button';
+ button.textContent='＋ Install Unitary';
+ button.setAttribute('aria-label','Install Unitary on this device');
+ button.style.cssText='position:fixed;right:16px;bottom:18px;z-index:99999;padding:11px 16px;border:1px solid #d8b4fe;border-radius:999px;background:linear-gradient(120deg,#7e22ce,#c026d3);color:white;box-shadow:0 8px 28px #0008;font-weight:750;display:block;';
+ const refresh=()=>{
+  if(matchMedia('(display-mode:standalone)').matches||navigator.standalone===true)installationComplete=true;
+  button.style.display=installationComplete?'none':'block';
+ };
+ const mount=()=>{if(!button.isConnected)document.body.appendChild(button);refresh();};
+ if(document.body)mount();
+ else document.addEventListener('DOMContentLoaded',mount,{once:true});
+ window.addEventListener('beforeinstallprompt',event=>{
+  event.preventDefault();
+  if(installationComplete)return;
+  installPrompt=event;
+  refresh();
+ });
+ window.addEventListener('appinstalled',()=>{
+  installationComplete=true;
+  installPrompt=null;
+  button.disabled=false;
+  refresh();
+ });
+ button.addEventListener('click',async()=>{
+  if(installationComplete)return;
+  if(!installPrompt){
+   alert('Unitary is ready to be installed, but this browser has not provided its direct installation prompt. Open this website in a supported browser such as Chrome and try again. If the prompt is still unavailable, the browser may require its own Add to Home screen option; websites cannot bypass that device confirmation.');
+   return;
+  }
+  const promptEvent=installPrompt;
+  installPrompt=null;
+  button.disabled=true;
+  button.textContent='Installing…';
+  try{
+   await promptEvent.prompt();
+   const choice=await promptEvent.userChoice;
+   if(choice&&choice.outcome==='accepted'){
+    installationComplete=true;
+    button.textContent='Installed';
+   }else{
+    button.textContent='＋ Install Unitary';
+    button.disabled=false;
+   }
+  }catch(_){
+   button.textContent='＋ Install Unitary';
+   button.disabled=false;
+  }
+  refresh();
+ });
+ if('serviceWorker' in navigator){
+  window.addEventListener('load',()=>navigator.serviceWorker.register('/service-worker.js',{scope:'/'}).catch(()=>{}));
+ }
+})();
+</script>
+
+
+<script id="unitary-startup-loader">
+(()=> {
+ const loader=document.getElementById('unitary-loader');
+ if(!loader)return;
+ const started=Date.now();
+ let dismissed=false;
+ const dismiss=()=> {
+  if(dismissed)return;
+  dismissed=true;
+  const wait=Math.max(0,950-(Date.now()-started));
+  setTimeout(()=>{loader.classList.add('is-hidden');setTimeout(()=>loader.remove(),650);},wait);
+ };
+ if(document.readyState==='complete')dismiss();
+ else window.addEventListener('load',dismiss,{once:true});
+ // Keep the page usable if a third-party resource delays the load event.
+ setTimeout(dismiss,12000);
+})();
+</script>
+
+</body></html>
