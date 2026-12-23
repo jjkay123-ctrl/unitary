@@ -274,6 +274,15 @@ body::after{
 .unitary-inbox-search{width:100%;margin:14px 0;padding:12px 14px;border:0;border-radius:12px;background:#1c1030;color:#f3edff;font:inherit;outline:none}
 .unitary-inbox-search::placeholder{color:#b6a8d9}
 .unitary-inbox-notes{display:flex;gap:14px;overflow-x:auto;padding:8px 0 14px}
+.unitary-note{border:0;background:transparent;cursor:pointer;padding:0}
+.unitary-note-create{font:inherit}
+.unitary-note-content{max-width:92px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:inherit;font-size:12px}
+.unitary-note-composer{margin:4px 0 14px;padding:12px;border:1px solid #604080;border-radius:14px;background:rgba(36,22,56,.72)}
+.unitary-note-composer label{display:block;margin-bottom:7px;font-size:13px;color:#c9bbdf}
+.unitary-note-composer textarea{width:100%;resize:none;border:0;border-radius:10px;padding:10px;background:#241638;color:#f3edff;font:inherit}
+.unitary-note-composer button{border:0;border-radius:18px;padding:8px 14px;background:#7c3aed;color:white;font-weight:650;cursor:pointer}
+.unitary-note-composer .row{align-items:center;gap:10px;margin-top:8px}
+
 .unitary-note{display:flex;flex:0 0 78px;flex-direction:column;align-items:center;gap:7px;color:#c9bbdf;font-size:12px}
 .unitary-note-avatar,.unitary-chat-avatar{position:relative;width:58px;height:58px;border-radius:50%;display:grid;place-items:center;flex:none;background:linear-gradient(145deg,#7c3aed,#c026d3);color:white;font-size:22px;font-weight:600}
 .unitary-inbox-title{margin:4px 0 8px}.unitary-inbox-title h2{font-size:19px;margin:8px 0}.unitary-inbox-title button{padding:7px 12px;border-radius:18px;background:#24143b;color:#b6a8d9;font-size:13px;opacity:.7;cursor:not-allowed}
@@ -302,7 +311,6 @@ body::after{
 .unitary-story-chip .story-ring{display:grid;place-items:center;width:62px;height:62px;margin:0;padding:3px;border-radius:50%;background:linear-gradient(135deg,#f9a8d4,#a855f7,#fbbf24)}
 .unitary-story-chip .story-ring>span{display:grid;place-items:center;width:100%;height:100%;border:3px solid #160d25;border-radius:50%;background:linear-gradient(145deg,#4c1d95,#831843);font-size:25px}
 .unitary-story-chip.own-story .story-ring{background:linear-gradient(135deg,#a78bfa,#7c3aed)}
-.story-maya{background:linear-gradient(145deg,#16a085,#f6d365)!important}.story-leo{background:linear-gradient(145deg,#f97316,#7c2d12)!important}.story-ana{background:linear-gradient(145deg,#ec4899,#7c3aed)!important}.story-sam{background:linear-gradient(145deg,#0ea5e9,#164e63)!important}.story-priya{background:linear-gradient(145deg,#06b6d4,#312e81)!important}.story-theo{background:linear-gradient(145deg,#f59e0b,#be123c)!important}
 .unitary-discover-card{padding-top:11px;padding-bottom:11px}.unitary-discover-card .section-title{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:4px}.unitary-discover-card .section-title h2{font-size:16px;font-weight:700}.unitary-discover-card [data-open-discover]{border:0!important;background:transparent!important;box-shadow:none!important;color:#c4a2ff!important;font-weight:700;padding:5px 2px!important;font-size:13px;white-space:nowrap}
 .unitary-story-viewer{position:fixed;inset:0;z-index:1000001;display:flex;flex-direction:column;padding:18px 18px max(24px,env(safe-area-inset-bottom));color:#fff;background:radial-gradient(circle at 50% 30%,#6d28d9 0%,#261044 48%,#080311 100%)}
 .unitary-story-progress{height:3px;border-radius:4px;background:rgba(255,255,255,.32);overflow:hidden;margin:5px 34px 18px 0}.unitary-story-progress span{display:block;width:100%;height:100%;background:#fff}
@@ -432,15 +440,9 @@ body::after{
      <div class="profile-overview"><div id="feedAvatar" class="avatar">U</div><div><h1 id="feedDisplayName" style="margin:0 0 2px">Your name</h1><div id="feedUsername" class="muted small">@username</div><div class="profile-numbers"><span><b id="feedPostCount">0</b>posts</span><span><b id="feedFollowerCount">0</b>followers</span><span><b id="feedFollowingCount">0</b>following</span></div></div></div>
      <p id="feedBio" class="profile-bio">Add bio</p><div class="row" style="margin-top:12px"><button class="quiet" data-open-profile> Edit profile </button><button class="quiet" data-open-discover>Find people</button></div>
     </div>
-     <div class="card unitary-stories-card"><div class="section-title"><h2>Stories</h2><span class="muted small">Sample stories</span></div><div class="story-strip">
+     <div class="card unitary-stories-card"><div class="section-title"><h2>Stories</h2></div><div class="story-strip">
       <button type="button" id="createStatus" class="story-item unitary-story-chip own-story" aria-label="Create your status"><span class="story-ring"><span>＋</span></span><span>Your story</span></button>
-      <button type="button" class="story-item unitary-story-chip" data-story-open="maya" data-story-icon="🏔️" data-story-caption="Morning hike, worth the climb." aria-label="Maya's sample story"><span class="story-ring story-maya"><span>🏔️</span></span><span>Maya</span></button>
-      <button type="button" class="story-item unitary-story-chip" data-story-open="leo" data-story-icon="🍜" data-story-caption="Homemade ramen night!" aria-label="Leo's sample story"><span class="story-ring story-leo"><span>🍜</span></span><span>Leo</span></button>
-      <button type="button" class="story-item unitary-story-chip" data-story-open="ana" data-story-icon="🎨" data-story-caption="New painting finally finished." aria-label="Ana's sample story"><span class="story-ring story-ana"><span>🎨</span></span><span>Ana</span></button>
-      <button type="button" class="story-item unitary-story-chip" data-story-open="sam" data-story-icon="🐶" data-story-caption="Someone wants another walk." aria-label="Sam's sample story"><span class="story-ring story-sam"><span>🐶</span></span><span>Sam</span></button>
-      <button type="button" class="story-item unitary-story-chip" data-story-open="priya" data-story-icon="🌊" data-story-caption="Waves at sunset." aria-label="Priya's sample story"><span class="story-ring story-priya"><span>🌊</span></span><span>Priya</span></button>
-      <button type="button" class="story-item unitary-story-chip" data-story-open="theo" data-story-icon="🛹" data-story-caption="First clean kickflip." aria-label="Theo's sample story"><span class="story-ring story-theo"><span>🛹</span></span><span>Theo</span></button>
-     </div><div id="unitaryStoryViewer" class="unitary-story-viewer" hidden role="dialog" aria-modal="true" aria-label="Sample story"><div class="unitary-story-progress"><span></span></div><button type="button" class="unitary-story-close" data-story-close aria-label="Close story">×</button><div class="unitary-story-content"><div id="unitaryStoryIcon" class="unitary-story-icon">🏔️</div><img id="unitaryStoryImage" class="unitary-story-media" alt="Status photo" hidden><video id="unitaryStoryVideo" class="unitary-story-media" controls playsinline hidden></video><b id="unitaryStoryName">Maya</b><p id="unitaryStoryCaption">Morning hike, worth the climb.</p><small id="unitaryStoryMeta">Sample story · Preview only</small>
+     </div><div id="unitaryStoryViewer" class="unitary-story-viewer" hidden role="dialog" aria-modal="true" aria-label="Status"><div class="unitary-story-progress"><span></span></div><button type="button" class="unitary-story-close" data-story-close aria-label="Close story">×</button><div class="unitary-story-content"><div id="unitaryStoryIcon" class="unitary-story-icon">🏔️</div><img id="unitaryStoryImage" class="unitary-story-media" alt="Status photo" hidden><video id="unitaryStoryVideo" class="unitary-story-media" controls playsinline hidden></video><b id="unitaryStoryName">Maya</b><p id="unitaryStoryCaption">Morning hike, worth the climb.</p><small id="unitaryStoryMeta">Sample story · Preview only</small>
 <div id="unitaryStatusInteractions" class="unitary-status-interactions" hidden>
  <div class="unitary-status-navigation"><button type="button" id="unitaryStatusPrevious" class="quiet" hidden>Previous</button><span id="unitaryStatusPosition"></span><button type="button" id="unitaryStatusNext" class="quiet" hidden>Next</button></div>
  <div class="unitary-status-action-row">
@@ -492,7 +494,16 @@ body::after{
  <header class="unitary-inbox-header"><button type="button" class="unitary-inbox-back" data-tab="feed" aria-label="Back to home">←</button><b id="inboxUsername">Messages</b><button type="button" id="openMessageComposer" aria-label="New message">✎</button></header>
  <input id="messageSearch" class="unitary-inbox-search" type="search" placeholder="Search" autocomplete="off" aria-label="Search conversations">
  <section class="unitary-message-statuses" aria-label="Statuses"><div class="unitary-message-status-heading"><b>Status</b><span>Recent updates</span></div><div id="messageStatusStrip" class="unitary-message-status-strip"></div></section>
- <div id="messageNotes" class="unitary-inbox-notes" aria-label="Notes"><div class="unitary-note"><span class="unitary-note-avatar" id="inboxSelfAvatar">U</span><span>Your note</span></div></div>
+ <section class="unitary-notes-area" aria-label="Notes">
+  <div id="messageNotes" class="unitary-inbox-notes">
+   <button type="button" class="unitary-note unitary-note-create" id="openNoteComposer"><span class="unitary-note-avatar" id="inboxSelfAvatar">＋</span><span id="ownNoteLabel">Your note</span></button>
+  </div>
+  <div id="noteComposer" class="unitary-note-composer hidden">
+   <label for="noteContent">Share a note (up to 60 characters)</label>
+   <textarea id="noteContent" maxlength="60" rows="2" placeholder="What’s on your mind?"></textarea>
+   <div class="row between"><span id="noteStatus" class="small muted">Notes disappear after 24 hours.</span><button type="button" id="publishNote">Publish note</button></div>
+  </div>
+ </section>
  <div class="unitary-inbox-title"><h2>Messages</h2><button type="button" disabled title="Message requests are not available yet">Requests</button></div>
  <div id="messageList" class="unitary-conversations" aria-live="polite"></div>
  <div id="messageComposer" class="unitary-message-composer hidden">
@@ -744,8 +755,50 @@ async function loadNotifications(){
   box.append(row);
  }
 }
+async function loadNotes(){
+ const box=$("messageNotes");if(!box||!user)return;
+ box.replaceChildren();
+ const {data:notes,error}=await supabase.from("unitary_notes").select("id,user_id,content,created_at,expires_at").gt("expires_at",new Date().toISOString()).order("created_at",{ascending:false}).limit(100);
+ if(error){const msg=document.createElement("span");msg.className="small muted";msg.textContent="Notes are temporarily unavailable.";box.append(msg);return;}
+ const latest=new Map();for(const note of notes||[])if(!latest.has(note.user_id))latest.set(note.user_id,note);
+ const ids=[...latest.keys()];
+ const {data:people}=ids.length?await supabase.from("profiles").select("id,username,display_name,avatar_path").in("id",ids):{data:[]};
+ const peopleMap=new Map((people||[]).map(p=>[p.id,p]));
+ const own=latest.get(user.id),ownLabel=$("ownNoteLabel"),ownAvatar=$("inboxSelfAvatar");
+ if(own){ownLabel.textContent=own.content;ownAvatar.textContent="✎";}else{ownLabel.textContent="Your note";ownAvatar.textContent=initials(profile?.display_name||profile?.username||"U");}
+ const add=document.createElement("button");add.type="button";add.className="unitary-note unitary-note-create";add.id="openNoteComposer";
+ const avatar=document.createElement("span");avatar.className="unitary-note-avatar";avatar.textContent="＋";
+ const label=document.createElement("span");label.textContent=own?"Edit your note":"Your note";
+ add.append(avatar,label);add.addEventListener("click",()=>openNoteComposer(own?.content||""));box.append(add);
+ for(const [personId,note] of latest){if(personId===user.id)continue;const person=peopleMap.get(personId)||{},chip=document.createElement("div");chip.className="unitary-note";
+  const face=document.createElement("span");face.className="unitary-note-avatar";face.textContent=initials(person.display_name||person.username||"U");
+  if(person.avatar_path){const img=document.createElement("img");img.src=person.avatar_path;img.alt="";img.style.cssText="width:100%;height:100%;object-fit:cover;border-radius:50%";face.textContent="";face.append(img);}
+  const name=document.createElement("span");name.textContent=person.display_name||person.username||"Member";
+  const content=document.createElement("span");content.className="unitary-note-content";content.textContent=note.content;
+  chip.append(face,name,content);box.append(chip);
+ }
+}
+function openNoteComposer(value=""){
+ const composer=$("noteComposer");if(!composer)return;
+ $("noteContent").value=value;message("noteStatus","Notes disappear after 24 hours.");composer.classList.remove("hidden");$("noteContent").focus();
+}
+$("openNoteComposer").onclick=()=>openNoteComposer();
+$("publishNote").onclick=async()=>{
+ const content=$("noteContent").value.trim(),button=$("publishNote");
+ if(!content)return message("noteStatus","Write a note before publishing.",true);
+ if(content.length>60)return message("noteStatus","Notes can contain up to 60 characters.",true);
+ button.disabled=true;
+ try{
+  const {error}=await supabase.from("unitary_notes").insert({user_id:user.id,content,expires_at:new Date(Date.now()+24*60*60*1000).toISOString()});
+  if(error)throw error;
+  $("noteComposer").classList.add("hidden");$("noteContent").value="";await loadNotes();
+  message("noteStatus","Your note has been published.");
+ }catch(err){message("noteStatus",err.message||"Could not publish your note.",true);}
+ finally{button.disabled=false;}
+};
 async function loadMessages(){
  renderMessageStatuses();
+ await loadNotes();
  const box=$("messageList");box.replaceChildren();
  const {data,error}=await supabase.from("unitary_messages").select("id,sender_id,recipient_id,body,created_at,read_at").or("sender_id.eq."+user.id+",recipient_id.eq."+user.id).order("created_at",{ascending:false}).limit(100);
  if(error){const e=document.createElement("div");e.className="unitary-empty";e.textContent=error.message;box.append(e);return}
