@@ -304,6 +304,25 @@ body::after{
 .unitary-story-close{position:absolute;right:14px;top:12px;border:0;background:transparent;color:#fff;font-size:32px;line-height:1;padding:4px 10px}.unitary-story-content{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:18px}.unitary-story-icon{font-size:clamp(90px,25vw,150px);filter:drop-shadow(0 8px 22px rgba(0,0,0,.25))}.unitary-story-content b{font-size:20px}.unitary-story-content p{font-size:18px;max-width:300px;margin:0}.unitary-story-content small{color:rgba(255,255,255,.72)}
 @media(max-width:720px){#feedTab>.unitary-stories-card{padding:12px 15px}.unitary-story-chip{flex-basis:64px}.unitary-story-chip .story-ring{width:60px;height:60px}}
 </style>
+
+<style id="unitary-user-supplied-home-feed-layout">
+.unitary-stories-card .story-strip{display:flex;gap:14px;overflow-x:auto;padding:8px 2px 10px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.unitary-stories-card .story-strip::-webkit-scrollbar,.unitary-discover-row::-webkit-scrollbar{display:none}
+.unitary-story-chip{flex:0 0 64px;min-width:64px}
+.unitary-story-chip .story-ring{width:64px;height:64px}
+.unitary-discover-card{padding:14px 14px 12px}
+.unitary-discover-card .section-title{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 8px}
+.unitary-discover-card .section-title h2{margin:0;font-size:16px;font-weight:700}
+.unitary-discover-card .section-title [data-open-discover]{margin-left:auto;border-radius:8px;padding:6px 14px!important;background:#7c3aed!important;color:#fff!important;font-size:13px;font-weight:700;box-shadow:none!important}
+.unitary-discover-row{display:flex;gap:12px;overflow-x:auto;padding:7px 0 4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.unitary-person-card{position:relative;display:flex;flex:0 0 140px;min-width:140px;flex-direction:column;align-items:center;gap:5px;padding:18px 8px 10px;border:1px solid var(--line);border-radius:12px;text-align:center}
+.unitary-person-avatar{width:64px;height:64px;display:grid;place-items:center;margin:0 auto 2px;border-radius:50%;background:linear-gradient(135deg,#7c3aed,#c026d3);font-size:22px;font-weight:700;color:#fff;background-size:cover}
+.unitary-person-card b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+.unitary-person-card small{color:var(--muted);font-size:11px;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.unitary-person-card .follow{margin-top:5px;border-radius:8px;padding:5px 14px;background:#7c3aed;color:#fff;font-size:12px}
+@media(max-width:720px){#feedTab>.unitary-stories-card{padding:12px 15px}.unitary-person-card{flex-basis:140px}}
+</style>
+
 </head>
 <body>
 
@@ -363,7 +382,7 @@ body::after{
       <button type="button" class="story-item unitary-story-chip" data-story-open="priya" data-story-icon="🌊" data-story-caption="Waves at sunset." aria-label="Priya's sample story"><span class="story-ring story-priya"><span>🌊</span></span><span>Priya</span></button>
       <button type="button" class="story-item unitary-story-chip" data-story-open="theo" data-story-icon="🛹" data-story-caption="First clean kickflip." aria-label="Theo's sample story"><span class="story-ring story-theo"><span>🛹</span></span><span>Theo</span></button>
      </div><div id="unitaryStoryViewer" class="unitary-story-viewer" hidden role="dialog" aria-modal="true" aria-label="Sample story"><div class="unitary-story-progress"><span></span></div><button type="button" class="unitary-story-close" data-story-close aria-label="Close story">×</button><div class="unitary-story-content"><div id="unitaryStoryIcon" class="unitary-story-icon">🏔️</div><b id="unitaryStoryName">Maya</b><p id="unitaryStoryCaption">Morning hike, worth the climb.</p><small>Sample story · Preview only</small></div></div></div>
-     <div class="card unitary-discover-card"><div class="section-title"><h2>Suggested for you</h2><button type="button" class="quiet" data-open-discover>Discover</button></div><div id="homePeopleList" aria-live="polite"><span class="small muted">Loading people…</span></div></div>
+     <div class="card unitary-discover-card"><div class="section-title"><h2>Discover people</h2><button type="button" class="quiet" data-open-discover>Discover</button></div><div id="homePeopleList" class="unitary-discover-row" aria-live="polite"><span class="small muted">Loading people…</span></div></div>
     <div class="section-title"><h2>Posts</h2><button id="refresh" class="quiet">Refresh</button></div><div id="feed"></div>
     
    </div>
@@ -605,7 +624,7 @@ $("createCommunity").onclick=async()=>{
  }
 };
 $("refreshCommunities").onclick=loadCommunities;
-async function loadHomePeople(){const box=$("homePeopleList");if(!box||!user)return;box.replaceChildren();const {data,error}=await supabase.from("profiles").select("id,username,display_name,bio").neq("id",user.id).limit(3);if(error){box.textContent="People could not be loaded right now.";return}if(!data?.length){box.textContent="More people will appear here as the community grows.";return}for(const p of data){const row=document.createElement("div");row.className="row between";row.style.cssText="padding:10px 0;border-top:1px solid var(--line);gap:10px";const who=document.createElement("span");who.textContent=(p.display_name||"Unitary member")+" · @"+(p.username||"member");who.style.minWidth="0";const follow=document.createElement("button");follow.className="quiet";follow.textContent="Follow";follow.onclick=async()=>{follow.disabled=true;const {data:{session}}=await supabase.auth.getSession();const {data,error}=await supabase.functions.invoke("unitary-social-supabase",{body:{action:"request-follow",targetUid:p.id},headers:{Authorization:"Bearer "+session.access_token}});if(error){follow.disabled=false;alert(error.message)}else{follow.textContent=data.status==="requested"?"Requested":"Following"}};row.append(who,follow);box.append(row)}}
+async function loadHomePeople(){const box=$("homePeopleList");if(!box||!user)return;box.replaceChildren();const {data,error}=await supabase.from("profiles").select("id,username,display_name,bio,avatar_path").neq("id",user.id).limit(8);if(error){box.textContent="People could not be loaded right now.";return}if(!data?.length){box.textContent="More people will appear here as the community grows.";return}for(const p of data){const card=document.createElement("div");card.className="unitary-person-card";const avatar=document.createElement("div");avatar.className="unitary-person-avatar";avatar.textContent=initials(p.display_name||p.username);if(p.avatar_path){avatar.style.backgroundImage="url("+JSON.stringify(p.avatar_path)+")";avatar.style.backgroundSize="cover";avatar.style.backgroundPosition="center";avatar.textContent=""}const name=document.createElement("b");name.textContent=p.display_name||"Unitary member";const handle=document.createElement("small");handle.textContent="@"+(p.username||"member");const follow=document.createElement("button");follow.className="follow";follow.textContent="Follow";follow.onclick=async()=>{follow.disabled=true;const {data:{session}}=await supabase.auth.getSession();const {data,error}=await supabase.functions.invoke("unitary-social-supabase",{body:{action:"request-follow",targetUid:p.id},headers:{Authorization:"Bearer "+session.access_token}});if(error){follow.disabled=false;alert(error.message)}else{follow.textContent=data.status==="requested"?"Requested":"Following"}};card.append(avatar,name,handle,follow);box.append(card)}}
 async function loadPeople(){const {data,error}=await supabase.from("profiles").select("id,username,display_name,bio").neq("id",user.id).limit(60);const box=$("peopleList");box.replaceChildren();if(error){box.textContent=error.message;return}for(const p of data||[]){const row=document.createElement("div");row.className="row between";row.style.padding="12px 0";const who=document.createElement("span");who.textContent=(p.display_name||"Unitary member")+" · @"+(p.username||"member");const follow=document.createElement("button");follow.className="quiet";follow.textContent="Follow";follow.onclick=async()=>{const {data:{session}}=await supabase.auth.getSession();const {data,error}=await supabase.functions.invoke("unitary-social-supabase",{body:{action:"request-follow",targetUid:p.id},headers:{Authorization:"Bearer "+session.access_token}});if(error)alert(error.message);else{follow.textContent=data.status==="requested"?"Requested":"Following";follow.disabled=true}};row.append(who,follow);box.append(row)}}
 $("peopleSearch").oninput=()=>{const term=$("peopleSearch").value.toLowerCase();[...$("peopleList").children].forEach(x=>x.hidden=!x.textContent.toLowerCase().includes(term))};
 let activeUserId=null;
