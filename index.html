@@ -500,7 +500,7 @@ body::after{
   </div>
   <div id="noteComposer" class="unitary-note-composer hidden">
    <label for="noteContent">Share a note (up to 60 characters)</label>
-   <textarea id="noteContent" maxlength="60" rows="2" placeholder="What’s on your mind?"></textarea><label for="noteMedia">Add photos or videos (up to 10)</label><input id="noteMedia" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" multiple><div id="notePhotoEditors" class="unitary-photo-editors"></div>
+   <textarea id="noteContent" maxlength="60" rows="2" placeholder="What’s on your mind?"></textarea><label for="noteMedia">Add photos, videos or audio (up to 10 files together)</label><input id="noteMedia" type="file" accept="image/*,video/*,audio/*" multiple><div id="notePhotoEditors" class="unitary-photo-editors"></div>
    <div class="row between"><span id="noteStatus" class="small muted">Notes disappear after 24 hours.</span><button type="button" id="publishNote">Publish note</button></div>
   </div>
  </section>
@@ -778,9 +778,10 @@ function openNoteViewer(note,person,items=[]){
   for(const item of items){
    const slide=document.createElement("div");
    slide.style.cssText="flex:0 0 100%;min-width:0;scroll-snap-align:start;display:flex;align-items:center;justify-content:center";
-   const media=document.createElement(item.media_type==="video"?"video":"img");
-   media.src=item.url;media.style.cssText="display:block;width:100%;height:min(68vh,620px);object-fit:contain;background:#080808;border-radius:12px";
+   const media=document.createElement(item.media_type==="video"?"video":item.media_type==="audio"?"audio":"img");
+   media.src=item.url;media.style.cssText=media.tagName==="AUDIO"?"display:block;width:100%;max-width:520px;margin:32px auto":"display:block;width:100%;height:min(68vh,620px);object-fit:contain;background:#080808;border-radius:12px";
    if(media.tagName==="VIDEO"){media.controls=true;media.playsInline=true;media.preload="metadata";}
+   else if(media.tagName==="AUDIO"){media.controls=true;media.preload="metadata";}
    else media.alt="Note photo";
    slide.append(media);track.append(slide);
   }
@@ -802,7 +803,7 @@ async function loadNotes(){
  const peopleMap=new Map((people||[]).map(p=>[p.id,p]));
  const noteIds=[...latest.values()].map(n=>n.id),{data:mediaRows}=noteIds.length?await supabase.from("unitary_note_media").select("id,note_id,media_path,media_type,sort_order").in("note_id",noteIds).order("sort_order",{ascending:true}):{data:[]};
  const mediaByNote=new Map();for(const item of mediaRows||[]){if(!mediaByNote.has(item.note_id))mediaByNote.set(item.note_id,[]);const {data:link}=await supabase.storage.from("post-media").createSignedUrl(item.media_path,3600);if(link)mediaByNote.get(item.note_id).push({...item,url:link.signedUrl});}
- const appendNoteMedia=(chip,note)=>{for(const item of mediaByNote.get(note.id)||[]){const media=document.createElement(item.media_type==="video"?"video":"img");media.src=item.url;media.className="unitary-note-media-thumb";if(media.tagName==="VIDEO"){media.muted=true;media.playsInline=true;media.preload="metadata";}else media.alt="Note attachment";chip.append(media);}};
+ const appendNoteMedia=(chip,note)=>{for(const item of mediaByNote.get(note.id)||[]){const media=item.media_type==="audio"?document.createElement("span"):document.createElement(item.media_type==="video"?"video":"img");if(item.media_type==="audio"){media.textContent="♫ Audio";media.className="unitary-note-audio-thumb";}else{media.src=item.url;media.className="unitary-note-media-thumb";if(media.tagName==="VIDEO"){media.muted=true;media.playsInline=true;media.preload="metadata";}else media.alt="Note attachment";}chip.append(media);}};
  const own=latest.get(user.id);
  const add=document.createElement("button");add.type="button";add.className="unitary-note unitary-note-create";add.id="openNoteComposer";
  const addAvatar=document.createElement("span");addAvatar.className="unitary-note-avatar";addAvatar.textContent="＋";
@@ -831,11 +832,11 @@ function openNoteComposer(value=""){
 $("openNoteComposer").onclick=()=>openNoteComposer();
 $("publishNote").onclick=async()=>{
  const content=$("noteContent").value.trim(),files=Array.from($("noteMedia").files||[]),button=$("publishNote");
- if(!content&&!files.length)return message("noteStatus","Write a note or choose photos/videos first.",true);
+ if(!content&&!files.length)return message("noteStatus","Write a note or choose media files first.",true);
  if(content.length>60)return message("noteStatus","Notes can contain up to 60 characters.",true);
  if(files.length>10)return message("noteStatus","Choose up to 10 files.",true);
- const allowed=["image/jpeg","image/png","image/webp","image/gif","video/mp4","video/webm","video/quicktime"];
- const invalid=files.find(f=>!allowed.includes(f.type)||f.size>50*1024*1024);if(invalid)return message("noteStatus","Each file must be a supported photo/video under 50 MB.",true);
+ const allowed=new Set(["image/jpeg","image/png","image/webp","image/gif","video/mp4","video/webm","video/quicktime","audio/mpeg","audio/mp4","audio/aac","audio/wav","audio/ogg","audio/webm","audio/flac","audio/x-m4a","audio/m4a"]);
+ const invalid=files.find(f=>!allowed.has(f.type)||f.size>50*1024*1024);if(invalid)return message("noteStatus","Each file must be a supported photo, video or audio file under 50 MB.",true);
  button.disabled=true;let noteId=null;const uploaded=[];
  try{
   const {data:note,error}=await supabase.from("unitary_notes").insert({user_id:user.id,content:content||"📷",expires_at:new Date(Date.now()+24*60*60*1000).toISOString()}).select("id").single();if(error)throw error;noteId=note.id;
@@ -844,7 +845,7 @@ $("publishNote").onclick=async()=>{
    const file=await applyPhotoText(files[i],photoEditorStates.get("noteMedia")?.get(i)),ext=(file.name.split(".").pop()||"bin").toLowerCase(),path=user.id+"/notes/"+Date.now()+"-"+crypto.randomUUID()+"."+ext;
    message("noteStatus","Uploading attachment "+(i+1)+" of "+files.length+"…");
    const {error:upErr}=await supabase.storage.from("post-media").upload(path,file,{contentType:file.type,upsert:false});if(upErr)throw upErr;
-   uploaded.push(path);rows.push({note_id:noteId,user_id:user.id,media_path:path,media_type:file.type.startsWith("video/")?"video":"image",sort_order:i});
+   uploaded.push(path);rows.push({note_id:noteId,user_id:user.id,media_path:path,media_type:file.type.startsWith("video/")?"video":file.type.startsWith("audio/")?"audio":"image",sort_order:i});
   }
   if(rows.length){const {error:mediaErr}=await supabase.from("unitary_note_media").insert(rows);if(mediaErr)throw mediaErr;}
   $("noteComposer").classList.add("hidden");$("noteContent").value="";$("noteMedia").value="";$("notePhotoEditors").replaceChildren();await loadNotes();message("noteStatus","Your note has been published.");
