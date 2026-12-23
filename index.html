@@ -457,7 +457,7 @@ body::after{
   <div id="unitaryStatusCommentMessage" class="unitary-status-help" aria-live="polite"></div>
  </section>
 </div></div></div></div>
-     <div id="statusComposer" class="unitary-status-composer" hidden role="dialog" aria-modal="true" aria-labelledby="statusComposerTitle"><div class="unitary-status-dialog"><h2 id="statusComposerTitle">Create a status</h2><p class="unitary-status-help">Share a text update or up to 10 photos/videos. Each media item becomes a status and appears in Home Stories for 24 hours.</p><label for="statusCaption">Caption</label><textarea id="statusCaption" maxlength="500" placeholder="What would you like to share?"></textarea><label for="statusMedia">Add a photo or video (optional)</label><input id="statusMedia" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" multiple><div id="statusPostMessage" class="unitary-status-help" aria-live="polite"></div><div class="unitary-status-actions"><button type="button" id="cancelStatus">Cancel</button><button type="button" id="publishStatus" class="unitary-status-primary">Share status</button></div></div></div>
+     <div id="statusComposer" class="unitary-status-composer" hidden role="dialog" aria-modal="true" aria-labelledby="statusComposerTitle"><div class="unitary-status-dialog"><h2 id="statusComposerTitle">Create a status</h2><p class="unitary-status-help">Share a text update or up to 10 photos/videos. Each media item becomes a status and appears in Home Stories for 24 hours.</p><label for="statusCaption">Caption</label><textarea id="statusCaption" maxlength="500" placeholder="What would you like to share?"></textarea><label for="statusMedia">Add a photo or video (optional)</label><input id="statusMedia" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" multiple><div id="statusPhotoEditors" class="unitary-photo-editors"></div><div id="statusPostMessage" class="unitary-status-help" aria-live="polite"></div><div class="unitary-status-actions"><button type="button" id="cancelStatus">Cancel</button><button type="button" id="publishStatus" class="unitary-status-primary">Share status</button></div></div></div>
      <div class="card unitary-discover-card"><div class="section-title"><h2>Discover people</h2><button type="button" class="quiet" data-open-discover>Discover</button></div><div id="homePeopleList" class="unitary-discover-row" aria-live="polite"><span class="small muted">Loading people…</span></div></div>
     <div class="section-title"><h2>Posts</h2><button id="refresh" class="quiet">Refresh</button></div><div id="feed"></div>
     
@@ -483,7 +483,7 @@ body::after{
  <div class="unitary-saved-status-heading"><b>Saved statuses</b><span class="small muted">Only you can see these</span></div>
  <div id="profileSavedStatuses" class="unitary-profile-status-list" aria-live="polite"><span class="small muted">Loading saved statuses…</span></div>
 </div>
-<div class="card composer"><div class="section-title"><h2>Create a post</h2></div><p class="muted">Share an update with people on Unitary.</p><textarea id="postText" maxlength="3000" placeholder="What's happening?"></textarea><label for="postMedia">Attach photos, videos or audio (up to 30 files in one post)</label><input id="postMedia" type="file" accept="image/*,video/*,audio/*" multiple><div class="row between"><span class="small muted">Please be respectful and kind.</span><button id="publish">Publish post</button></div><div id="postStatus" class="status hidden"></div></div>
+<div class="card composer"><div class="section-title"><h2>Create a post</h2></div><p class="muted">Share an update with people on Unitary.</p><textarea id="postText" maxlength="3000" placeholder="What's happening?"></textarea><label for="postMedia">Attach photos, videos or audio (up to 30 files in one post)</label><input id="postMedia" type="file" accept="image/*,video/*,audio/*" multiple><div id="postPhotoEditors" class="unitary-photo-editors"></div><div class="row between"><span class="small muted">Please be respectful and kind.</span><button id="publish">Publish post</button></div><div id="postStatus" class="status hidden"></div></div>
     <div class="ig-profile-tabs"><button class="active" data-profile-view="posts">▦ <span>POSTS</span></button><button data-profile-view="reels">▶ <span>REELS</span></button><button data-profile-view="tagged">♙ <span>TAGGED</span></button></div>
     <div id="myPosts" class="ig-post-grid"></div>
     
@@ -500,7 +500,7 @@ body::after{
   </div>
   <div id="noteComposer" class="unitary-note-composer hidden">
    <label for="noteContent">Share a note (up to 60 characters)</label>
-   <textarea id="noteContent" maxlength="60" rows="2" placeholder="What’s on your mind?"></textarea>
+   <textarea id="noteContent" maxlength="60" rows="2" placeholder="What’s on your mind?"></textarea><label for="noteMedia">Add photos or videos (up to 10)</label><input id="noteMedia" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" multiple><div id="notePhotoEditors" class="unitary-photo-editors"></div>
    <div class="row between"><span id="noteStatus" class="small muted">Notes disappear after 24 hours.</span><button type="button" id="publishNote">Publish note</button></div>
   </div>
  </section>
@@ -864,10 +864,48 @@ let activeStories=[];
 const storyStrip=document.querySelector('.unitary-stories-card .story-strip');
 const storyViewer=$('unitaryStoryViewer');
 const statusComposer=$('statusComposer');
+const photoEditorStates=new Map();
+function setupPhotoTextEditor(inputId,hostId){
+ const input=$(inputId),host=$(hostId);if(!input||!host)return;
+ input.addEventListener('change',()=>{
+  host.replaceChildren();const states=new Map();photoEditorStates.set(inputId,states);
+  Array.from(input.files||[]).forEach((file,index)=>{
+   if(!file.type.startsWith('image/')||file.type==='image/gif')return;
+   const state={text:'',color:'#ffffff',size:32,position:'bottom'};states.set(index,state);
+   const card=document.createElement('div');card.className='unitary-photo-edit-card';
+   const label=document.createElement('label');label.textContent='Text for photo '+(index+1);
+   const preview=document.createElement('div');preview.className='unitary-photo-edit-preview';
+   const img=document.createElement('img');img.alt='Photo preview';img.src=URL.createObjectURL(file);preview.append(img);
+   const overlay=document.createElement('span');overlay.className='unitary-photo-edit-overlay';preview.append(overlay);
+   const text=document.createElement('input');text.type='text';text.maxLength=100;text.placeholder='Add text to this photo';
+   const color=document.createElement('input');color.type='color';color.value=state.color;color.setAttribute('aria-label','Text colour');
+   const size=document.createElement('input');size.type='range';size.min='16';size.max='64';size.value=state.size;size.setAttribute('aria-label','Text size');
+   const position=document.createElement('select');[['top','Top'],['center','Middle'],['bottom','Bottom']].forEach(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=t;position.append(o)});
+   const controls=document.createElement('div');controls.className='unitary-photo-edit-controls';controls.append(color,size,position);
+   const update=()=>{overlay.textContent=state.text;overlay.style.color=state.color;overlay.style.fontSize=state.size+'px';overlay.style.top=state.position==='top'?'12%':state.position==='center'?'50%':'88%';};
+   text.addEventListener('input',()=>{state.text=text.value;update()});color.addEventListener('input',()=>{state.color=color.value;update()});size.addEventListener('input',()=>{state.size=Number(size.value);update()});position.addEventListener('change',()=>{state.position=position.value;update()});
+   card.append(label,preview,text,controls);host.append(card);update();
+  });
+ });
+}
+async function applyPhotoText(file,state){
+ if(!state?.text?.trim()||file.type==='image/gif')return file;
+ const bitmap=await createImageBitmap(file),canvas=document.createElement('canvas');canvas.width=bitmap.width;canvas.height=bitmap.height;
+ const ctx=canvas.getContext('2d');ctx.drawImage(bitmap,0,0);bitmap.close();
+ const size=Math.max(16,Math.round(state.size*canvas.width/420));ctx.font='700 '+size+'px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+ const lines=[];let line='';for(const word of state.text.trim().split(/\s+/)){const next=line?line+' '+word:word;if(ctx.measureText(next).width>canvas.width*.88&&line){lines.push(line);line=word}else line=next;}if(line)lines.push(line);
+ const lineHeight=size*1.2,total=lines.length*lineHeight;let y=state.position==='top'?canvas.height*.12:state.position==='center'?canvas.height/2:canvas.height*.88;
+ if(state.position==='top')y+=total/2;if(state.position==='bottom')y-=total/2;
+ ctx.lineWidth=Math.max(3,size*.12);ctx.strokeStyle='rgba(0,0,0,.72)';ctx.fillStyle=state.color;
+ lines.forEach((line,i)=>{const yy=y+(i-(lines.length-1)/2)*lineHeight;ctx.strokeText(line,canvas.width/2,yy,canvas.width*.9);ctx.fillText(line,canvas.width/2,yy,canvas.width*.9)});
+ const type=file.type==='image/png'?'image/png':'image/jpeg',blob=await new Promise(resolve=>canvas.toBlob(resolve,type,.93));if(!blob)throw new Error('Could not prepare the edited photo.');
+ return new File([blob],file.name.replace(/\.[^.]+$/,'')+'-unitary.'+(type==='image/png'?'png':'jpg'),{type,lastModified:Date.now()});
+}
+
 
 let activeStoryQueue=[],activeStoryIndex=0,activeStatusStory=null,statusReplyTo=null,statusRealtimeChannel=null;
 document.body.appendChild(storyViewer);document.body.appendChild(statusComposer);
-function closeStatusComposer(){statusComposer.hidden=true;document.body.style.overflow='';}
+setupPhotoTextEditor("postMedia","postPhotoEditors");setupPhotoTextEditor("statusMedia","statusPhotoEditors");setupPhotoTextEditor("noteMedia","notePhotoEditors");\nfunction closeStatusComposer(){statusComposer.hidden=true;document.body.style.overflow='';}
 function openStatusComposer(){if(!user)return;statusComposer.hidden=false;document.body.style.overflow='hidden';$('statusCaption').focus();}
 function closeStoryViewer(){
  storyViewer.hidden=true;document.body.style.overflow='';
