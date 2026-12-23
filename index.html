@@ -338,6 +338,36 @@ body::after{
 .unitary-story-media{display:block;width:min(100%,560px);max-height:68dvh;object-fit:contain;border-radius:14px;background:#080311}.unitary-story-content .unitary-story-media[hidden]{display:none}
 .real-status-chip .story-ring{overflow:hidden}.real-status-chip .story-ring img{width:100%;height:100%;object-fit:cover;border:3px solid #160d25;border-radius:50%}
 </style>
+
+<style id="unitary-status-interactions-style">
+.unitary-story-viewer{overflow-y:auto}
+.unitary-story-content{flex:0 0 auto;min-height:54dvh;padding:12px 0 18px}
+.unitary-status-interactions{width:min(100%,560px);margin:0 auto;padding:12px 0 max(12px,env(safe-area-inset-bottom));text-align:left}
+.unitary-status-navigation,.unitary-status-action-row,.unitary-status-comment-compose,.unitary-status-replying{display:flex;align-items:center;gap:8px}
+.unitary-status-navigation{justify-content:space-between;margin-bottom:9px;color:rgba(255,255,255,.78);font-size:12px}
+.unitary-status-navigation button,.unitary-status-action-row button,.unitary-status-comment-compose button,.unitary-status-replying button{border:1px solid rgba(255,255,255,.22);border-radius:999px;padding:8px 12px;background:rgba(255,255,255,.10);color:#fff;font:inherit}
+.unitary-status-action-row{justify-content:space-between;flex-wrap:wrap;margin-bottom:12px}
+.unitary-status-action-row button[aria-pressed="true"]{background:#7c3aed;border-color:#a78bfa}
+.unitary-status-comments{border-top:1px solid rgba(255,255,255,.2);padding-top:10px}
+.unitary-status-comments>b{display:block;margin-bottom:8px}
+.unitary-status-comment{padding:7px 0;border-bottom:1px solid rgba(255,255,255,.12);font-size:13px}
+.unitary-status-comment p{margin:3px 0 4px;white-space:pre-wrap;overflow-wrap:anywhere}
+.unitary-status-comment small{color:rgba(255,255,255,.68)}
+.unitary-status-comment button{border:0;background:transparent;color:#e9d5ff;padding:3px 5px;font-size:12px}
+.unitary-status-comment-replies{margin-left:18px;padding-left:10px;border-left:1px solid rgba(255,255,255,.2)}
+.unitary-status-comment-compose{margin-top:9px}
+.unitary-status-comment-compose input{flex:1;min-width:0;border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:10px 13px;background:rgba(0,0,0,.22);color:#fff;font:inherit}
+.unitary-status-replying{justify-content:space-between;margin:8px 0;color:rgba(255,255,255,.8);font-size:12px}
+.unitary-profile-status-card{margin:14px 0;padding:14px}
+.unitary-profile-status-card .section-title,.unitary-saved-status-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.unitary-profile-status-list{display:flex;gap:10px;overflow-x:auto;padding:10px 0;min-height:64px}
+.unitary-profile-status-tile{flex:0 0 112px;width:112px;min-height:100px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface);color:var(--ink);text-align:left;padding:0}
+.unitary-profile-status-tile img,.unitary-profile-status-tile video{display:block;width:100%;height:76px;object-fit:cover;background:#10091a}
+.unitary-profile-status-tile span{display:block;padding:6px;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.unitary-saved-status-heading{border-top:1px solid var(--line);padding-top:12px;margin-top:8px}
+.unitary-status-primary{border:0;border-radius:9px;padding:9px 13px;background:#7c3aed;color:#fff;font-weight:700}
+@media(max-width:600px){.unitary-status-action-row button{font-size:12px;padding:8px 10px}.unitary-status-content{min-height:48dvh}}
+</style>
 </head>
 <body>
 
@@ -396,8 +426,22 @@ body::after{
       <button type="button" class="story-item unitary-story-chip" data-story-open="sam" data-story-icon="🐶" data-story-caption="Someone wants another walk." aria-label="Sam's sample story"><span class="story-ring story-sam"><span>🐶</span></span><span>Sam</span></button>
       <button type="button" class="story-item unitary-story-chip" data-story-open="priya" data-story-icon="🌊" data-story-caption="Waves at sunset." aria-label="Priya's sample story"><span class="story-ring story-priya"><span>🌊</span></span><span>Priya</span></button>
       <button type="button" class="story-item unitary-story-chip" data-story-open="theo" data-story-icon="🛹" data-story-caption="First clean kickflip." aria-label="Theo's sample story"><span class="story-ring story-theo"><span>🛹</span></span><span>Theo</span></button>
-     </div><div id="unitaryStoryViewer" class="unitary-story-viewer" hidden role="dialog" aria-modal="true" aria-label="Sample story"><div class="unitary-story-progress"><span></span></div><button type="button" class="unitary-story-close" data-story-close aria-label="Close story">×</button><div class="unitary-story-content"><div id="unitaryStoryIcon" class="unitary-story-icon">🏔️</div><img id="unitaryStoryImage" class="unitary-story-media" alt="Status photo" hidden><video id="unitaryStoryVideo" class="unitary-story-media" controls playsinline hidden></video><b id="unitaryStoryName">Maya</b><p id="unitaryStoryCaption">Morning hike, worth the climb.</p><small id="unitaryStoryMeta">Sample story · Preview only</small></div></div></div>
-     <div id="statusComposer" class="unitary-status-composer" hidden role="dialog" aria-modal="true" aria-labelledby="statusComposerTitle"><div class="unitary-status-dialog"><h2 id="statusComposerTitle">Create a status</h2><p class="unitary-status-help">Share a photo, short video, or text update. It will be visible to signed-in Unitary members for 24 hours.</p><label for="statusCaption">Caption</label><textarea id="statusCaption" maxlength="500" placeholder="What would you like to share?"></textarea><label for="statusMedia">Add a photo or video (optional)</label><input id="statusMedia" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime"><div id="statusPostMessage" class="unitary-status-help" aria-live="polite"></div><div class="unitary-status-actions"><button type="button" id="cancelStatus">Cancel</button><button type="button" id="publishStatus" class="unitary-status-primary">Share status</button></div></div></div>
+     </div><div id="unitaryStoryViewer" class="unitary-story-viewer" hidden role="dialog" aria-modal="true" aria-label="Sample story"><div class="unitary-story-progress"><span></span></div><button type="button" class="unitary-story-close" data-story-close aria-label="Close story">×</button><div class="unitary-story-content"><div id="unitaryStoryIcon" class="unitary-story-icon">🏔️</div><img id="unitaryStoryImage" class="unitary-story-media" alt="Status photo" hidden><video id="unitaryStoryVideo" class="unitary-story-media" controls playsinline hidden></video><b id="unitaryStoryName">Maya</b><p id="unitaryStoryCaption">Morning hike, worth the climb.</p><small id="unitaryStoryMeta">Sample story · Preview only</small>
+<div id="unitaryStatusInteractions" class="unitary-status-interactions" hidden>
+ <div class="unitary-status-navigation"><button type="button" id="unitaryStatusPrevious" class="quiet" hidden>Previous</button><span id="unitaryStatusPosition"></span><button type="button" id="unitaryStatusNext" class="quiet" hidden>Next</button></div>
+ <div class="unitary-status-action-row">
+  <button type="button" id="unitaryStatusLike" aria-pressed="false">♡ Like <span id="unitaryStatusLikeCount">0</span></button>
+  <button type="button" id="unitaryStatusDislike" aria-pressed="false">− Dislike <span id="unitaryStatusDislikeCount">0</span></button>
+  <button type="button" id="unitaryStatusSave" aria-pressed="false">☆ Save</button>
+ </div>
+ <section class="unitary-status-comments" aria-label="Status comments">
+  <b>Comments</b><div id="unitaryStatusCommentList" aria-live="polite"></div>
+  <div id="unitaryStatusReplying" class="unitary-status-replying" hidden><span id="unitaryStatusReplyLabel"></span><button type="button" id="unitaryStatusCancelReply">Cancel</button></div>
+  <div class="unitary-status-comment-compose"><input id="unitaryStatusCommentInput" maxlength="1000" placeholder="Write a comment or reply…" aria-label="Write a comment"><button type="button" id="unitaryStatusCommentSend">Send</button></div>
+  <div id="unitaryStatusCommentMessage" class="unitary-status-help" aria-live="polite"></div>
+ </section>
+</div></div></div></div>
+     <div id="statusComposer" class="unitary-status-composer" hidden role="dialog" aria-modal="true" aria-labelledby="statusComposerTitle"><div class="unitary-status-dialog"><h2 id="statusComposerTitle">Create a status</h2><p class="unitary-status-help">Share a text update or up to 10 photos/videos. Each media item becomes a status and appears in Home Stories for 24 hours.</p><label for="statusCaption">Caption</label><textarea id="statusCaption" maxlength="500" placeholder="What would you like to share?"></textarea><label for="statusMedia">Add a photo or video (optional)</label><input id="statusMedia" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" multiple><div id="statusPostMessage" class="unitary-status-help" aria-live="polite"></div><div class="unitary-status-actions"><button type="button" id="cancelStatus">Cancel</button><button type="button" id="publishStatus" class="unitary-status-primary">Share status</button></div></div></div>
      <div class="card unitary-discover-card"><div class="section-title"><h2>Discover people</h2><button type="button" class="quiet" data-open-discover>Discover</button></div><div id="homePeopleList" class="unitary-discover-row" aria-live="polite"><span class="small muted">Loading people…</span></div></div>
     <div class="section-title"><h2>Posts</h2><button id="refresh" class="quiet">Refresh</button></div><div id="feed"></div>
     
@@ -415,7 +459,15 @@ body::after{
      <div class="ig-mobile-stats"><span><b id="profilePagePostsMobile">0</b> posts</span><span><b id="profilePageFollowersMobile">0</b> followers</span><span><b id="profilePageFollowingMobile">0</b> following</span></div>
      <div class="ig-highlights"><div class="ig-highlight"><div class="ig-highlight-circle"><span>＋</span></div><small>New</small></div><div class="ig-highlight"><div class="ig-highlight-circle"><span>✦</span></div><small>Travel</small></div><div class="ig-highlight"><div class="ig-highlight-circle"><span>♡</span></div><small>Friends</small></div><div class="ig-highlight"><div class="ig-highlight-circle"><span>♫</span></div><small>Music</small></div></div>
     </div>
-    <div class="card composer"><div class="section-title"><h2>Create a post</h2></div><p class="muted">Share an update with people on Unitary.</p><textarea id="postText" maxlength="3000" placeholder="What's happening?"></textarea><label for="postMedia">Attach a photo or video</label><input id="postMedia" type="file" accept="image/*,video/*" multiple><div class="row between"><span class="small muted">Please be respectful and kind.</span><button id="publish">Publish post</button></div><div id="postStatus" class="status hidden"></div></div>
+    <div class="card unitary-profile-status-card">
+ <div class="section-title"><h2>Your statuses</h2><button type="button" id="profileCreateStatus" class="unitary-status-primary">＋ New status</button></div>
+ <p class="unitary-status-help">Create statuses here. Active statuses also appear in the Home Stories row.</p>
+ <div id="profileStatusMessage" class="unitary-status-help" aria-live="polite"></div>
+ <div id="profileStatuses" class="unitary-profile-status-list" aria-live="polite"><span class="small muted">Loading your statuses…</span></div>
+ <div class="unitary-saved-status-heading"><b>Saved statuses</b><span class="small muted">Only you can see these</span></div>
+ <div id="profileSavedStatuses" class="unitary-profile-status-list" aria-live="polite"><span class="small muted">Loading saved statuses…</span></div>
+</div>
+<div class="card composer"><div class="section-title"><h2>Create a post</h2></div><p class="muted">Share an update with people on Unitary.</p><textarea id="postText" maxlength="3000" placeholder="What's happening?"></textarea><label for="postMedia">Attach a photo or video</label><input id="postMedia" type="file" accept="image/*,video/*" multiple><div class="row between"><span class="small muted">Please be respectful and kind.</span><button id="publish">Publish post</button></div><div id="postStatus" class="status hidden"></div></div>
     <div class="ig-profile-tabs"><button class="active" data-profile-view="posts">▦ <span>POSTS</span></button><button data-profile-view="reels">▶ <span>REELS</span></button><button data-profile-view="tagged">♙ <span>TAGGED</span></button></div>
     <div id="myPosts" class="ig-post-grid"></div>
     
@@ -479,7 +531,7 @@ function message(id,text,error=false){const el=$(id);el.textContent=text;el.clas
 function clearMessage(id){$(id).textContent="";$(id).classList.add("hidden");$(id).classList.remove("error")}
 function initials(s){return (s||"U").trim().slice(0,1).toUpperCase()}
 function safeDate(v){return new Date(v).toLocaleString([], {dateStyle:"medium",timeStyle:"short"})}
-function showTab(tab){document.querySelectorAll("[data-panel]").forEach(x=>x.classList.toggle("hidden",x.dataset.panel!==tab));document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("active",x.dataset.tab===tab));if(tab==="reels")loadReels();if(tab==="profile")loadMyPosts();if(tab==="discover")loadPeople();if(tab==="messages")loadMessages();if(tab==="notifications")loadNotifications();if(tab==="hub")loadCommunities()}
+function showTab(tab){document.querySelectorAll("[data-panel]").forEach(x=>x.classList.toggle("hidden",x.dataset.panel!==tab));document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("active",x.dataset.tab===tab));if(tab==="reels")loadReels();if(tab==="profile"){loadMyPosts();loadMyStatuses();}if(tab==="discover")loadPeople();if(tab==="messages")loadMessages();if(tab==="notifications")loadNotifications();if(tab==="hub")loadCommunities()}
 document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.tab)));
 document.querySelectorAll("[data-open-profile]").forEach(b=>b.addEventListener("click",()=>showTab("profile")));document.querySelectorAll("[data-open-discover]").forEach(b=>b.addEventListener("click",()=>showTab("discover")));
 
@@ -655,16 +707,252 @@ let activeStories=[];
 const storyStrip=document.querySelector('.unitary-stories-card .story-strip');
 const storyViewer=$('unitaryStoryViewer');
 const statusComposer=$('statusComposer');
+
+let activeStoryQueue=[],activeStoryIndex=0,activeStatusStory=null,statusReplyTo=null,statusRealtimeChannel=null;
+document.body.appendChild(storyViewer);document.body.appendChild(statusComposer);
 function closeStatusComposer(){statusComposer.hidden=true;document.body.style.overflow='';}
 function openStatusComposer(){if(!user)return;statusComposer.hidden=false;document.body.style.overflow='hidden';$('statusCaption').focus();}
-function closeStoryViewer(){storyViewer.hidden=true;document.body.style.overflow='';const video=$('unitaryStoryVideo'),image=$('unitaryStoryImage');video.pause();video.hidden=true;video.removeAttribute('src');video.load();image.hidden=true;image.removeAttribute('src');$('unitaryStoryIcon').hidden=false;}
-function showRealStory(story){const person=story.person||{};const image=$('unitaryStoryImage'),video=$('unitaryStoryVideo'),icon=$('unitaryStoryIcon');closeStoryViewer();$('unitaryStoryName').textContent=person.display_name||person.username||'Unitary member';$('unitaryStoryCaption').textContent=story.caption||'';$('unitaryStoryMeta').textContent='Status · Expires '+new Date(story.expires_at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});icon.hidden=true;if(story.media_type==='video'&&story.media_url){video.src=story.media_url;video.hidden=false;video.play().catch(()=>{});}else if(story.media_type==='image'&&story.media_url){image.src=story.media_url;image.hidden=false;}else{icon.hidden=false;icon.textContent='✦';}$('unitaryStoryViewer').hidden=false;document.body.style.overflow='hidden';}
-function renderStories(){if(!storyStrip)return;storyStrip.querySelectorAll('.real-status-chip').forEach(el=>el.remove());const firstSample=storyStrip.querySelector('[data-story-open]');for(const story of activeStories){const person=story.person||{};const chip=document.createElement('button');chip.type='button';chip.className='story-item unitary-story-chip real-status-chip';chip.dataset.statusId=story.id;chip.setAttribute('aria-label',(person.display_name||person.username||'Member')+' status');const ring=document.createElement('span');ring.className='story-ring';if(person.avatar_path){const img=document.createElement('img');img.src=person.avatar_path;img.alt='';ring.append(img);}else{const inner=document.createElement('span');inner.textContent=initials(person.display_name||person.username||'U');ring.append(inner);}const label=document.createElement('span');label.textContent=person.id===user?.id?'Your status':(person.display_name||person.username||'Member');chip.append(ring,label);storyStrip.insertBefore(chip,firstSample||null);}}
-async function loadStories(){if(!user)return;const {data,error}=await supabase.from('stories').select('id,user_id,caption,media_path,media_type,created_at,expires_at').gt('expires_at',new Date().toISOString()).order('created_at',{ascending:false}).limit(100);if(error)throw error;const rows=data||[];const ids=[...new Set(rows.map(x=>x.user_id))];const {data:people,error:peopleError}=ids.length?await supabase.from('profiles').select('id,username,display_name,avatar_path').in('id',ids):{data:[],error:null};if(peopleError)throw peopleError;const map=new Map((people||[]).map(p=>[p.id,p]));activeStories=await Promise.all(rows.map(async story=>{let media_url=null;if(story.media_path){const remaining=Math.max(1,Math.floor((new Date(story.expires_at).getTime()-Date.now())/1000));const {data:signed,error:signedError}=await supabase.storage.from('unitary-status-media').createSignedUrl(story.media_path,remaining);if(signedError)throw signedError;media_url=signed.signedUrl;}return {...story,media_url,person:map.get(story.user_id)||{}};}));renderStories();}
-async function publishStatus(){const button=$('publishStatus'),caption=$('statusCaption').value.trim(),file=$('statusMedia').files?.[0]||null;const allowed=['image/jpeg','image/png','image/webp','image/gif','video/mp4','video/webm','video/quicktime'];if(!caption&&!file){$('statusPostMessage').textContent='Write a caption or choose a photo/video first.';return;}if(file&&(!allowed.includes(file.type)||file.size>50*1024*1024)){$('statusPostMessage').textContent='Choose a supported image or video smaller than 50 MB.';return;}button.disabled=true;$('statusPostMessage').textContent='Publishing your status…';let path=null;try{let media_path=null,media_type=null;if(file){const ext=(file.name.split('.').pop()||'bin').toLowerCase();path=user.id+'/stories/'+Date.now()+'-'+crypto.randomUUID()+'.'+ext;const {error:uploadError}=await supabase.storage.from('unitary-status-media').upload(path,file,{contentType:file.type});if(uploadError)throw uploadError;media_path=path;media_type=file.type.startsWith('video/')?'video':'image';}const {error}=await supabase.from('stories').insert({user_id:user.id,caption,media_path,media_type});if(error)throw error;$('statusCaption').value='';$('statusMedia').value='';closeStatusComposer();await loadStories();$('statusPostMessage').textContent='';}catch(err){if(path)await supabase.storage.from('unitary-status-media').remove([path]).catch(()=>{});$('statusPostMessage').textContent=err.message||'Could not publish your status.';}finally{button.disabled=false;}}
-$('createStatus').addEventListener('click',openStatusComposer);$('cancelStatus').addEventListener('click',closeStatusComposer);$('publishStatus').addEventListener('click',publishStatus);statusComposer.addEventListener('click',e=>{if(e.target===statusComposer)closeStatusComposer();});storyStrip.addEventListener('click',e=>{const chip=e.target.closest('[data-status-id]');if(!chip)return;const story=activeStories.find(x=>x.id===chip.dataset.statusId);if(story)showRealStory(story);});storyViewer.querySelector('[data-story-close]')?.addEventListener('click',closeStoryViewer);storyViewer.addEventListener('click',e=>{if(e.target===storyViewer)closeStoryViewer();});document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!statusComposer.hidden)closeStatusComposer();if(!storyViewer.hidden)closeStoryViewer();}});
-async function enter(u){if(activeUserId===u.id)return;activeUserId=u.id;user=u;$("authView").classList.add("hidden");$("appView").classList.remove("hidden");$("signOut").classList.remove("hidden");$("headerUser").textContent=u.email||"";const results=await Promise.allSettled([loadProfile(),loadFeed(),loadHomePeople(),loadStories()]);const failed=results.find(x=>x.status==="rejected");if(failed)message("authStatus",failed.reason?.message||"Your account is signed in, but some profile data could not be loaded.",true)}
-function leave(){activeUserId=null;$("authView").classList.remove("hidden");$("appView").classList.add("hidden");$("signOut").classList.add("hidden");$("headerUser").textContent="";user=null;profile=null}
+function closeStoryViewer(){
+ storyViewer.hidden=true;document.body.style.overflow='';
+ const video=$('unitaryStoryVideo'),image=$('unitaryStoryImage');video.pause();video.hidden=true;video.removeAttribute('src');video.load();image.hidden=true;image.removeAttribute('src');$('unitaryStoryIcon').hidden=false;
+ $('unitaryStatusInteractions').hidden=true;activeStatusStory=null;statusReplyTo=null;
+}
+function statusMediaUrl(story){return story.media_url||'';}
+function renderStories(){
+ if(!storyStrip)return;
+ storyStrip.querySelectorAll('.real-status-chip').forEach(el=>el.remove());
+ const firstSample=storyStrip.querySelector('[data-story-open]');
+ const seen=new Set();
+ for(const story of activeStories){
+  if(seen.has(story.user_id))continue;seen.add(story.user_id);
+  const person=story.person||{},chip=document.createElement('button');
+  chip.type='button';chip.className='story-item unitary-story-chip real-status-chip';chip.dataset.statusUser=story.user_id;
+  chip.setAttribute('aria-label',(person.display_name||person.username||'Member')+' statuses');
+  const ring=document.createElement('span');ring.className='story-ring';
+  if(person.avatar_path){const img=document.createElement('img');img.src=person.avatar_path;img.alt='';ring.append(img);}
+  else{const inner=document.createElement('span');inner.textContent=initials(person.display_name||person.username||'U');ring.append(inner);}
+  const label=document.createElement('span');label.textContent=person.id===user?.id?'Your story':(person.display_name||person.username||'Member');
+  chip.append(ring,label);storyStrip.insertBefore(chip,firstSample||null);
+ }
+}
+function renderStatusTiles(container,items,emptyText){
+ if(!container)return;container.replaceChildren();
+ if(!items.length){const empty=document.createElement('span');empty.className='small muted';empty.textContent=emptyText;container.append(empty);return;}
+ for(const story of items){
+  const tile=document.createElement('button');tile.type='button';tile.className='unitary-profile-status-tile';
+  if(story.media_url){const media=document.createElement(story.media_type==='video'?'video':'img');media.src=story.media_url;if(media.tagName==='VIDEO'){media.muted=true;media.playsInline=true;media.preload='metadata';}else media.alt='Status media';tile.append(media);}
+  else{const placeholder=document.createElement('div');placeholder.style.cssText='height:76px;display:grid;place-items:center;font-size:25px';placeholder.textContent='✦';tile.append(placeholder);}
+  const label=document.createElement('span');label.textContent=story.caption||'Status';tile.append(label);tile.addEventListener('click',()=>showRealStory(story));container.append(tile);
+ }
+}
+async function loadMyStatuses(){
+ if(!user)return;
+ const mine=activeStories.filter(x=>x.user_id===user.id);
+ renderStatusTiles($('profileStatuses'),mine,'No active statuses yet. Tap “New status” to share one.');
+ await loadMySavedStatuses();
+}
+async function loadMySavedStatuses(){
+ const box=$('profileSavedStatuses');if(!user||!box)return;
+ const {data:saved,error}=await supabase.from('saved_stories').select('story_id,created_at').eq('user_id',user.id).order('created_at',{ascending:false}).limit(100);
+ if(error){box.textContent=error.message;return;}
+ const ids=(saved||[]).map(x=>x.story_id);
+ if(!ids.length){renderStatusTiles(box,[],'Statuses you save will appear here privately.');return;}
+ const {data:rows,error:storyError}=await supabase.from('stories').select('id,user_id,caption,media_path,media_type,created_at,expires_at').in('id',ids);
+ if(storyError){box.textContent=storyError.message;return;}
+ const userIds=[...new Set((rows||[]).map(x=>x.user_id))];
+ const {data:people}=userIds.length?await supabase.from('profiles').select('id,username,display_name,avatar_path').in('id',userIds):{data:[],error:null};
+ const peopleMap=new Map((people||[]).map(x=>[x.id,x]));
+ const items=await Promise.all((rows||[]).map(async story=>{
+  let media_url=null;if(story.media_path){const {data:link,error:linkError}=await supabase.storage.from('unitary-status-media').createSignedUrl(story.media_path,3600);if(linkError)throw linkError;media_url=link.signedUrl;}
+  return {...story,media_url,person:peopleMap.get(story.user_id)||{}};
+ }));
+ renderStatusTiles(box,items,'Statuses you save will appear here privately.');
+}
+async function loadStories(){
+ if(!user)return;
+ const {data,error}=await supabase.from('stories').select('id,user_id,caption,media_path,media_type,created_at,expires_at').gt('expires_at',new Date().toISOString()).order('created_at',{ascending:false}).limit(100);
+ if(error)throw error;
+ const rows=data||[],ids=[...new Set(rows.map(x=>x.user_id))];
+ const {data:people,error:peopleError}=ids.length?await supabase.from('profiles').select('id,username,display_name,avatar_path').in('id',ids):{data:[],error:null};
+ if(peopleError)throw peopleError;
+ const map=new Map((people||[]).map(p=>[p.id,p]));
+ activeStories=await Promise.all(rows.map(async story=>{
+  let media_url=null;if(story.media_path){const remaining=Math.max(60,Math.floor((new Date(story.expires_at).getTime()-Date.now())/1000));const {data:signed,error:signedError}=await supabase.storage.from('unitary-status-media').createSignedUrl(story.media_path,remaining);if(signedError)throw signedError;media_url=signed.signedUrl;}
+  return {...story,media_url,person:map.get(story.user_id)||{}};
+ }));
+ renderStories();await loadMyStatuses();
+}
+function renderStatusComments(comments,peopleMap){
+ const box=$('unitaryStatusCommentList');box.replaceChildren();
+ if(!comments.length){const empty=document.createElement('p');empty.className='unitary-status-help';empty.textContent='No comments yet. Start the conversation.';box.append(empty);return;}
+ const children=new Map();for(const c of comments){const key=c.parent_id||'root';if(!children.has(key))children.set(key,[]);children.get(key).push(c);}
+ function addBranch(parent,target,depth){
+  for(const c of children.get(parent)||[]){
+   const item=document.createElement('div');item.className='unitary-status-comment';
+   const person=peopleMap.get(c.user_id)||{};const who=document.createElement('b');who.textContent=person.display_name||person.username||'Member';
+   const body=document.createElement('p');body.textContent=c.content;
+   const meta=document.createElement('small');meta.textContent=new Date(c.created_at).toLocaleString();
+   const reply=document.createElement('button');reply.type='button';reply.textContent='Reply';reply.addEventListener('click',()=>{statusReplyTo=c.id;$('unitaryStatusReplyLabel').textContent='Replying to '+(person.display_name||person.username||'member');$('unitaryStatusReplying').hidden=false;$('unitaryStatusCommentInput').focus();});
+   item.append(who,body,meta,reply);target.append(item);
+   const nested=children.get(c.id);if(nested?.length){const branch=document.createElement('div');branch.className='unitary-status-comment-replies';item.append(branch);addBranch(c.id,branch,depth+1);}
+  }
+ }
+ addBranch('root',box,0);
+}
+async function loadStatusInteractions(story){
+ if(!story||!user)return;
+ const [reactionResult,saveResult,commentResult]=await Promise.all([
+  supabase.from('story_reactions').select('user_id,reaction_type').eq('story_id',story.id),
+  supabase.from('saved_stories').select('story_id').eq('story_id',story.id).eq('user_id',user.id).maybeSingle(),
+  supabase.from('story_comments').select('id,user_id,content,parent_id,created_at').eq('story_id',story.id).order('created_at',{ascending:true}).limit(200)
+ ]);
+ if(reactionResult.error)throw reactionResult.error;if(saveResult.error)throw saveResult.error;if(commentResult.error)throw commentResult.error;
+ const reactions=reactionResult.data||[],mine=reactions.find(x=>x.user_id===user.id);
+ $('unitaryStatusLikeCount').textContent=reactions.filter(x=>x.reaction_type==='like').length;
+ $('unitaryStatusDislikeCount').textContent=reactions.filter(x=>x.reaction_type==='dislike').length;
+ $('unitaryStatusLike').setAttribute('aria-pressed',String(mine?.reaction_type==='like'));
+ $('unitaryStatusDislike').setAttribute('aria-pressed',String(mine?.reaction_type==='dislike'));
+ $('unitaryStatusSave').setAttribute('aria-pressed',String(!!saveResult.data));
+ $('unitaryStatusSave').textContent=saveResult.data?'★ Saved':'☆ Save';
+ const comments=commentResult.data||[],ids=[...new Set(comments.map(x=>x.user_id))];
+ const {data:people,error:peopleError}=ids.length?await supabase.from('profiles').select('id,username,display_name').in('id',ids):{data:[],error:null};
+ if(peopleError)throw peopleError;
+ renderStatusComments(comments,new Map((people||[]).map(x=>[x.id,x])));
+}
+async function showRealStory(story){
+ const person=story.person||{},image=$('unitaryStoryImage'),video=$('unitaryStoryVideo'),icon=$('unitaryStoryIcon');
+ closeStoryViewer();
+ activeStoryQueue=activeStories.filter(x=>x.user_id===story.user_id);
+ if(!activeStoryQueue.length)activeStoryQueue=[story];
+ activeStoryIndex=Math.max(0,activeStoryQueue.findIndex(x=>x.id===story.id));
+ await showStoryAt(activeStoryIndex);
+}
+async function showStoryAt(index){
+ if(index<0||index>=activeStoryQueue.length)return;
+ activeStoryIndex=index;const story=activeStoryQueue[index],person=story.person||{};
+ activeStatusStory=story;
+ const image=$('unitaryStoryImage'),video=$('unitaryStoryVideo'),icon=$('unitaryStoryIcon');
+ video.pause();video.hidden=true;video.removeAttribute('src');video.load();image.hidden=true;image.removeAttribute('src');icon.hidden=true;
+ $('unitaryStoryName').textContent=person.display_name||person.username||'Unitary member';
+ $('unitaryStoryCaption').textContent=story.caption||'';
+ $('unitaryStoryMeta').textContent='Status · '+new Date(story.created_at).toLocaleString()+' · Expires '+new Date(story.expires_at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+ if(story.media_type==='video'&&story.media_url){video.src=story.media_url;video.hidden=false;video.play().catch(()=>{});}
+ else if(story.media_type==='image'&&story.media_url){image.src=story.media_url;image.hidden=false;}
+ else{icon.hidden=false;icon.textContent='✦';}
+ $('unitaryStatusInteractions').hidden=false;
+ $('unitaryStatusPosition').textContent=(index+1)+' / '+activeStoryQueue.length;
+ $('unitaryStatusPrevious').hidden=index===0;$('unitaryStatusNext').hidden=index===activeStoryQueue.length-1;
+ $('unitaryStoryViewer').hidden=false;document.body.style.overflow='hidden';
+ $('unitaryStatusCommentMessage').textContent='';$('unitaryStatusCommentInput').value='';$('unitaryStatusReplying').hidden=true;statusReplyTo=null;
+ try{await loadStatusInteractions(story);}catch(err){$('unitaryStatusCommentMessage').textContent=err.message||'Could not load status interactions.';}
+}
+async function toggleStatusReaction(type){
+ const story=activeStatusStory;if(!story||!user)return;
+ const button=type==='like'?$('unitaryStatusLike'):$('unitaryStatusDislike');button.disabled=true;
+ try{
+  const {data:existing,error:readError}=await supabase.from('story_reactions').select('reaction_type').eq('story_id',story.id).eq('user_id',user.id).maybeSingle();
+  if(readError)throw readError;
+  if(existing?.reaction_type===type){const {error}=await supabase.from('story_reactions').delete().eq('story_id',story.id).eq('user_id',user.id);if(error)throw error;}
+  else{const {error}=await supabase.from('story_reactions').upsert({story_id:story.id,user_id:user.id,reaction_type:type},{onConflict:'story_id,user_id'});if(error)throw error;}
+  await loadStatusInteractions(story);
+ }catch(err){$('unitaryStatusCommentMessage').textContent=err.message||'Could not update reaction.';}
+ finally{button.disabled=false;}
+}
+async function toggleSavedStatus(){
+ const story=activeStatusStory;if(!story||!user)return;const button=$('unitaryStatusSave');button.disabled=true;
+ try{
+  const {data,error:readError}=await supabase.from('saved_stories').select('story_id').eq('story_id',story.id).eq('user_id',user.id).maybeSingle();
+  if(readError)throw readError;
+  if(data){const {error}=await supabase.from('saved_stories').delete().eq('story_id',story.id).eq('user_id',user.id);if(error)throw error;}
+  else{const {error}=await supabase.from('saved_stories').insert({story_id:story.id,user_id:user.id});if(error)throw error;}
+  await loadStatusInteractions(story);await loadMySavedStatuses();
+ }catch(err){$('unitaryStatusCommentMessage').textContent=err.message||'Could not save this status.';}
+ finally{button.disabled=false;}
+}
+async function sendStatusComment(){
+ const story=activeStatusStory,content=$('unitaryStatusCommentInput').value.trim(),button=$('unitaryStatusCommentSend');
+ if(!story||!content)return;$('unitaryStatusCommentMessage').textContent='';button.disabled=true;
+ try{
+  const payload={story_id:story.id,user_id:user.id,content,parent_id:statusReplyTo};
+  const {error}=await supabase.from('story_comments').insert(payload);if(error)throw error;
+  $('unitaryStatusCommentInput').value='';statusReplyTo=null;$('unitaryStatusReplying').hidden=true;
+  await loadStatusInteractions(story);
+ }catch(err){$('unitaryStatusCommentMessage').textContent=err.message||'Could not send comment.';}
+ finally{button.disabled=false;}
+}
+function ensureStatusRealtime(){
+ if(statusRealtimeChannel||!user)return;
+ statusRealtimeChannel=supabase.channel('unitary-status-live')
+  .on('postgres_changes',{event:'*',schema:'public',table:'stories'},()=>{loadStories().catch(e=>console.warn('Status refresh failed',e));})
+  .on('postgres_changes',{event:'*',schema:'public',table:'story_reactions'},payload=>{if(activeStatusStory&&(payload.new?.story_id||payload.old?.story_id)===activeStatusStory.id)loadStatusInteractions(activeStatusStory).catch(()=>{});})
+  .on('postgres_changes',{event:'*',schema:'public',table:'story_comments'},payload=>{if(activeStatusStory&&(payload.new?.story_id===activeStatusStory.id||payload.old?.story_id===activeStatusStory.id))loadStatusInteractions(activeStatusStory).catch(()=>{});})
+  .subscribe();
+}
+async function publishStatus(){
+ const button=$('publishStatus'),caption=$('statusCaption').value.trim(),files=Array.from($('statusMedia').files||[]);
+ const allowed=['image/jpeg','image/png','image/webp','image/gif','video/mp4','video/webm','video/quicktime'];
+ if(!caption&&!files.length){$('statusPostMessage').textContent='Write a caption or choose a photo/video first.';return;}
+ if(files.length>10){$('statusPostMessage').textContent='Choose up to 10 files in one status session.';return;}
+ const invalid=files.find(file=>!allowed.includes(file.type)||file.size>50*1024*1024);
+ if(invalid){$('statusPostMessage').textContent='Each file must be a supported photo/video smaller than 50 MB.';return;}
+ button.disabled=true;$('statusPostMessage').textContent='Preparing your status…';
+ let published=0;const failures=[];
+ try{
+  const batch=files.length?files:[null];
+  for(let i=0;i<batch.length;i++){
+   const file=batch[i];let path=null;
+   try{
+    let media_path=null,media_type=null;
+    if(file){
+     const ext=(file.name.split('.').pop()||'bin').toLowerCase();
+     path=user.id+'/stories/'+Date.now()+'-'+crypto.randomUUID()+'.'+ext;
+     $('statusPostMessage').textContent='Uploading '+(i+1)+' of '+batch.length+'…';
+     const {error:uploadError}=await supabase.storage.from('unitary-status-media').upload(path,file,{contentType:file.type});
+     if(uploadError)throw uploadError;
+     media_path=path;media_type=file.type.startsWith('video/')?'video':'image';
+    }
+    const {error}=await supabase.from('stories').insert({user_id:user.id,caption,media_path,media_type});
+    if(error)throw error;published++;
+   }catch(itemError){
+    if(path)await supabase.storage.from('unitary-status-media').remove([path]).catch(()=>{});
+    failures.push((file?.name?file.name+': ':'')+(itemError.message||'Upload failed'));
+   }
+  }
+  if(published){
+   $('statusCaption').value='';$('statusMedia').value='';closeStatusComposer();await loadStories();
+   $('profileStatusMessage').textContent=(published===1?'Your status is live in Home Stories.':published+' statuses are live in Home Stories.')+(failures.length?' '+failures.length+' item(s) could not be published.':'');
+   $('statusPostMessage').textContent='';
+  }else{
+   $('statusPostMessage').textContent=failures.join(' · ')||'Could not publish your status.';
+  }
+ }catch(err){
+  $('statusPostMessage').textContent=err.message||'Could not publish your status.';
+ }finally{button.disabled=false;}
+}
+async function openProfileStatusComposer(){showTab('profile');openStatusComposer();}
+$('createStatus').addEventListener('click',openProfileStatusComposer);
+$('profileCreateStatus').addEventListener('click',openStatusComposer);
+$('cancelStatus').addEventListener('click',closeStatusComposer);
+$('publishStatus').addEventListener('click',publishStatus);
+statusComposer.addEventListener('click',e=>{if(e.target===statusComposer)closeStatusComposer();});
+storyStrip.addEventListener('click',e=>{
+ const chip=e.target.closest('[data-status-user]');if(!chip)return;
+ const queue=activeStories.filter(x=>x.user_id===chip.dataset.statusUser);
+ if(queue.length)showRealStory(queue[0]);
+});
+$('unitaryStatusPrevious').addEventListener('click',()=>showStoryAt(activeStoryIndex-1));
+$('unitaryStatusNext').addEventListener('click',()=>showStoryAt(activeStoryIndex+1));
+$('unitaryStatusLike').addEventListener('click',()=>toggleStatusReaction('like'));
+$('unitaryStatusDislike').addEventListener('click',()=>toggleStatusReaction('dislike'));
+$('unitaryStatusSave').addEventListener('click',toggleSavedStatus);
+$('unitaryStatusCommentSend').addEventListener('click',sendStatusComment);
+$('unitaryStatusCommentInput').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();sendStatusComment();}});
+$('unitaryStatusCancelReply').addEventListener('click',()=>{statusReplyTo=null;$('unitaryStatusReplying').hidden=true;});
+storyViewer.querySelector('[data-story-close]')?.addEventListener('click',closeStoryViewer);
+storyViewer.addEventListener('click',e=>{if(e.target===storyViewer)closeStoryViewer();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!statusComposer.hidden)closeStatusComposer();if(!storyViewer.hidden)closeStoryViewer();}});
+async function enter(u){if(activeUserId===u.id)return;activeUserId=u.id;user=u;$("authView").classList.add("hidden");$("appView").classList.remove("hidden");$("signOut").classList.remove("hidden");$("headerUser").textContent=u.email||"";const results=await Promise.allSettled([loadProfile(),loadFeed(),loadHomePeople(),loadStories()]);ensureStatusRealtime();const failed=results.find(x=>x.status==="rejected");if(failed)message("authStatus",failed.reason?.message||"Your account is signed in, but some profile data could not be loaded.",true)}
+function leave(){if(statusRealtimeChannel){supabase.removeChannel(statusRealtimeChannel);statusRealtimeChannel=null;}activeUserId=null;$("authView").classList.remove("hidden");$("appView").classList.add("hidden");$("signOut").classList.add("hidden");$("headerUser").textContent="";user=null;profile=null}
 // Keep the auth-state callback synchronous. Supabase warns against awaiting other work
 // inside this callback; doing so can hold the auth lock while profile/feed queries run.
 supabase.auth.onAuthStateChange((event,session)=>{setTimeout(()=>{if(event==="PASSWORD_RECOVERY"){message("authStatus","Enter your new password in the password field, then use the recovery flow from your email link.")}if(!session)leave();else if(activeUserId!==session.user.id)enter(session.user).catch(e=>message("authStatus",e.message,true))},0)});
@@ -859,6 +1147,6 @@ const {data:{session}}=await supabase.auth.getSession();if(session)await enter(s
 
 
 <script id="unitary-sample-story-viewer">
-(()=>{const viewer=document.getElementById('unitaryStoryViewer');if(!viewer)return;const close=()=>{viewer.hidden=true;document.body.style.overflow='';const v=document.getElementById('unitaryStoryVideo');v.pause();v.removeAttribute('src');v.load();document.getElementById('unitaryStoryImage').removeAttribute('src');};document.querySelectorAll('[data-story-open]').forEach(button=>button.addEventListener('click',()=>{const im=document.getElementById('unitaryStoryImage'),vd=document.getElementById('unitaryStoryVideo'),ic=document.getElementById('unitaryStoryIcon');im.hidden=true;vd.hidden=true;ic.hidden=false;if(button.dataset.storyOpen==='you'){const name=document.getElementById('unitaryStoryName');const icon=document.getElementById('unitaryStoryIcon');const caption=document.getElementById('unitaryStoryCaption');name.textContent='Your story';icon.textContent='＋';caption.textContent='Your story space is ready. Story posting will be connected here.';}else{document.getElementById('unitaryStoryName').textContent=button.dataset.storyOpen.charAt(0).toUpperCase()+button.dataset.storyOpen.slice(1);document.getElementById('unitaryStoryIcon').textContent=button.dataset.storyIcon||'✨';document.getElementById('unitaryStoryCaption').textContent=button.dataset.storyCaption||'';}viewer.hidden=false;document.body.style.overflow='hidden';}));viewer.querySelector('[data-story-close]')?.addEventListener('click',close);viewer.addEventListener('click',event=>{if(event.target===viewer)close();});document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!viewer.hidden)close();});})();
+(()=>{const viewer=document.getElementById('unitaryStoryViewer');if(!viewer)return;const close=()=>{viewer.hidden=true;document.body.style.overflow='';const v=document.getElementById('unitaryStoryVideo');v.pause();v.removeAttribute('src');v.load();document.getElementById('unitaryStoryImage').removeAttribute('src');};document.querySelectorAll('[data-story-open]:not([data-story-open="you"])').forEach(button=>button.addEventListener('click',()=>{const im=document.getElementById('unitaryStoryImage'),vd=document.getElementById('unitaryStoryVideo'),ic=document.getElementById('unitaryStoryIcon');im.hidden=true;vd.hidden=true;ic.hidden=false;const statusActions=document.getElementById('unitaryStatusInteractions');if(statusActions)statusActions.hidden=true;if(button.dataset.storyOpen==='you'){const name=document.getElementById('unitaryStoryName');const icon=document.getElementById('unitaryStoryIcon');const caption=document.getElementById('unitaryStoryCaption');name.textContent='Your story';icon.textContent='＋';caption.textContent='Your story space is ready. Story posting will be connected here.';}else{document.getElementById('unitaryStoryName').textContent=button.dataset.storyOpen.charAt(0).toUpperCase()+button.dataset.storyOpen.slice(1);document.getElementById('unitaryStoryIcon').textContent=button.dataset.storyIcon||'✨';document.getElementById('unitaryStoryCaption').textContent=button.dataset.storyCaption||'';}viewer.hidden=false;document.body.style.overflow='hidden';}));viewer.querySelector('[data-story-close]')?.addEventListener('click',close);viewer.addEventListener('click',event=>{if(event.target===viewer)close();});document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!viewer.hidden)close();});})();
 </script>
 </body></html>
