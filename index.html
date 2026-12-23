@@ -918,7 +918,8 @@ async function applyPhotoText(file,state){
 
 let activeStoryQueue=[],activeStoryIndex=0,activeStatusStory=null,statusReplyTo=null,statusRealtimeChannel=null;
 document.body.appendChild(storyViewer);document.body.appendChild(statusComposer);
-setupPhotoTextEditor("postMedia","postPhotoEditors");setupPhotoTextEditor("statusMedia","statusPhotoEditors");setupPhotoTextEditor("noteMedia","notePhotoEditors");\nsetupPhotoTextEditor("postMedia","postPhotoEditors");setupPhotoTextEditor("statusMedia","statusPhotoEditors");setupPhotoTextEditor("noteMedia","notePhotoEditors");\nfunction closeStatusComposer(){statusComposer.hidden=true;document.body.style.overflow='';}
+setupPhotoTextEditor("postMedia","postPhotoEditors");setupPhotoTextEditor("statusMedia","statusPhotoEditors");setupPhotoTextEditor("noteMedia","notePhotoEditors");
+function closeStatusComposer(){statusComposer.hidden=true;document.body.style.overflow='';}
 function openStatusComposer(){if(!user)return;statusComposer.hidden=false;document.body.style.overflow='hidden';$('statusCaption').focus();}
 function closeStoryViewer(){
  storyViewer.hidden=true;document.body.style.overflow='';
