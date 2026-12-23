@@ -422,7 +422,7 @@ body::after{
    <label class="legal-accept"><input id="legalAccepted" type="checkbox"><span><span style="display:block;margin-bottom:6px"><a href="./terms.html" target="_blank" rel="noopener">Terms & Conditions</a> · <a href="./privacy.html" target="_blank" rel="noopener">Privacy Policy</a></span>I confirm that I have read and agree to the Terms & Conditions and Privacy Policy.</span></label>
   </div>
 
-  <form id="authForm" novalidate><h2 id="authTitle">Welcome back</h2><label for="email">Email</label><input id="email" type="email" autocomplete="email" required placeholder="you@example.com">
+  <form id="sign-in-form" novalidate><h2 id="authTitle">Welcome back</h2><label for="email">Email</label><input id="email" type="email" autocomplete="email" required placeholder="you@example.com">
   <label for="password">Password</label><div class="password-field" style="position:relative"><input id="password" type="password" autocomplete="current-password" required placeholder="Enter your password" style="padding-right:78px"><button id="togglePassword" type="button" aria-label="Show password" aria-pressed="false" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);padding:6px 9px;background:transparent;border:0;box-shadow:none;color:inherit;font-size:13px">Show</button></div>
   <label class="small" style="display:flex;align-items:center;gap:8px;margin:10px 0"><input id="rememberEmail" type="checkbox" style="width:auto;margin:0"> Remember my email on this device</label>
   <div id="signupFields" class="hidden"><label for="displayName">Display name</label><input id="displayName" maxlength="60" placeholder="Your name"><label for="username">Choose a unique username</label><input id="username" maxlength="24" minlength="3" pattern="[A-Za-z0-9_]+" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="your_username" aria-describedby="usernameStatus"><div id="usernameStatus" class="small muted" role="status" aria-live="polite">3–24 characters. Letters, numbers and underscores only.</div></div>
@@ -587,7 +587,7 @@ $("username").addEventListener("input",()=>{
 $("username").addEventListener("blur",()=>{clearTimeout(usernameCheckTimer);if($("username").value.trim())checkUsernameAvailability($("username").value)});
 
 $("forgot").onclick=async()=>{const email=$("email").value.trim();if(!email)return message("authStatus","Enter your email address first.",true);const {error}=await supabase.auth.resetPasswordForEmail(email,{redirectTo:location.origin});if(error)message("authStatus",error.message,true);else message("authStatus","Password reset instructions have been sent if the account exists.")};
-$("authForm").addEventListener("submit",async e=>{
+$("sign-in-form").addEventListener("submit",async e=>{
  e.preventDefault();
  clearMessage("authStatus");
  const email=$("email").value.trim(),password=$("password").value,btn=$("authSubmit");
@@ -1187,7 +1187,7 @@ $('unitaryStatusCancelReply').addEventListener('click',()=>{statusReplyTo=null;$
 storyViewer.querySelector('[data-story-close]')?.addEventListener('click',closeStoryViewer);
 storyViewer.addEventListener('click',e=>{if(e.target===storyViewer)closeStoryViewer();});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!statusComposer.hidden)closeStatusComposer();if(!storyViewer.hidden)closeStoryViewer();}});
-async function enter(u){if(activeUserId===u.id)return;activeUserId=u.id;user=u;$("authView").classList.add("hidden");$("appView").classList.remove("hidden");$("signOut").classList.remove("hidden");$("headerUser").textContent=u.email||"";const results=await Promise.allSettled([loadProfile(),loadFeed(),loadHomePeople(),loadStories()]);ensureStatusRealtime();const failed=results.find(x=>x.status==="rejected");if(failed)message("authStatus",failed.reason?.message||"Your account is signed in, but some profile data could not be loaded.",true)}
+async function enter(u){const {data:{session},error:sessionError}=await supabase.auth.getSession();if(sessionError)throw sessionError;if(!session||session.user.id!==u.id){leave();return}if(activeUserId===u.id)return;activeUserId=u.id;user=session.user;$("authView").classList.add("hidden");$("appView").classList.remove("hidden");$("signOut").classList.remove("hidden");$("headerUser").textContent=u.email||"";const results=await Promise.allSettled([loadProfile(),loadFeed(),loadHomePeople(),loadStories()]);ensureStatusRealtime();const failed=results.find(x=>x.status==="rejected");if(failed)message("authStatus",failed.reason?.message||"Your account is signed in, but some profile data could not be loaded.",true)}
 function leave(){if(statusRealtimeChannel){supabase.removeChannel(statusRealtimeChannel);statusRealtimeChannel=null;}activeUserId=null;$("authView").classList.remove("hidden");$("appView").classList.add("hidden");$("signOut").classList.add("hidden");$("headerUser").textContent="";user=null;profile=null}
 // Keep the auth-state callback synchronous. Supabase warns against awaiting other work
 // inside this callback; doing so can hold the auth lock while profile/feed queries run.
