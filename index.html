@@ -606,7 +606,7 @@ function buildPostMediaGallery(items){
   else if(item.media_type==="audio"){media=document.createElement("audio");media.controls=true;media.preload="metadata";media.style.cssText="display:block;width:calc(100% - 28px);margin:28px 14px";}
   else{media=document.createElement("img");media.alt="Post media "+(index+1);media.style.cssText="display:block;width:100%;max-height:520px;object-fit:contain;background:#05020d";}
   media.src=item.media_url;stage.append(media);counter.textContent=(index+1)+"/"+items.length;previous.hidden=items.length<2;next.hidden=items.length<2;counter.hidden=items.length<2;previous.disabled=index===0;next.disabled=index===items.length-1;};
- previous.onclick=()=>{if(index>0){index--;paint()}};next.onclick=()=>{if(index<items.length-1){index++;paint()}};wrap.append(stage,previous,next,counter);paint();return wrap;
+ previous.onclick=()=>{if(index>0){index--;paint()}};next.onclick=()=>{if(index<items.length-1){index++;paint()}};let swipeStartX=0;stage.addEventListener("touchstart",e=>{swipeStartX=e.changedTouches[0].clientX},{passive:true});stage.addEventListener("touchend",e=>{const dx=e.changedTouches[0].clientX-swipeStartX;if(Math.abs(dx)>45){if(dx<0&&index<items.length-1){index++;paint()}else if(dx>0&&index>0){index--;paint()}}},{passive:true});wrap.append(stage,previous,next,counter);paint();return wrap;
 }
 async function deleteOwnPost(postId,article,button){
  if(!confirm("Delete this post and all its attached photos, videos and audio? This cannot be undone."))return;
