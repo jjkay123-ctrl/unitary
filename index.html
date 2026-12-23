@@ -358,6 +358,20 @@ body::after{
 .unitary-status-comment-compose{margin-top:9px}
 .unitary-status-comment-compose input{flex:1;min-width:0;border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:10px 13px;background:rgba(0,0,0,.22);color:#fff;font:inherit}
 .unitary-status-replying{justify-content:space-between;margin:8px 0;color:rgba(255,255,255,.8);font-size:12px}
+.unitary-message-statuses{padding:12px 0 14px;border-bottom:1px solid var(--line);margin-bottom:12px}
+.unitary-message-status-heading{display:flex;align-items:center;justify-content:space-between;margin:0 2px 10px}
+.unitary-message-status-heading b{font-size:15px}.unitary-message-status-heading span{font-size:11px;color:var(--muted)}
+.unitary-message-status-strip{display:flex;gap:14px;overflow-x:auto;padding:2px 2px 5px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.unitary-message-status-strip::-webkit-scrollbar{display:none}
+.unitary-message-status-chip{display:flex;flex:0 0 68px;min-width:68px;flex-direction:column;align-items:center;gap:6px;padding:0;border:0;background:transparent;color:var(--ink);font:inherit;font-size:11px}
+.unitary-message-status-ring{display:grid;place-items:center;width:62px;height:62px;padding:3px;border-radius:50%;background:linear-gradient(135deg,#f9a8d4,#a855f7,#fbbf24)}
+.unitary-message-status-ring>span,.unitary-message-status-ring img{display:grid;place-items:center;width:100%;height:100%;border:3px solid var(--panel,#160d25);border-radius:50%;background:linear-gradient(145deg,#4c1d95,#831843);object-fit:cover;color:white;font-weight:700;font-size:20px}
+.unitary-message-status-chip.own .unitary-message-status-ring{background:linear-gradient(135deg,#a78bfa,#7c3aed)}
+.unitary-story-viewer{box-sizing:border-box;width:100vw;height:100dvh;max-height:100dvh;padding:max(16px,env(safe-area-inset-top)) 14px max(14px,env(safe-area-inset-bottom))}
+.unitary-story-content{min-height:58dvh}
+.unitary-story-content .unitary-story-media{width:min(100%,720px);max-height:72dvh;object-fit:contain}
+@media(max-width:600px){.unitary-story-viewer{padding-left:10px;padding-right:10px}.unitary-story-content .unitary-story-media{width:100%;max-height:72dvh}}
+
 .unitary-profile-status-card{margin:14px 0;padding:14px}
 .unitary-profile-status-card .section-title,.unitary-saved-status-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .unitary-profile-status-list{display:flex;gap:10px;overflow-x:auto;padding:10px 0;min-height:64px}
@@ -477,6 +491,7 @@ body::after{
    <div id="messagesTab" data-panel="messages" class="hidden unitary-inbox">
  <header class="unitary-inbox-header"><button type="button" class="unitary-inbox-back" data-tab="feed" aria-label="Back to home">←</button><b id="inboxUsername">Messages</b><button type="button" id="openMessageComposer" aria-label="New message">✎</button></header>
  <input id="messageSearch" class="unitary-inbox-search" type="search" placeholder="Search" autocomplete="off" aria-label="Search conversations">
+ <section class="unitary-message-statuses" aria-label="Statuses"><div class="unitary-message-status-heading"><b>Status</b><span>Recent updates</span></div><div id="messageStatusStrip" class="unitary-message-status-strip"></div></section>
  <div id="messageNotes" class="unitary-inbox-notes" aria-label="Notes"><div class="unitary-note"><span class="unitary-note-avatar" id="inboxSelfAvatar">U</span><span>Your note</span></div></div>
  <div class="unitary-inbox-title"><h2>Messages</h2><button type="button" disabled title="Message requests are not available yet">Requests</button></div>
  <div id="messageList" class="unitary-conversations" aria-live="polite"></div>
@@ -730,6 +745,7 @@ async function loadNotifications(){
  }
 }
 async function loadMessages(){
+ renderMessageStatuses();
  const box=$("messageList");box.replaceChildren();
  const {data,error}=await supabase.from("unitary_messages").select("id,sender_id,recipient_id,body,created_at,read_at").or("sender_id.eq."+user.id+",recipient_id.eq."+user.id).order("created_at",{ascending:false}).limit(100);
  if(error){const e=document.createElement("div");e.className="unitary-empty";e.textContent=error.message;box.append(e);return}
@@ -824,6 +840,19 @@ function renderStories(){
   chip.append(ring,label);storyStrip.insertBefore(chip,firstSample||null);
  }
 }
+function renderMessageStatuses(){
+ const box=$('messageStatusStrip');if(!box)return;box.replaceChildren();if(!user)return;
+ const groups=new Map();for(const story of activeStories){if(!groups.has(story.user_id))groups.set(story.user_id,[]);groups.get(story.user_id).push(story);}
+ const ordered=[...groups.entries()].sort((a,b)=>a[0]===user.id?-1:b[0]===user.id?1:0);
+ if(!groups.has(user.id))ordered.unshift([user.id,[]]);
+ for(const [personId,stories] of ordered){
+  const own=personId===user.id,person=stories[0]?.person||profile||{},chip=document.createElement('button');chip.type='button';chip.className='unitary-message-status-chip'+(own?' own':'');chip.setAttribute('aria-label',own?'Your status':(person.display_name||person.username||'Member')+' status');
+  const ring=document.createElement('span');ring.className='unitary-message-status-ring';
+  if(person.avatar_path){const img=document.createElement('img');img.src=person.avatar_path;img.alt='';ring.append(img);}else{const initial=document.createElement('span');initial.textContent=initials(person.display_name||person.username||'U');ring.append(initial);}
+  const label=document.createElement('span');label.textContent=own?'Your status':(person.display_name||person.username||'Member');chip.append(ring,label);
+  chip.addEventListener('click',()=>{if(stories.length)showRealStory(stories[0]);else openStatusComposer();});box.append(chip);
+ }
+}
 function renderStatusTiles(container,items,emptyText){
  if(!container)return;container.replaceChildren();
  if(!items.length){const empty=document.createElement('span');empty.className='small muted';empty.textContent=emptyText;container.append(empty);return;}
@@ -869,7 +898,7 @@ async function loadStories(){
   let media_url=null;if(story.media_path){const remaining=Math.max(60,Math.floor((new Date(story.expires_at).getTime()-Date.now())/1000));const {data:signed,error:signedError}=await supabase.storage.from('unitary-status-media').createSignedUrl(story.media_path,remaining);if(signedError)throw signedError;media_url=signed.signedUrl;}
   return {...story,media_url,person:map.get(story.user_id)||{}};
  }));
- renderStories();await loadMyStatuses();
+ renderStories();renderMessageStatuses();await loadMyStatuses();
 }
 function renderStatusComments(comments,peopleMap){
  const box=$('unitaryStatusCommentList');box.replaceChildren();
