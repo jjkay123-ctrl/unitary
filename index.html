@@ -22,7 +22,17 @@ body::after{content:"";position:fixed;inset:-15%;z-index:-1;pointer-events:none;
 </style>
 </head>
 <body>
-<div id="root"></div>
+<div id="root">
+  <main style="min-height:100vh;display:grid;place-items:center;padding:24px;color:#fff;font-family:system-ui,sans-serif;text-align:center;position:relative;z-index:2">
+    <section style="width:min(100%,420px);padding:32px 24px;border:1px solid rgba(216,180,254,.28);border-radius:24px;background:rgba(18,10,36,.88);box-shadow:0 20px 70px rgba(0,0,0,.35)">
+      <div style="font-size:42px;font-weight:800">U</div>
+      <h1 style="font-size:32px;margin:8px 0">Unitary</h1>
+      <p style="letter-spacing:.18em;color:#d8b4fe;font-size:12px">CONNECT · SHARE · BELONG</p>
+      <p style="margin-top:24px;color:#eee5ff">Starting Unitary…</p>
+      <p style="margin-top:10px;color:#c4b5fd;font-size:12px">If this message remains, the app script did not start.</p>
+    </section>
+  </main>
+</div>
 <script id="unitary-cosmic-motion-script">
 (()=>{
  if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
@@ -84,6 +94,6 @@ body::after{content:"";position:fixed;inset:-15%;z-index:-1;pointer-events:none;
  document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelAnimationFrame(raf);else raf=requestAnimationFrame(draw);});
 })();
 </script>
-<script type="module" src="/src/main.jsx"></script>
+<script type="module" src="./src/main.jsx"></script>
 </body>
 </html>
