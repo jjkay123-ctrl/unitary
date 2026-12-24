@@ -56,11 +56,21 @@ export default function HomeFeed({ user }) {
         supabase.from('posts').select('id,user_id,content,media_path,visibility,created_at').order('created_at', { ascending: false }).limit(40),
         supabase.from('stories').select('id,user_id,caption,media_path,media_type,created_at,expires_at').eq('status','PUBLISHED').gt('expires_at',new Date().toISOString()).order('created_at',{ascending:false}).limit(50)
       ]);
-      if (profileResult.error) throw profileResult.error;
+      // Load the post rows first so a failure in optional profile, media,
+      // likes, saves, comments, or stories lookups cannot hide a published post.
       if (postResult.error) throw postResult.error;
+      const postRows = postResult.data || [];
+      setPosts(postRows.map(p => ({
+        ...p,
+        profile: null,
+        media: p.media_path ? [{media_path:p.media_path,media_type:'image',url:publicUrl(POST_BUCKET,p.media_path)}] : [],
+        likes: [],
+        saved: false,
+        comments: []
+      })));
+      if (profileResult.error) throw profileResult.error;
       if (storyResult.error) throw storyResult.error;
       setProfile(profileResult.data);
-      const postRows = postResult.data || [];
       const ids = [...new Set(postRows.map(p => p.user_id))];
       const postIds = postRows.map(p => p.id);
       const [profilesResult, mediaResult, likesResult, savesResult, commentsResult] = await Promise.all([
