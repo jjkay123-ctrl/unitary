@@ -57,10 +57,26 @@ body::after{content:"";position:fixed;inset:-15%;z-index:-1;pointer-events:none;
   });
   window.setTimeout(() => {
     const root = document.getElementById('root');
-    if (root && root.querySelector('[data-unitary-startup-status]')) {
-      showFailure('The app bundle did not mount. The deployment is serving the startup page without a running app.');
+    const status = root && root.querySelector('[data-unitary-startup-status]');
+    // Preserve a real loading error instead of replacing it with this timeout.
+    if (status && status.textContent === 'Starting Unitary…') {
+      showFailure('The app bundle did not mount within 9 seconds. Check whether the JavaScript bundle loaded.');
     }
   }, 9000);
+  const appScript = document.querySelector('script[type="module"][src]');
+  if (appScript) {
+    appScript.addEventListener('error', () => {
+      showFailure('Could not download the app module: ' + appScript.src);
+    });
+    appScript.addEventListener('load', () => {
+      window.setTimeout(() => {
+        const root = document.getElementById('root');
+        if (root && root.querySelector('[data-unitary-startup-status]')) {
+          showFailure('The app module downloaded, but React did not mount. Check the browser console for the startup exception.');
+        }
+      }, 1500);
+    });
+  }
 })();
 </script>
 <script id="unitary-cosmic-motion-script">
