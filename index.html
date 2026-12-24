@@ -47,7 +47,8 @@ body::after{content:"";position:fixed;inset:-15%;z-index:-1;pointer-events:none;
   };
   window.addEventListener('error', (event) => {
     if (event.target && event.target !== window) {
-      showFailure('A required app file could not load. Check the deployed JavaScript and CSS paths.');
+      const failedFile = event.target.src || event.target.href || event.target.tagName || 'unknown resource';
+      showFailure('Could not load required file: ' + failedFile);
     } else {
       showFailure(event.message || 'A JavaScript error occurred.');
     }
