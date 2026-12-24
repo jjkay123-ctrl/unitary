@@ -5,6 +5,7 @@ import {
   Users, Bookmark, Menu
 } from 'lucide-react';
 import { supabase, supabaseConfigured } from './supabaseClient.js';
+import HomeFeed from './HomeFeed.jsx';
 
 const navigation = [
   { id: 'home', label: 'Home', icon: Home },
@@ -137,43 +138,7 @@ export default function App() {
           <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-7 sm:py-8">
             {error && <p role="alert" className="mb-4 rounded-xl border border-rose-300/20 bg-rose-400/10 px-4 py-3 text-sm text-rose-100">{error}</p>}
 
-            {activeTab === 'home' && (
-              <>
-                <div className="mb-6 flex items-center justify-between">
-                  <div>
-                    <p className="text-xs font-semibold uppercase tracking-[0.22em] text-purple-200/60">Your space</p>
-                    <h1 className="mt-1 text-2xl font-bold sm:text-3xl">Welcome to Unitary</h1>
-                  </div>
-                  <button onClick={() => setActiveTab('messages')} aria-label="Messages" className="flex h-11 w-11 items-center justify-center rounded-full border border-white/10 bg-white/5 text-purple-100"><Bell size={20}/></button>
-                </div>
-
-                <div className="mb-6 rounded-3xl border border-purple-200/15 bg-gradient-to-r from-violet-700/20 via-purple-500/10 to-fuchsia-700/20 p-4 sm:p-5">
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-purple-400/15 text-purple-100"><Sparkles size={23}/></div>
-                    <div className="min-w-0">
-                      <h2 className="font-semibold">Connect · Share · Belong</h2>
-                      <p className="mt-1 text-xs leading-5 text-purple-100/65">Your community starts here. Your feed will grow as you connect with people.</p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="mb-6 rounded-3xl border border-white/10 bg-[#10091f]/75 p-4 backdrop-blur-xl sm:p-5">
-                  <div className="mb-4 flex items-center justify-between">
-                    <h2 className="font-semibold">Stories</h2>
-                    <span className="text-xs text-purple-200/50">Updates from your community</span>
-                  </div>
-                  <div className="flex items-center gap-4">
-                    <button onClick={() => setActiveTab('profile')} className="flex min-w-[66px] flex-col items-center gap-2">
-                      <span className="flex h-14 w-14 items-center justify-center rounded-full border-2 border-dashed border-purple-300/60 bg-purple-500/10 text-purple-100"><Plus size={23}/></span>
-                      <span className="text-xs text-purple-100/75">Your story</span>
-                    </button>
-                    <div className="min-w-0 flex-1 text-xs leading-5 text-purple-100/50">Stories from people you follow will appear here.</div>
-                  </div>
-                </div>
-
-                <EmptyPanel icon={ImageIcon} title="Your feed is ready" description="Posts from people you follow will appear here. The next step is connecting the feed to your Unitary database so real posts can be created and displayed." />
-              </>
-            )}
+            {activeTab === 'home' && <HomeFeed user={user} />}
 
             {activeTab === 'reels' && <EmptyPanel icon={Clapperboard} title="Reels" description="Your short-video feed will live here. Video upload, playback, and swipe navigation still need to be connected." />}
             {activeTab === 'search' && <EmptyPanel icon={Compass} title="Discover" description="Find people and explore posts from the Unitary community. Discovery will appear here when the people and posts data are connected." />}
