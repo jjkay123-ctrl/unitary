@@ -28,11 +28,41 @@ body::after{content:"";position:fixed;inset:-15%;z-index:-1;pointer-events:none;
       <div style="font-size:42px;font-weight:800">U</div>
       <h1 style="font-size:32px;margin:8px 0">Unitary</h1>
       <p style="letter-spacing:.18em;color:#d8b4fe;font-size:12px">CONNECT · SHARE · BELONG</p>
-      <p style="margin-top:24px;color:#eee5ff">Starting Unitary…</p>
+      <p data-unitary-startup-status style="margin-top:24px;color:#eee5ff">Starting Unitary…</p>
       <p style="margin-top:10px;color:#c4b5fd;font-size:12px">If this message remains, the app script did not start.</p>
     </section>
   </main>
 </div>
+<script>
+(() => {
+  const showFailure = (message) => {
+    const root = document.getElementById('root');
+    if (!root || root.dataset.unitaryStarted === 'true') return;
+    const detail = String(message || 'Unknown startup error').slice(0, 220);
+    const status = root.querySelector('[data-unitary-startup-status]');
+    if (status) {
+      status.textContent = 'Unitary could not start: ' + detail;
+      status.style.color = '#fecaca';
+    }
+  };
+  window.addEventListener('error', (event) => {
+    if (event.target && event.target !== window) {
+      showFailure('A required app file could not load. Check the deployed JavaScript and CSS paths.');
+    } else {
+      showFailure(event.message || 'A JavaScript error occurred.');
+    }
+  }, true);
+  window.addEventListener('unhandledrejection', (event) => {
+    showFailure(event.reason && event.reason.message ? event.reason.message : 'The app startup request failed.');
+  });
+  window.setTimeout(() => {
+    const root = document.getElementById('root');
+    if (root && root.querySelector('[data-unitary-startup-status]')) {
+      showFailure('The app bundle did not mount. The deployment is serving the startup page without a running app.');
+    }
+  }, 9000);
+})();
+</script>
 <script id="unitary-cosmic-motion-script">
 (()=>{
  if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
