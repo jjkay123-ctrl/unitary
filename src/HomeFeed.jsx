@@ -49,7 +49,7 @@ export default function HomeFeed({ user, view = 'home' }) {
   const [storyBusy, setStoryBusy] = useState(false);
   const [storyComposerOpen, setStoryComposerOpen] = useState(false);
   const [storyCaption, setStoryCaption] = useState('');
-  const [storyFile, setStoryFile] = useState(null);
+  const [storyFiles, setStoryFiles] = useState([]);
   const [storyViewCounts, setStoryViewCounts] = useState({});
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -334,29 +334,26 @@ export default function HomeFeed({ user, view = 'home' }) {
     setPosts(old=>old.map(p=>p.id===post.id?{...p,comments:[...p.comments,{...data,profile}]}:p));
   };
 
-  const createStory = async (file, caption = '') => {
+  const createStory = async (files, caption = '') => {
     const text = caption.trim();
-    if(!file && !text){setError('Write a status or choose a photo or video.');return;}
-    if(file && file.size>MAX_FILE_BYTES){setError('Choose a story file smaller than 25 MB.');return;}
-    if(file && !/^image\//.test(file.type) && !/^video\//.test(file.type)){setError('Stories support photos and videos.');return;}
+    if(!files.length && !text){setError('Write a status or choose a photo or video.');return;}
+    if(files.length>MAX_MEDIA){setError('Choose up to 24 story files at once.');return;}
+    if(files.some(file=>file.size>MAX_FILE_BYTES)){setError('Each story file must be 25 MB or smaller.');return;}
+    if(files.some(file=>!/^image\//.test(file.type) && !/^video\//.test(file.type))){setError('Stories support photos and videos only.');return;}
     setStoryBusy(true);setError('');setNotice('');
-    let path=null;
+    const uploadedPaths=[];
     try{
-      if(file){
-        const extension=(file.name.split('.').pop()||'bin').replace(/[^a-zA-Z0-9]/g,'').toLowerCase();
-        path=user.id+'/story-'+crypto.randomUUID()+'.'+extension;
-        const {error:uploadError}=await supabase.storage.from(STORY_BUCKET).upload(path,file,{contentType:file.type||'application/octet-stream'});
-        if(uploadError) throw uploadError;
+      const entries=files.length?files:[null];
+      for(let i=0;i<entries.length;i++){
+        const file=entries[i];let path=null;
+        if(file){const extension=(file.name.split('.').pop()||'bin').replace(/[^a-zA-Z0-9]/g,'').toLowerCase();path=user.id+'/story-'+crypto.randomUUID()+'.'+extension;const {error:uploadError}=await supabase.storage.from(STORY_BUCKET).upload(path,file,{contentType:file.type||'application/octet-stream'});if(uploadError) throw uploadError;uploadedPaths.push(path);}
+        const {error:storyError}=await supabase.from('stories').insert({user_id:user.id,caption:text,media_path:path,media_type:file?mediaKind(file):'text',expires_at:new Date(Date.now()+24*60*60*1000).toISOString(),status:'PUBLISHED',published_at:new Date().toISOString()});
+        if(storyError) throw storyError;
       }
-      const {error:storyError}=await supabase.from('stories').insert({
-        user_id:user.id,caption:text,media_path:path,media_type:file?mediaKind(file):'text',
-        expires_at:new Date(Date.now()+24*60*60*1000).toISOString(),status:'PUBLISHED',published_at:new Date().toISOString()
-      });
-      if(storyError){if(path) await supabase.storage.from(STORY_BUCKET).remove([path]);throw storyError;}
-      setStoryCaption('');setStoryFile(null);setStoryComposerOpen(false);
-      setNotice('Your status is live for 24 hours.');
+      setStoryCaption('');setStoryFiles([]);setStoryComposerOpen(false);
+      setNotice(entries.length>1?entries.length+' statuses are live for 24 hours.':'Your status is live for 24 hours.');
       await loadFeed();
-    }catch(e){setError(e?.message||'Could not publish story.');}
+    }catch(e){if(uploadedPaths.length) await supabase.storage.from(STORY_BUCKET).remove(uploadedPaths);setError(e?.message||'Could not publish story.');}
     finally{setStoryBusy(false);if(storyInput.current)storyInput.current.value='';}
   };
 
@@ -421,7 +418,7 @@ export default function HomeFeed({ user, view = 'home' }) {
         </button>)}
         {!storyGroups.length&&<p className="self-center text-xs text-purple-100/45">Stories from your community will appear here.</p>}
       </div>
-      <input ref={storyInput} type="file" accept="image/*,video/*" className="hidden" onChange={e=>{setStoryFile(e.target.files?.[0]||null);setStoryComposerOpen(true);}}/>
+      <input ref={storyInput} type="file" accept="image/*,video/*" className="hidden" multiple onChange={e=>{setStoryFiles(old=>[...old,...Array.from(e.target.files||[])]);setStoryComposerOpen(true);e.target.value='';}}/>
     </section>
     </>}
     {view === 'messages' && <section className="space-y-4">
@@ -444,7 +441,7 @@ export default function HomeFeed({ user, view = 'home' }) {
     </>}
     {composerOpen&&<PostComposer onClose={()=>setComposerOpen(false)} onPublish={createPost}/>}
     {noteOpen&&<div className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-3 sm:items-center"><div className="w-full max-w-md rounded-3xl border border-white/10 bg-[#10091f] p-5"><div className="mb-3 flex items-center justify-between"><h2 className="font-semibold">Create a note</h2><button onClick={()=>setNoteOpen(false)} aria-label="Close note"><X/></button></div><textarea value={noteText} onChange={e=>setNoteText(e.target.value)} maxLength={500} rows={3} placeholder="Share a quick thought…" className="w-full rounded-xl border border-white/10 bg-black/20 p-3 text-sm outline-none"/><label className="mt-3 block text-xs text-purple-100/70">Optional photo, video or audio<input type="file" accept="image/*,video/*,audio/*" onChange={e=>setNoteFile(e.target.files?.[0]||null)} className="mt-2 block w-full text-xs"/></label>{noteFile&&<p className="mt-2 text-xs text-purple-100/60">{noteFile.name}</p>}<button disabled={noteBusy} onClick={createNote} className="mt-4 w-full rounded-xl bg-violet-600 px-4 py-3 text-sm font-semibold disabled:opacity-50">{noteBusy?'Publishing…':'Publish note'}</button></div></div>}
-    {storyComposerOpen&&<div className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-3 sm:items-center"><div className="w-full max-w-md rounded-3xl border border-white/10 bg-[#10091f] p-5"><div className="mb-3 flex items-center justify-between"><h2 className="font-semibold">Create a status</h2><button onClick={()=>{setStoryComposerOpen(false);setStoryFile(null);if(storyInput.current)storyInput.current.value='';}} aria-label="Close status composer"><X/></button></div><textarea value={storyCaption} onChange={e=>setStoryCaption(e.target.value)} maxLength={700} rows={4} placeholder="Share a text status…" className="w-full rounded-xl border border-white/10 bg-black/20 p-3 text-sm outline-none"/><label className="mt-3 block text-xs text-purple-100/70">Optional photo or video<input type="file" accept="image/*,video/*" onChange={e=>setStoryFile(e.target.files?.[0]||null)} className="mt-2 block w-full text-xs"/></label>{storyFile&&<p className="mt-2 text-xs text-purple-100/60">{storyFile.name}</p>}<button disabled={storyBusy||(!storyCaption.trim()&&!storyFile)} onClick={()=>createStory(storyFile,storyCaption)} className="mt-4 w-full rounded-xl bg-violet-600 px-4 py-3 text-sm font-semibold disabled:opacity-50">{storyBusy?'Sharing…':'Share status'}</button><p className="mt-2 text-center text-[11px] text-purple-100/45">Statuses disappear after 24 hours.</p></div></div>}
+    {storyComposerOpen&&<div className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-3 sm:items-center"><div className="w-full max-w-md rounded-3xl border border-white/10 bg-[#10091f] p-5"><div className="mb-3 flex items-center justify-between"><h2 className="font-semibold">Create a status</h2><button onClick={()=>{setStoryComposerOpen(false);setStoryFiles([]);if(storyInput.current)storyInput.current.value='';}} aria-label="Close status composer"><X/></button></div><textarea value={storyCaption} onChange={e=>setStoryCaption(e.target.value)} maxLength={700} rows={4} placeholder="Share a text status…" className="w-full rounded-xl border border-white/10 bg-black/20 p-3 text-sm outline-none"/><label className="mt-3 block text-xs text-purple-100/70">Optional photos or videos (up to 24)<input type="file" multiple accept="image/*,video/*" onChange={e=>{setStoryFiles(old=>[...old,...Array.from(e.target.files||[])]);e.target.value='';}} className="mt-2 block w-full text-xs"/></label>{storyFiles.length>0&&<p className="mt-2 text-xs text-purple-100/60">{storyFiles.length} selected: {storyFiles.map(f=>f.name).join(', ')}</p>}<button disabled={storyBusy||(!storyCaption.trim()&&!storyFiles.length)} onClick={()=>createStory(storyFiles,storyCaption)} className="mt-4 w-full rounded-xl bg-violet-600 px-4 py-3 text-sm font-semibold disabled:opacity-50">{storyBusy?'Sharing…':'Share status'}</button><p className="mt-2 text-center text-[11px] text-purple-100/45">Statuses disappear after 24 hours.</p></div></div>}
     {storyViewer&&<StoryViewer data={storyViewer} onChange={setStoryViewer} onClose={()=>setStoryViewer(null)} onDelete={deleteStory} currentUserId={user.id} viewCounts={storyViewCounts}/>}
   </div>;
 }
@@ -514,8 +511,8 @@ function StoryViewer({data,onChange,onClose,onDelete,currentUserId,viewCounts}){
       <div className="absolute left-3 top-7 z-20 flex items-center gap-2"><Avatar profile={story.profile} size="h-9 w-9"/><span className="text-sm font-semibold">{story.profile?.username?'@'+story.profile.username:'Member'}</span><span className="text-xs text-white/60">{timeAgo(story.created_at)}</span></div>
       <button onClick={onClose} className="absolute right-3 top-7 z-30 rounded-full bg-black/40 p-2" aria-label="Close story"><X/></button>
       {story.user_id===currentUserId&&<button onClick={()=>onDelete(story)} className="absolute right-14 top-7 z-30 rounded-full bg-black/40 p-2" aria-label="Delete your status"><Trash2 size={19}/></button>}
-      {story.media_type==='video'?<video src={story.url} autoPlay playsInline controls className="max-h-full w-full object-contain" onEnded={()=>data.index<data.items.length-1?onChange({...data,index:data.index+1}):onClose()}/>:story.media_type==='text'?<div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-violet-800 via-purple-700 to-fuchsia-700 px-10 py-24 text-center"><p className="whitespace-pre-wrap break-words text-2xl font-semibold leading-relaxed">{story.caption}</p></div>:<><img src={story.url} alt="Story" className="max-h-full w-full object-contain"/>{story.caption&&<p className="absolute bottom-16 left-5 right-5 z-10 rounded-xl bg-black/45 px-4 py-3 text-center text-sm">{story.caption}</p>}</>}
-      {story.user_id===currentUserId&&<div className="absolute bottom-5 left-5 z-20 rounded-full bg-black/55 px-3 py-2 text-xs text-white/90">Seen by {viewCounts?.[story.id]||0}</div>}
+      {story.media_type==='video'?<video key={story.id} src={story.url} autoPlay playsInline preload="auto" controls className="max-h-full w-full object-contain" onError={()=>{const el=document.getElementById('unitary-story-video-error');if(el)el.hidden=false;}} onEnded={()=>data.index<data.items.length-1?onChange({...data,index:data.index+1}):onClose()}/>:story.media_type==='text'?<div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-violet-800 via-purple-700 to-fuchsia-700 px-10 py-24 text-center"><p className="whitespace-pre-wrap break-words text-2xl font-semibold leading-relaxed">{story.caption}</p></div>:<><img src={story.url} alt="Story" className="max-h-full w-full object-contain"/>{story.caption&&<p className="absolute bottom-16 left-5 right-5 z-10 rounded-xl bg-black/45 px-4 py-3 text-center text-sm">{story.caption}</p>}</>}
+      {story.media_type==='video'&&<p id="unitary-story-video-error" hidden className="absolute bottom-16 left-4 right-4 z-30 rounded-xl bg-rose-950/90 p-3 text-center text-xs text-white">This video could not play in this browser. Try an MP4 video encoded with H.264 and AAC audio.</p>}{story.user_id===currentUserId&&<div className="absolute bottom-5 left-5 z-20 rounded-full bg-black/55 px-3 py-2 text-xs text-white/90">Seen by {viewCounts?.[story.id]||0}</div>}
       <button onClick={()=>data.index>0?onChange({...data,index:data.index-1}):onClose()} className="absolute inset-y-16 left-0 z-10 w-1/3" aria-label="Previous status"/><button onClick={()=>data.index<data.items.length-1?onChange({...data,index:data.index+1}):onClose()} className="absolute inset-y-16 right-0 z-10 w-1/3" aria-label="Next status"/>
     </div>
   </div>;
