@@ -28,25 +28,41 @@ async function signIn(page, account) {
   await page.getByRole('button', { name: 'Messages' }).click();
 }
 async function clearCallOverlays(page) {
-  // A previous interrupted test can leave a ringing/active call in the shared test accounts.
-  // End or decline it before opening the DM contact list.
-  const outgoing = page.getByRole('dialog', { name: 'Calling' });
-  if (await outgoing.isVisible().catch(() => false)) {
-    await outgoing.getByRole('button', { name: 'Cancel call' }).click();
-    await outgoing.waitFor({ state: 'detached', timeout: 15000 });
-  }
-  const incoming = page.getByRole('dialog', { name: 'Incoming call' });
-  if (await incoming.isVisible().catch(() => false)) {
-    await incoming.getByRole('button', { name: 'Decline call' }).click();
-    await incoming.waitFor({ state: 'detached', timeout: 15000 });
-  }
-  for (const label of ['Voice call', 'Video call']) {
-    const active = page.getByRole('dialog', { name: label });
-    if (await active.isVisible().catch(() => false)) {
-      await active.getByRole('button', { name: 'End call' }).click();
-      await active.waitFor({ state: 'detached', timeout: 15000 });
+  // Call state is polled by the app. A stale ringing row can therefore reopen
+  // the full-screen dialog shortly after it is dismissed. Keep clearing until
+  // the UI has remained free of call dialogs across several polling intervals.
+  const dialogs = [
+    { name: 'Calling', button: 'Cancel call' },
+    { name: 'Incoming call', button: 'Decline call' },
+    { name: 'Voice call', button: 'End call' },
+    { name: 'Video call', button: 'End call' },
+  ];
+  let clearSince = 0;
+  for (let attempt = 0; attempt < 12; attempt += 1) {
+    let found = false;
+    for (const item of dialogs) {
+      const dialog = page.getByRole('dialog', { name: item.name });
+      if (await dialog.isVisible().catch(() => false)) {
+        found = true;
+        clearSince = 0;
+        const button = dialog.getByRole('button', { name: item.button });
+        if (await button.isVisible().catch(() => false)) {
+          await button.click({ timeout: 5000 }).catch(() => {});
+        }
+        await dialog.waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
+      }
     }
+    const anyCallDialog = page.getByRole('dialog', { name: /^(Calling|Incoming call|Voice call|Video call)$/ });
+    if (!found && !(await anyCallDialog.isVisible().catch(() => false))) {
+      if (!clearSince) clearSince = Date.now();
+      if (Date.now() - clearSince >= 6000) return;
+    } else {
+      clearSince = 0;
+    }
+    await page.waitForTimeout(1000);
   }
+  const remaining = await page.getByRole('dialog', { name: /^(Calling|Incoming call|Voice call|Video call)$/ }).count();
+  if (remaining) throw new Error('A stale call overlay remained open and blocked the messaging test.');
 }
 
 try {
