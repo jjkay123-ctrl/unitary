@@ -1,6 +1,22 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from './supabaseClient.js';
-import { MessageCircle, Send, ArrowLeft, Search, Check, CheckCheck, LoaderCircle } from 'lucide-react';
+import { MessageCircle, Send, ArrowLeft, Search, Check, CheckCheck, LoaderCircle, Paperclip, Smile, X, FileText, Image as ImageIcon, Film, Music } from 'lucide-react';
+
+const CHAT_BUCKET = 'chat-attachments';
+const MAX_FILES = 10;
+const MAX_FILE_BYTES = 25 * 1024 * 1024;
+const MAX_TOTAL_BYTES = 50 * 1024 * 1024;
+const MIME_BY_EXTENSION = {
+  jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',gif:'image/gif',
+  mp4:'video/mp4',webm:'video/webm',mp3:'audio/mpeg',m4a:'audio/mp4',aac:'audio/aac',
+  ogg:'audio/ogg',wav:'audio/wav',pdf:'application/pdf',txt:'text/plain',csv:'text/csv',
+  doc:'application/msword',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xls:'application/vnd.ms-excel',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  ppt:'application/vnd.ms-powerpoint',pptx:'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  zip:'application/zip'
+};
+const ALLOWED_MIME = new Set(Object.values(MIME_BY_EXTENSION));
+const ACCEPT_FILES = 'image/*,video/mp4,video/webm,audio/*,.pdf,.txt,.csv,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip';
 
 function displayName(profile) {
   return profile?.display_name || profile?.full_name || (profile?.username ? '@' + profile.username : 'Unitary member');
@@ -11,17 +27,43 @@ function Avatar({ profile }) {
     ? <img src={profile.avatar_url} alt="" className="h-11 w-11 shrink-0 rounded-full border border-white/15 object-cover"/>
     : <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-purple-200/20 bg-purple-500/20 font-semibold">{String(label).replace(/^@/,'').slice(0,1).toUpperCase()}</span>;
 }
+function fileMime(file) {
+  const ext = (file.name.split('.').pop() || '').toLowerCase();
+  const aliases = {'audio/x-m4a':'audio/mp4','audio/m4a':'audio/mp4','audio/x-wav':'audio/wav','video/x-m4v':'video/mp4'};
+  const type = aliases[file.type.toLowerCase()] || file.type.toLowerCase();
+  return ALLOWED_MIME.has(type) ? type : (MIME_BY_EXTENSION[ext] || '');
+}
+function classifyAttachment(mime) {
+  if (mime === 'image/gif') return 'image';
+  if (mime.startsWith('image/')) return 'image';
+  if (mime.startsWith('video/')) return 'video';
+  if (mime.startsWith('audio/')) return 'audio';
+  return 'file';
+}
+function AttachmentView({ item }) {
+  if (item.media_type === 'gif' || item.media_type === 'image') return <div className="mt-2 overflow-hidden rounded-xl"><img src={item.url} alt={item.file_name || 'Shared image'} title={item.file_name || 'Shared GIF'} loading="lazy" className="max-h-72 max-w-full object-contain"/></div>;
+  if (item.media_type === 'video') return <video controls playsInline preload="metadata" src={item.url} className="mt-2 max-h-72 w-full rounded-xl"/>;
+  if (item.media_type === 'audio') return <audio controls preload="metadata" src={item.url} className="mt-2 w-full"/>;
+  return <a href={item.url} target="_blank" rel="noreferrer" className="mt-2 flex items-center gap-2 rounded-xl border border-white/15 bg-black/15 p-3 text-xs underline"><FileText size={18}/><span className="min-w-0 break-all">{item.file_name || 'Open attachment'}</span></a>;
+}
 
 export default function DirectMessages({ user }) {
   const [profiles, setProfiles] = useState([]);
   const [messages, setMessages] = useState([]);
   const [selectedId, setSelectedId] = useState('');
   const [draft, setDraft] = useState('');
+  const [files, setFiles] = useState([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [gifOpen, setGifOpen] = useState(false);
+  const [gifQuery, setGifQuery] = useState('');
+  const [gifs, setGifs] = useState([]);
+  const [gifLoading, setGifLoading] = useState(false);
+  const [gifError, setGifError] = useState('');
+  const fileInput = useRef(null);
 
   const load = useCallback(async () => {
     if (!user?.id) return;
@@ -35,8 +77,28 @@ export default function DirectMessages({ user }) {
       setLoading(false);
       return;
     }
+    const rows = messageResult.data || [];
+    let attachmentMap = new Map();
+    if (rows.length) {
+      const attachmentResult = await supabase.from('unitary_message_attachments').select('*').in('message_id', rows.map(row => row.id)).order('sort_order');
+      if (attachmentResult.error) {
+        setError(attachmentResult.error.message);
+      } else {
+        const signed = await Promise.all((attachmentResult.data || []).map(async item => {
+          if (item.external_url) return { ...item, url: item.external_url };
+          const { data, error: signError } = await supabase.storage.from(CHAT_BUCKET).createSignedUrl(item.storage_path, 60 * 60);
+          if (signError) return { ...item, url: '', loadError: true };
+          return { ...item, url: data.signedUrl };
+        }));
+        for (const item of signed) {
+          const list = attachmentMap.get(item.message_id) || [];
+          list.push(item);
+          attachmentMap.set(item.message_id, list);
+        }
+      }
+    }
     setProfiles(peopleResult.data || []);
-    setMessages(messageResult.data || []);
+    setMessages(rows.map(row => ({ ...row, attachments: attachmentMap.get(row.id) || [] })));
     setLoading(false);
   }, [user?.id]);
 
@@ -47,6 +109,7 @@ export default function DirectMessages({ user }) {
         const row = payload.new || payload.old;
         if (row && (row.sender_id === user.id || row.recipient_id === user.id)) load();
       })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'unitary_message_attachments' }, () => load())
       .subscribe();
     return () => { supabase.removeChannel(channel); };
   }, [load, user.id]);
@@ -87,19 +150,112 @@ export default function DirectMessages({ user }) {
       });
   }, [selectedId, conversation, user.id]);
 
+  const addFiles = incoming => {
+    const next = [...files, ...Array.from(incoming || [])];
+    if (next.length > MAX_FILES) { setError('You can attach up to 10 files in one message.'); return; }
+    if (next.some(file => !fileMime(file))) { setError('One or more selected file types are not supported.'); return; }
+    if (next.some(file => file.size <= 0 || file.size > MAX_FILE_BYTES)) { setError('Each attachment must be 25 MB or smaller.'); return; }
+    if (next.reduce((sum, file) => sum + file.size, 0) > MAX_TOTAL_BYTES) { setError('The total attachments in one message must be 50 MB or smaller.'); return; }
+    setError('');
+    setFiles(next);
+  };
+
+  const uploadFiles = async (messageId, chosenFiles) => {
+    const uploadedPaths = [];
+    const rows = [];
+    try {
+      for (let i = 0; i < chosenFiles.length; i++) {
+        const file = chosenFiles[i];
+        const mime = fileMime(file);
+        const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-100) || 'attachment';
+        const path = user.id + '/' + selectedId + '/' + crypto.randomUUID() + '-' + safeName;
+        const { error: uploadError } = await supabase.storage.from(CHAT_BUCKET).upload(path, file, { contentType: mime, cacheControl: '3600', upsert: false });
+        if (uploadError) throw uploadError;
+        uploadedPaths.push(path);
+        rows.push({
+          message_id: messageId, sender_id: user.id, recipient_id: selectedId,
+          media_type: classifyAttachment(mime), storage_path: path, external_url: null,
+          file_name: file.name, mime_type: mime, file_size: file.size, sort_order: i
+        });
+      }
+      const { data, error: rowError } = await supabase.from('unitary_message_attachments').insert(rows).select('*');
+      if (rowError) throw rowError;
+      const ready = await Promise.all((data || []).map(async item => {
+        const { data: signed, error: signError } = await supabase.storage.from(CHAT_BUCKET).createSignedUrl(item.storage_path, 60 * 60);
+        if (signError) throw signError;
+        return { ...item, url: signed.signedUrl };
+      }));
+      return ready;
+    } catch (uploadError) {
+      if (uploadedPaths.length) await supabase.storage.from(CHAT_BUCKET).remove(uploadedPaths);
+      throw uploadError;
+    }
+  };
+
   const send = async event => {
     event.preventDefault();
     const body = draft.trim();
-    if (!body || !selectedId || sending) return;
+    if ((!body && !files.length) || !selectedId || sending) return;
     setSending(true); setError(''); setNotice('');
-    const { data, error: sendError } = await supabase.from('unitary_messages')
-      .insert({ sender_id: user.id, recipient_id: selectedId, body })
-      .select('id,sender_id,recipient_id,body,created_at,read_at').single();
-    if (sendError) setError(sendError.message);
-    else {
-      setMessages(old => [...old, data]);
+    let message = null;
+    try {
+      const { data, error: sendError } = await supabase.from('unitary_messages')
+        .insert({ sender_id: user.id, recipient_id: selectedId, body })
+        .select('id,sender_id,recipient_id,body,created_at,read_at').single();
+      if (sendError) throw sendError;
+      message = data;
+      const attachments = files.length ? await uploadFiles(message.id, files) : [];
+      setMessages(old => [...old, { ...message, attachments }]);
       setDraft('');
+      setFiles([]);
+      if (fileInput.current) fileInput.current.value = '';
       setNotice('Message sent');
+    } catch (sendError) {
+      setError(sendError?.message || 'Could not send this message.');
+      if (message?.id) await supabase.from('unitary_messages').delete().eq('id', message.id).eq('sender_id', user.id);
+    }
+    setSending(false);
+  };
+
+  const loadGifs = async (action = 'trending', query = '') => {
+    setGifLoading(true); setGifError('');
+    const { data, error: invokeError } = await supabase.functions.invoke('unitary-giphy-supabase', { body: { action, query } });
+    if (invokeError) {
+      setGifError(invokeError.message || 'GIF search is unavailable.');
+      setGifs([]);
+    } else if (data?.error) {
+      setGifError(data.error);
+      setGifs([]);
+    } else {
+      setGifs(data?.data || []);
+    }
+    setGifLoading(false);
+  };
+
+  const sendGif = async gif => {
+    if (!selectedId || sending) return;
+    const url = gif.downsized || gif.original || gif.fixedWidth;
+    if (!url) return;
+    setSending(true); setError(''); setNotice('');
+    try {
+      const { data: message, error: sendError } = await supabase.from('unitary_messages')
+        .insert({ sender_id: user.id, recipient_id: selectedId, body: '' })
+        .select('id,sender_id,recipient_id,body,created_at,read_at').single();
+      if (sendError) throw sendError;
+      const { data: attachment, error: attachmentError } = await supabase.from('unitary_message_attachments').insert({
+        message_id: message.id, sender_id: user.id, recipient_id: selectedId,
+        media_type: 'gif', storage_path: null, external_url: url,
+        file_name: gif.title || 'GIF from GIPHY', mime_type: 'image/gif', file_size: 0, sort_order: 0
+      }).select('*').single();
+      if (attachmentError) {
+        await supabase.from('unitary_messages').delete().eq('id', message.id).eq('sender_id', user.id);
+        throw attachmentError;
+      }
+      setMessages(old => [...old, { ...message, attachments: [{ ...attachment, url }] }]);
+      setNotice('GIF sent');
+      setGifOpen(false);
+    } catch (sendError) {
+      setError(sendError?.message || 'Could not send this GIF.');
     }
     setSending(false);
   };
@@ -119,7 +275,7 @@ export default function DirectMessages({ user }) {
       <div className="max-h-[430px] overflow-y-auto">
         {filtered.map(contact => <button key={contact.id} aria-label={'Message '+(contact.username ? '@'+contact.username : displayName(contact))} onClick={()=>{setSelectedId(contact.id);setNotice('');}} className={'flex w-full items-center gap-3 border-b border-white/5 p-3 text-left hover:bg-white/5 '+(selectedId===contact.id?'bg-purple-500/15':'')}>
           <Avatar profile={contact}/>
-          <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{displayName(contact)}</span>{contact.username&&<span className="block truncate text-[10px] text-purple-200/50">@{contact.username}</span>}<span className="mt-1 block truncate text-xs text-purple-100/50">{contact.lastMessage ? (contact.lastMessage.sender_id===user.id?'You: ':'')+contact.lastMessage.body : 'Start a conversation'}</span></span>
+          <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{displayName(contact)}</span>{contact.username&&<span className="block truncate text-[10px] text-purple-200/50">@{contact.username}</span>}<span className="mt-1 block truncate text-xs text-purple-100/50">{contact.lastMessage ? (contact.lastMessage.sender_id===user.id?'You: ':'')+(contact.lastMessage.body || (contact.lastMessage.attachments?.length ? 'Attachment' : 'GIF')) : 'Start a conversation'}</span></span>
           {contact.unread>0&&<span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-violet-600 px-1 text-[10px] font-bold">{contact.unread}</span>}
         </button>)}
         {!filtered.length&&<p className="p-4 text-center text-xs text-purple-100/45">No people found.</p>}
@@ -135,19 +291,33 @@ export default function DirectMessages({ user }) {
         <div className="flex-1 space-y-3 overflow-y-auto p-3" aria-live="polite">
           {!conversation.length&&<div className="py-14 text-center"><MessageCircle size={28} className="mx-auto mb-2 text-purple-200/50"/><p className="text-sm font-medium">Start the conversation</p><p className="mt-1 text-xs text-purple-100/45">Send your first message below.</p></div>}
           {conversation.map(message=><div key={message.id} className={'flex '+(message.sender_id===user.id?'justify-end':'justify-start')}>
-            <div className={'max-w-[82%] rounded-2xl px-3 py-2 '+(message.sender_id===user.id?'rounded-br-sm bg-violet-600':'rounded-bl-sm border border-white/10 bg-white/5')}>
-              <p className="whitespace-pre-wrap break-words text-sm">{message.body}</p>
+            <div className={'max-w-[86%] min-w-0 rounded-2xl px-3 py-2 '+(message.sender_id===user.id?'rounded-br-sm bg-violet-600':'rounded-bl-sm border border-white/10 bg-white/5')}>
+              {message.body&&<p className="whitespace-pre-wrap break-words text-sm">{message.body}</p>}
+              {(message.attachments||[]).map(item=><AttachmentView key={item.id} item={item}/>)}
               <p className="mt-1 flex items-center justify-end gap-1 text-[10px] text-white/55">{new Date(message.created_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}{message.sender_id===user.id&&(message.read_at?<CheckCheck size={13}/>:<Check size={13}/>)}</p>
             </div>
           </div>)}
         </div>
-        <form onSubmit={send} className="flex items-end gap-2 border-t border-white/10 p-3">
-          <textarea value={draft} onChange={event=>setDraft(event.target.value)} maxLength={4000} rows={1} placeholder="Write a message…" className="max-h-28 min-h-11 min-w-0 flex-1 resize-y rounded-xl border border-white/10 bg-black/25 px-3 py-3 text-sm outline-none placeholder:text-purple-100/40"/>
-          <button type="submit" disabled={!draft.trim()||sending} aria-label="Send message" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-violet-600 disabled:opacity-40">{sending?<LoaderCircle size={18} className="animate-spin"/>:<Send size={18}/>}</button>
+        {files.length>0&&<div className="border-t border-white/10 px-3 pt-2"><div className="flex flex-wrap gap-2">{files.map((file,index)=><span key={index} className="flex max-w-full items-center gap-1 rounded-lg bg-white/10 px-2 py-1 text-[11px]"><span className="max-w-40 truncate">{file.name}</span><button type="button" aria-label={'Remove '+file.name} onClick={()=>setFiles(old=>old.filter((_,i)=>i!==index))}><X size={13}/></button></span>)}</div><p className="mt-1 text-[10px] text-purple-100/45">{files.length}/{MAX_FILES} files · {Math.ceil(files.reduce((n,f)=>n+f.size,0)/1024/1024)} MB of 50 MB</p></div>}
+        <form onSubmit={send} className="border-t border-white/10 p-3">
+          <div className="flex items-end gap-2">
+            <input ref={fileInput} type="file" multiple accept={ACCEPT_FILES} className="hidden" onChange={event=>{addFiles(event.target.files);event.target.value='';}}/>
+            <button type="button" title="Attach files" aria-label="Attach files" onClick={()=>fileInput.current?.click()} className="flex h-11 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 hover:bg-white/10"><Paperclip size={18}/></button>
+            <button type="button" title="Search GIFs" aria-label="Search GIFs" onClick={()=>{setGifOpen(true);setGifQuery('');loadGifs('trending');}} className="flex h-11 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 hover:bg-white/10"><Smile size={19}/></button>
+            <textarea value={draft} onChange={event=>setDraft(event.target.value)} maxLength={4000} rows={1} placeholder="Write a message…" className="max-h-28 min-h-11 min-w-0 flex-1 resize-y rounded-xl border border-white/10 bg-black/25 px-3 py-3 text-sm outline-none placeholder:text-purple-100/40"/>
+            <button type="submit" disabled={(!draft.trim()&&!files.length)||sending} aria-label="Send message" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-violet-600 disabled:opacity-40">{sending?<LoaderCircle size={18} className="animate-spin"/>:<Send size={18}/>}</button>
+          </div>
+          <p className="mt-2 text-[10px] text-purple-100/40">Up to 10 files per message · 25 MB each · 50 MB total</p>
         </form>
       </> : <div className="flex flex-1 flex-col items-center justify-center px-5 py-14 text-center"><div className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-purple-500/15 text-purple-100"><MessageCircle size={25}/></div><p className="text-sm font-semibold">Your messages</p><p className="mt-1 max-w-xs text-xs leading-5 text-purple-100/50">Choose someone to open a conversation, or search for a person to start a new chat.</p></div>}
     </section>
     {error&&<p role="alert" className="col-span-full border-t border-rose-300/20 bg-rose-400/10 px-3 py-2 text-xs text-rose-100">{error}</p>}
     {notice&&<p role="status" className="col-span-full border-t border-emerald-300/20 px-3 py-2 text-xs text-emerald-100">{notice}</p>}
+    {gifOpen&&<div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/80 p-3" role="dialog" aria-modal="true" aria-label="Search GIFs"><div className="flex max-h-[85vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#10091f] shadow-2xl">
+      <div className="flex items-center justify-between border-b border-white/10 p-3"><h3 className="font-semibold">Share a GIF</h3><button onClick={()=>setGifOpen(false)} aria-label="Close GIF search" className="rounded-lg p-2 hover:bg-white/10"><X size={18}/></button></div>
+      <form onSubmit={event=>{event.preventDefault();loadGifs('search',gifQuery);}} className="flex gap-2 p-3"><input value={gifQuery} onChange={event=>setGifQuery(event.target.value)} placeholder="Search GIFs…" className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/25 px-3 py-2 text-sm outline-none"/><button disabled={!gifQuery.trim()||gifLoading} className="rounded-xl bg-violet-600 px-4 text-sm font-semibold disabled:opacity-40">Search</button></form>
+      <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">{gifLoading?<div className="flex items-center justify-center gap-2 py-10 text-sm text-purple-100/60"><LoaderCircle size={18} className="animate-spin"/>Finding GIFs…</div>:gifError?<p role="alert" className="py-8 text-center text-sm text-rose-200">{gifError}</p>:<div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{gifs.map(gif=><button key={gif.id} type="button" onClick={()=>sendGif(gif)} disabled={sending} className="overflow-hidden rounded-xl border border-white/10 bg-white/5 text-left hover:border-purple-300/50 disabled:opacity-50"><img src={gif.fixedWidth||gif.downsized||gif.original} alt={gif.title} loading="lazy" className="h-28 w-full object-cover"/><span className="block truncate px-2 py-1 text-[10px] text-purple-100/65">{gif.title}</span>{gif.creator&&<span className="block truncate px-2 pb-1 text-[9px] text-purple-100/45">by {gif.creator}</span>}</button>)}</div>}</div>
+      <div className="border-t border-white/10 px-3 py-2 text-center text-[11px] text-purple-100/65"><a href="https://giphy.com" target="_blank" rel="noreferrer" className="font-semibold underline">Powered by GIPHY</a></div>
+    </div></div>}
   </div>;
 }
