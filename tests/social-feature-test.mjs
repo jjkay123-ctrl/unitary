@@ -46,8 +46,8 @@ try {
   await pageA.getByText('Your post has been published.').waitFor({ timeout: 30000 });
   const cardA = pageA.locator('article').filter({ hasText: caption }).first();
   await cardA.waitFor({ timeout: 30000 });
-  const imageDetails = await cardA.locator('img').evaluateAll(nodes => nodes.map(n => ({alt:n.alt,complete:n.complete,width:n.naturalWidth,src:n.currentSrc.slice(0,100)})));
-  check('Account A publishes a two-image post', imageDetails.filter(x => x.alt === 'Post media').length === 2, JSON.stringify(imageDetails));
+  const imageDetails = await cardA.locator('img[alt="Post media"]').evaluateAll(nodes => nodes.map(n => ({complete:n.complete,width:n.naturalWidth,srcAttribute:n.getAttribute('src'),currentSrc:n.currentSrc.slice(0,120)})));
+  check('Account A publishes a two-image post', imageDetails.length === 2 && imageDetails.every(x => !!x.srcAttribute && x.width > 0), JSON.stringify(imageDetails));
 
   const cardB = pageB.locator('article').filter({ hasText: caption }).first();
   await cardB.waitFor({ timeout: 30000 });
@@ -56,7 +56,7 @@ try {
   await cardB.getByRole('button', { name: 'Unlike post', exact: true }).waitFor({ timeout: 15000 });
   await cardB.getByRole('button', { name: 'Dislike post', exact: true }).click();
   await cardB.getByRole('button', { name: 'Remove dislike', exact: true }).waitFor({ timeout: 15000 });
-  await cardB.locator('button').nth(2).click();
+  await cardB.getByRole('button', { name: 'Comments', exact: true }).click();
   await cardB.getByPlaceholder('Write a comment…').fill('Automated test comment — ' + new Date().toISOString());
   await cardB.getByRole('button', { name: 'Send comment' }).click();
   await cardB.getByText(/Automated test comment/).waitFor({ timeout: 15000 });
