@@ -48,7 +48,10 @@ async function verifyCall(type, label) {
   for (const page of [pageA, pageB]) {
     const feedback = page.getByRole('dialog', { name: 'Rate your call' });
     if (await feedback.isVisible().catch(() => false)) {
-      await feedback.getByRole('button', { name: 'Skip' }).click();
+      await feedback.getByRole('button', { name: '5 stars' }).click();
+      await feedback.getByRole('button', { name: 'Send rating' }).click();
+      await feedback.waitFor({ state: 'detached', timeout: 15000 });
+      console.log('PASS: Call rating and feedback submission completed.');
     }
   }
 }
