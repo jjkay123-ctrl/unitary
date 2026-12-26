@@ -117,9 +117,9 @@ export default function DirectMessages({ user }) {
         <label className="flex items-center gap-2 rounded-xl border border-white/10 bg-black/20 px-3 py-2"><Search size={15} className="text-purple-200/50"/><input value={search} onChange={event=>setSearch(event.target.value)} placeholder="Find a person" className="min-w-0 w-full bg-transparent text-sm outline-none placeholder:text-purple-100/40"/></label>
       </div>
       <div className="max-h-[430px] overflow-y-auto">
-        {filtered.map(contact => <button key={contact.id} onClick={()=>{setSelectedId(contact.id);setNotice('');}} className={'flex w-full items-center gap-3 border-b border-white/5 p-3 text-left hover:bg-white/5 '+(selectedId===contact.id?'bg-purple-500/15':'')}>
+        {filtered.map(contact => <button key={contact.id} aria-label={'Message '+(contact.username ? '@'+contact.username : displayName(contact))} onClick={()=>{setSelectedId(contact.id);setNotice('');}} className={'flex w-full items-center gap-3 border-b border-white/5 p-3 text-left hover:bg-white/5 '+(selectedId===contact.id?'bg-purple-500/15':'')}>
           <Avatar profile={contact}/>
-          <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{displayName(contact)}</span><span className="mt-1 block truncate text-xs text-purple-100/50">{contact.lastMessage ? (contact.lastMessage.sender_id===user.id?'You: ':'')+contact.lastMessage.body : 'Start a conversation'}</span></span>
+          <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{displayName(contact)}</span>{contact.username&&<span className="block truncate text-[10px] text-purple-200/50">@{contact.username}</span>}<span className="mt-1 block truncate text-xs text-purple-100/50">{contact.lastMessage ? (contact.lastMessage.sender_id===user.id?'You: ':'')+contact.lastMessage.body : 'Start a conversation'}</span></span>
           {contact.unread>0&&<span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-violet-600 px-1 text-[10px] font-bold">{contact.unread}</span>}
         </button>)}
         {!filtered.length&&<p className="p-4 text-center text-xs text-purple-100/45">No people found.</p>}
