@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from './supabaseClient.js';
-import { MessageCircle, Send, ArrowLeft, Search, Check, CheckCheck, LoaderCircle, Paperclip, Smile, X, FileText, Image as ImageIcon, Film, Music, Phone, Video, PhoneOff } from 'lucide-react';
+import { MessageCircle, Send, ArrowLeft, Search, Check, CheckCheck, LoaderCircle, Paperclip, Smile, X, FileText, Image as ImageIcon, Film, Music, Phone, Video, PhoneOff, BellRing } from 'lucide-react';
 import CallOverlay from './CallOverlay.jsx';
 
 const CHAT_BUCKET = 'chat-attachments';
@@ -19,6 +19,11 @@ const MIME_BY_EXTENSION = {
 const ALLOWED_MIME = new Set(Object.values(MIME_BY_EXTENSION));
 const ACCEPT_FILES = 'image/*,video/mp4,video/webm,audio/*,.pdf,.txt,.csv,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip';
 
+function base64UrlToUint8Array(value) {
+  const padding = '='.repeat((4 - value.length % 4) % 4);
+  const base64 = (value + padding).replace(/-/g, '+').replace(/_/g, '/');
+  return Uint8Array.from(atob(base64), char => char.charCodeAt(0));
+}
 function displayName(profile) {
   return profile?.display_name || profile?.full_name || (profile?.username ? '@' + profile.username : 'Unitary member');
 }
@@ -73,6 +78,8 @@ export default function DirectMessages({ user }) {
   const [feedbackText, setFeedbackText] = useState('');
   const [feedbackSending, setFeedbackSending] = useState(false);
   const [feedbackDone, setFeedbackDone] = useState(false);
+  const [notificationsBusy, setNotificationsBusy] = useState(false);
+  const [notificationsEnabled, setNotificationsEnabled] = useState(false);
   const fileInput = useRef(null);
 
   const load = useCallback(async () => {
@@ -142,7 +149,7 @@ export default function DirectMessages({ user }) {
       if (['declined','ended'].includes(row.status)) {
         setIncomingCall(current => current?.id === row.id ? null : current);
         setActiveCall(current => current?.id === row.id ? null : current);
-        if (row.status === 'ended' && payload.old?.status === 'accepted') {
+        if (row.status === 'ended' && row.accepted_at) {
           setFeedbackCall(row);
           setFeedbackRating(0);
           setFeedbackText('');
@@ -151,16 +158,56 @@ export default function DirectMessages({ user }) {
         setNotice(row.status === 'declined' ? 'Call declined' : 'Call ended');
       }
     };
-    supabase.from('unitary_calls').select('*').eq('callee_id', user.id).eq('status', 'ringing')
-      .order('created_at', { ascending: false }).limit(1)
-      .then(({ data }) => { if (mounted && data?.length) setIncomingCall(data[0]); });
+    const incomingId = new URLSearchParams(window.location.search).get('incomingCall');
+    const initialCallQuery = incomingId
+      ? supabase.from('unitary_calls').select('*').eq('id', incomingId).eq('callee_id', user.id).eq('status', 'ringing').maybeSingle()
+      : supabase.from('unitary_calls').select('*').eq('callee_id', user.id).eq('status', 'ringing').order('created_at', { ascending: false }).limit(1).maybeSingle();
+    initialCallQuery.then(({ data }) => { if (mounted && data) setIncomingCall(data); });
+    const onServiceWorkerMessage = async event => {
+      if (event.data?.type !== 'UNITARY_INCOMING_CALL' || !event.data.callId) return;
+      const { data } = await supabase.from('unitary_calls').select('*').eq('id', event.data.callId).eq('callee_id', user.id).eq('status', 'ringing').maybeSingle();
+      if (mounted && data) setIncomingCall(data);
+    };
+    navigator.serviceWorker?.addEventListener('message', onServiceWorkerMessage);
     const channel = supabase.channel('unitary-calls-' + user.id)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'unitary_calls', filter: 'callee_id=eq.' + user.id }, handleCallChange)
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'unitary_calls', filter: 'callee_id=eq.' + user.id }, handleCallChange)
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'unitary_calls', filter: 'caller_id=eq.' + user.id }, handleCallChange)
       .subscribe();
-    return () => { mounted = false; supabase.removeChannel(channel); };
+    return () => { mounted = false; navigator.serviceWorker?.removeEventListener('message', onServiceWorkerMessage); supabase.removeChannel(channel); };
   }, [user.id]);
+
+  const enableCallNotifications = async () => {
+    if (notificationsBusy) return;
+    setNotificationsBusy(true); setError(''); setNotice('');
+    try {
+      if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+        throw new Error('This browser does not support background call notifications. Try installing Unitary in Chrome.');
+      }
+      const { data: config, error: configError } = await supabase.functions.invoke('unitary-calls-supabase', { body: { action: 'push-config' } });
+      if (configError || config?.error) throw new Error(config?.error || configError.message);
+      if (!config?.publicKey) throw new Error('Background ringing needs VAPID push keys configured in Supabase Edge Function Secrets. The LiveKit call keys are separate.');
+      const permission = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+      if (permission !== 'granted') throw new Error('Allow notifications for Unitary in your browser settings to receive incoming call alerts.');
+      const registration = await navigator.serviceWorker.ready;
+      let subscription = await registration.pushManager.getSubscription();
+      if (!subscription) {
+        subscription = await registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: base64UrlToUint8Array(config.publicKey)
+        });
+      }
+      const { data, error: saveError } = await supabase.functions.invoke('unitary-calls-supabase', {
+        body: { action: 'subscribe', subscription: subscription.toJSON() }
+      });
+      if (saveError || data?.error) throw new Error(data?.error || saveError?.message || 'Could not save notification settings.');
+      setNotificationsEnabled(true);
+      setNotice('Call notifications enabled on this device.');
+    } catch (err) {
+      setError(err?.message || 'Could not enable call notifications.');
+    }
+    setNotificationsBusy(false);
+  };
 
   const startCall = async type => {
     if (!selectedId || callBusy || activeCall) return;
@@ -418,6 +465,7 @@ export default function DirectMessages({ user }) {
           <Avatar profile={selected}/>
           <div className="min-w-0"><p className="truncate text-sm font-semibold">{displayName(selected)}</p><p className="text-[11px] text-purple-100/45">Direct conversation</p></div>
           <div className="ml-auto flex items-center gap-2">
+            <button type="button" title="Enable incoming call notifications" aria-label="Enable call notifications" disabled={notificationsBusy} onClick={enableCallNotifications} className={'flex h-10 w-10 items-center justify-center rounded-full border border-white/10 hover:bg-white/10 disabled:opacity-40 '+(notificationsEnabled?'text-emerald-300':'')}><BellRing size={18}/></button>
             <button type="button" title="Voice call" aria-label="Start voice call" disabled={callBusy || !!activeCall} onClick={() => startCall('voice')} className="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 hover:bg-white/10 disabled:opacity-40"><Phone size={18}/></button>
             <button type="button" title="Video call" aria-label="Start video call" disabled={callBusy || !!activeCall} onClick={() => startCall('video')} className="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 hover:bg-white/10 disabled:opacity-40"><Video size={18}/></button>
           </div>
