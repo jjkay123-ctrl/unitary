@@ -140,7 +140,7 @@ export default function HomeFeed({ user }) {
       if(noteProfilesResult.error) throw noteProfilesResult.error;
       const noteProfileMap=new Map((noteProfilesResult.data||[]).map(p=>[p.id,p]));
       const noteMediaMap=new Map();
-      for(const m of noteMediaResult.data||[]){const list=noteMediaMap.get(m.note_id)||[];list.push({...m,url:publicUrl(NOTE_BUCKET,m.media_path)});noteMediaMap.set(m.note_id,list);}
+      for(const m of noteMediaResult.data||[]){const {data:signed,error:signedError}=await supabase.storage.from(NOTE_BUCKET).createSignedUrl(m.media_path,60*60);if(signedError) throw signedError;const list=noteMediaMap.get(m.note_id)||[];list.push({...m,url:signed.signedUrl});noteMediaMap.set(m.note_id,list);}
       setNotes((noteRows||[]).map(n=>({...n,profile:noteProfileMap.get(n.user_id),media:noteMediaMap.get(n.id)||[]})));
     } catch (e) {
       setError(e?.message || 'Could not load the home feed.');
