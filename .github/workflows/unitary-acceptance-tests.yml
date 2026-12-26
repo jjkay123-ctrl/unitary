@@ -39,6 +39,14 @@ jobs:
       - name: Test voice and video calls
         run: node tests/calls-test.mjs
         env:
+          UNITARY_AUTOTEST_A_EMAIL: ${{ secrets.UNITARY_AUTOTEST_A_EMAIL }}
+          UNITARY_AUTOTEST_A_PASSWORD: ${{ secrets.UNITARY_AUTOTEST_A_PASSWORD }}
+          UNITARY_AUTOTEST_B_EMAIL: ${{ secrets.UNITARY_AUTOTEST_B_EMAIL }}
+          UNITARY_AUTOTEST_B_PASSWORD: ${{ secrets.UNITARY_AUTOTEST_B_PASSWORD }}
       - name: Test posts, notes, stories and interactions
         run: node tests/social-feature-test.mjs
-        env: *test_accounts
+        env:
+          UNITARY_AUTOTEST_A_EMAIL: ${{ secrets.UNITARY_AUTOTEST_A_EMAIL }}
+          UNITARY_AUTOTEST_A_PASSWORD: ${{ secrets.UNITARY_AUTOTEST_A_PASSWORD }}
+          UNITARY_AUTOTEST_B_EMAIL: ${{ secrets.UNITARY_AUTOTEST_B_EMAIL }}
+          UNITARY_AUTOTEST_B_PASSWORD: ${{ secrets.UNITARY_AUTOTEST_B_PASSWORD }}
