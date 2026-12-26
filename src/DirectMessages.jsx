@@ -68,6 +68,11 @@ export default function DirectMessages({ user }) {
   const [activeCall, setActiveCall] = useState(null);
   const [incomingCall, setIncomingCall] = useState(null);
   const [callBusy, setCallBusy] = useState(false);
+  const [feedbackCall, setFeedbackCall] = useState(null);
+  const [feedbackRating, setFeedbackRating] = useState(0);
+  const [feedbackText, setFeedbackText] = useState('');
+  const [feedbackSending, setFeedbackSending] = useState(false);
+  const [feedbackDone, setFeedbackDone] = useState(false);
   const fileInput = useRef(null);
 
   const load = useCallback(async () => {
@@ -137,6 +142,12 @@ export default function DirectMessages({ user }) {
       if (['declined','ended'].includes(row.status)) {
         setIncomingCall(current => current?.id === row.id ? null : current);
         setActiveCall(current => current?.id === row.id ? null : current);
+        if (row.status === 'ended' && payload.old?.status === 'accepted') {
+          setFeedbackCall(row);
+          setFeedbackRating(0);
+          setFeedbackText('');
+          setFeedbackDone(false);
+        }
         setNotice(row.status === 'declined' ? 'Call declined' : 'Call ended');
       }
     };
@@ -184,13 +195,40 @@ export default function DirectMessages({ user }) {
 
   const endCall = async () => {
     if (!activeCall) return;
+    const endedCall = { ...activeCall, status: 'ended' };
     const callId = activeCall.id;
     setActiveCall(null);
-    const { error: endError } = await supabase.functions.invoke('unitary-calls-supabase', {
+    const { data, error: endError } = await supabase.functions.invoke('unitary-calls-supabase', {
       body: { action: 'end', callId }
     });
     if (endError) setError(endError.message || 'Could not end the call cleanly.');
-    else setNotice('Call ended');
+    else {
+      setFeedbackCall(data?.call || endedCall);
+      setFeedbackRating(0);
+      setFeedbackText('');
+      setFeedbackDone(false);
+      setNotice('Call ended');
+    }
+  };
+
+  const submitCallFeedback = async () => {
+    if (!feedbackCall?.id || feedbackRating < 1 || feedbackSending) return;
+    setFeedbackSending(true);
+    setError('');
+    const { error: feedbackError } = await supabase.from('unitary_call_feedback').insert({
+      call_id: feedbackCall.id,
+      reviewer_id: user.id,
+      rating: feedbackRating,
+      feedback: feedbackText.trim()
+    });
+    if (feedbackError) {
+      setError(feedbackError.code === '23505' ? 'Feedback for this call was already submitted.' : feedbackError.message || 'Could not submit feedback.');
+    } else {
+      setFeedbackDone(true);
+      setFeedbackCall(null);
+      setNotice('Thank you for rating your call.');
+    }
+    setFeedbackSending(false);
   };
 
   const contacts = useMemo(() => {
@@ -409,16 +447,16 @@ export default function DirectMessages({ user }) {
     </section>
     {error&&<p role="alert" className="col-span-full border-t border-rose-300/20 bg-rose-400/10 px-3 py-2 text-xs text-rose-100">{error}</p>}
     {notice&&<p role="status" className="col-span-full border-t border-emerald-300/20 px-3 py-2 text-xs text-emerald-100">{notice}</p>}
-    {activeCall?.status === 'ringing' && <div className="fixed inset-0 z-[94] flex items-center justify-center bg-black/80 p-4" role="dialog" aria-modal="true" aria-label="Calling">
-      <div className="w-full max-w-sm rounded-3xl border border-white/15 bg-[#10091f] p-6 text-center shadow-2xl">
+    {activeCall?.status === 'ringing' && <div className="fixed inset-0 z-[94] flex h-[100dvh] w-screen items-center justify-center overflow-hidden bg-gradient-to-b from-[#1c1035] via-[#090511] to-black p-6 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]" role="dialog" aria-modal="true" aria-label="Calling">
+      <div className="flex h-full w-full max-w-none flex-col items-center justify-center text-center">
         <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-violet-500/20">{activeCall.call_type === 'video' ? <Video size={28}/> : <Phone size={28}/>}</div>
         <p className="text-lg font-semibold">Calling {profiles.find(p => p.id === activeCall.callee_id)?.display_name || profiles.find(p => p.id === activeCall.callee_id)?.username || 'Unitary member'}</p>
         <p className="mt-1 text-sm text-purple-100/60">Waiting for them to answer…</p>
         <button type="button" disabled={callBusy} onClick={endCall} className="mx-auto mt-6 flex h-12 w-12 items-center justify-center rounded-full bg-rose-600 text-white disabled:opacity-50" aria-label="Cancel call"><PhoneOff/></button>
       </div>
     </div>}
-    {incomingCall && !activeCall && <div className="fixed inset-0 z-[95] flex items-center justify-center bg-black/80 p-4" role="dialog" aria-modal="true" aria-label="Incoming call">
-      <div className="w-full max-w-sm rounded-3xl border border-white/15 bg-[#10091f] p-6 text-center shadow-2xl">
+    {incomingCall && !activeCall && <div className="fixed inset-0 z-[95] flex h-[100dvh] w-screen items-center justify-center overflow-hidden bg-gradient-to-b from-[#1c1035] via-[#090511] to-black p-6 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]" role="dialog" aria-modal="true" aria-label="Incoming call">
+      <div className="flex h-full w-full max-w-none flex-col items-center justify-center text-center">
         <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-violet-500/20">{incomingCall.call_type === 'video' ? <Video size={28}/> : <Phone size={28}/>}</div>
         <p className="text-lg font-semibold">{profiles.find(p => p.id === incomingCall.caller_id)?.display_name || profiles.find(p => p.id === incomingCall.caller_id)?.username || 'Unitary member'}</p>
         <p className="mt-1 text-sm text-purple-100/60">Incoming {incomingCall.call_type} call</p>
@@ -429,6 +467,22 @@ export default function DirectMessages({ user }) {
       </div>
     </div>}
     {activeCall?.status === 'accepted' && <CallOverlay call={activeCall} peer={profiles.find(p => p.id === (activeCall.caller_id === user.id ? activeCall.callee_id : activeCall.caller_id))} onEnd={endCall}/>}
+    {feedbackCall && <div className="fixed inset-0 z-[110] flex h-[100dvh] w-screen items-center justify-center bg-black/85 p-5 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]" role="dialog" aria-modal="true" aria-label="Rate your call">
+      <div className="w-full max-w-md rounded-3xl border border-white/15 bg-[#10091f] p-6 text-center shadow-2xl">
+        <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-violet-500/20"><Phone size={25}/></div>
+        <h3 className="text-xl font-semibold">How was your call?</h3>
+        <p className="mt-2 text-sm text-purple-100/60">Your rating helps us improve Unitary calling.</p>
+        <div className="mt-5 flex justify-center gap-2" role="group" aria-label="Call rating">
+          {[1,2,3,4,5].map(value=><button key={value} type="button" onClick={()=>setFeedbackRating(value)} aria-label={value+' star'+(value===1?'':'s')} aria-pressed={feedbackRating===value} className={'rounded-xl px-2 py-2 text-3xl transition '+(feedbackRating>=value?'text-amber-300':'text-white/25')}>★</button>)}
+        </div>
+        <p className="mt-1 text-xs text-purple-100/50">{feedbackRating ? ['','Poor','Fair','Good','Very good','Excellent'][feedbackRating] : 'Tap to rate from 1 to 5'}</p>
+        <textarea value={feedbackText} onChange={event=>setFeedbackText(event.target.value)} maxLength={500} rows={3} placeholder="Optional feedback about call quality…" className="mt-5 w-full resize-none rounded-xl border border-white/10 bg-black/25 p-3 text-sm outline-none placeholder:text-purple-100/40"/>
+        <div className="mt-4 flex gap-3">
+          <button type="button" disabled={feedbackSending} onClick={()=>setFeedbackCall(null)} className="flex-1 rounded-xl border border-white/15 px-4 py-3 text-sm">Skip</button>
+          <button type="button" disabled={!feedbackRating||feedbackSending} onClick={submitCallFeedback} className="flex-1 rounded-xl bg-violet-600 px-4 py-3 text-sm font-semibold disabled:opacity-40">{feedbackSending?'Sending…':'Send rating'}</button>
+        </div>
+      </div>
+    </div>}
     {gifOpen&&<div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/80 p-3" role="dialog" aria-modal="true" aria-label="Search GIFs"><div className="flex max-h-[85vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#10091f] shadow-2xl">
       <div className="flex items-center justify-between border-b border-white/10 p-3"><h3 className="font-semibold">Share a GIF</h3><button onClick={()=>setGifOpen(false)} aria-label="Close GIF search" className="rounded-lg p-2 hover:bg-white/10"><X size={18}/></button></div>
       <form onSubmit={event=>{event.preventDefault();loadGifs('search',gifQuery);}} className="flex gap-2 p-3"><input value={gifQuery} onChange={event=>setGifQuery(event.target.value)} placeholder="Search GIFs…" className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/25 px-3 py-2 text-sm outline-none"/><button disabled={!gifQuery.trim()||gifLoading} className="rounded-xl bg-violet-600 px-4 text-sm font-semibold disabled:opacity-40">Search</button></form>
