@@ -101,7 +101,8 @@ try {
   await cardB.getByText(/Automated test reply/).waitFor({ timeout: 15000 });
   check('Comment replies publish and appear beneath their parent', true);
 
-  await pageA.getByRole('button', { name: 'Add note', exact: true }).click();
+  await pageA.getByRole('button', { name: 'Messages', exact: true }).click();
+  await pageA.getByRole('button', { name: 'Your note +', exact: true }).click();
   await pageA.getByPlaceholder('Share a quick thought…').fill('UNITARY AUTOMATED NOTE ' + new Date().toISOString());
   const noteDialog=pageA.locator('div.fixed.inset-0').last();
   await noteDialog.locator('input[type="file"]').setInputFiles({name:'unitary-test-note.wav',mimeType:'audio/wav',buffer:audio});
@@ -109,6 +110,7 @@ try {
   await pageA.getByText(/UNITARY AUTOMATED NOTE/).first().waitFor({ timeout: 20000 });
   await pageB.reload({waitUntil:'domcontentloaded'});
   await pageB.getByRole('heading', { name: 'Welcome to Unitary' }).waitFor({ timeout: 30000 });
+  await pageB.getByRole('button', { name: 'Messages', exact: true }).click();
   await pageB.getByText(/UNITARY AUTOMATED NOTE/).first().waitFor({ timeout: 20000 });
   check('Audio note publishes and is visible to the second account', true);
 
