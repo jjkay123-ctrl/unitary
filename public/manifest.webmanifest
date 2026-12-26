@@ -1,0 +1,13 @@
+{
+  "id": "/",
+  "name": "Unitary",
+  "short_name": "Unitary",
+  "description": "Connect · Share · Belong",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#090511",
+  "theme_color": "#090511",
+  "categories": ["social", "communication"]
+}
