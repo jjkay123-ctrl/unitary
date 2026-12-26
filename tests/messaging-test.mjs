@@ -37,19 +37,19 @@ try {
   const first = 'UNITARY DM A TO B ' + new Date().toISOString();
   await pageA.getByPlaceholder('Write a message…').fill(first);
   await pageA.getByRole('button', { name: 'Send message' }).click();
-  await pageA.getByText(first, { exact: true }).waitFor({ timeout: 15000 });
-  await pageB.getByText(first, { exact: true }).waitFor({ timeout: 20000 });
+  await pageA.locator('p.whitespace-pre-wrap').filter({ hasText: first }).first().waitFor({ timeout: 15000 });
+  await pageB.locator('p.whitespace-pre-wrap').filter({ hasText: first }).first().waitFor({ timeout: 20000 });
   console.log('PASS: Account A sends a message and Account B receives it live.');
 
   const reply = 'UNITARY DM B TO A ' + new Date().toISOString();
   await pageB.getByPlaceholder('Write a message…').fill(reply);
   await pageB.getByRole('button', { name: 'Send message' }).click();
-  await pageB.getByText(reply, { exact: true }).waitFor({ timeout: 15000 });
-  await pageA.getByText(reply, { exact: true }).waitFor({ timeout: 20000 });
+  await pageB.locator('p.whitespace-pre-wrap').filter({ hasText: reply }).first().waitFor({ timeout: 15000 });
+  await pageA.locator('p.whitespace-pre-wrap').filter({ hasText: reply }).first().waitFor({ timeout: 20000 });
   console.log('PASS: Account B replies and Account A receives it live.');
 
-  const sentState = await pageA.getByText(first, { exact: true }).count();
-  const receivedState = await pageB.getByText(reply, { exact: true }).count();
+  const sentState = await pageA.locator('p.whitespace-pre-wrap').filter({ hasText: first }).first().count();
+  const receivedState = await pageB.locator('p.whitespace-pre-wrap').filter({ hasText: reply }).first().count();
   if (!sentState || !receivedState) throw new Error('Messages were not retained in both conversation views.');
   if (errors.length) throw new Error('Browser errors: ' + errors.slice(0, 8).join(' | '));
   console.log('PASS: Both accounts retain the conversation and no browser errors were recorded.');
