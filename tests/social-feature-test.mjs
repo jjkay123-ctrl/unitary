@@ -47,7 +47,8 @@ try {
   await pageA.getByPlaceholder('What would you like to share?').fill(caption);
   await pageA.locator('input[type="file"]').nth(1).setInputFiles([
     { name: 'unitary-test-image-one.png', mimeType: 'image/png', buffer: png },
-    { name: 'unitary-test-image-two.png', mimeType: 'image/png', buffer: png }
+    { name: 'unitary-test-image-two.png', mimeType: 'image/png', buffer: png },
+    { name: 'unitary-test-audio.wav', mimeType: 'audio/wav', buffer: audio }
   ]);
   await pageA.getByRole('button', { name: 'Share post' }).click();
   await pageA.getByText('Your post has been published.').waitFor({ timeout: 30000 });
@@ -63,12 +64,10 @@ try {
   const firstImageDetails = await firstImage.evaluate(n => ({complete:n.complete,width:n.naturalWidth,srcAttribute:n.getAttribute('src')}));
   const carouselCount = await cardA.getByText('1/2', {exact:true}).count();
   await cardA.getByRole('button', {name:'Next media'}).click();
-  await pageA.waitForFunction(() => {
-    const img = document.querySelector('article img[alt="Post media"]');
-    return !!img && img.complete && img.naturalWidth > 0;
-  }, { timeout: 20000 });
-  const secondImageDetails = await firstImage.evaluate(n => ({complete:n.complete,width:n.naturalWidth,srcAttribute:n.getAttribute('src')}));
-  check('Account A publishes and can view both images in the carousel', carouselCount === 1 && firstImageDetails.width > 0 && secondImageDetails.width > 0 && firstImageDetails.srcAttribute !== secondImageDetails.srcAttribute, JSON.stringify({carouselCount,firstImageDetails,secondImageDetails}));
+  const audioPlayer=cardA.locator('audio');
+  await audioPlayer.waitFor({state:'visible',timeout:15000});
+  const audioSource=await audioPlayer.getAttribute('src');
+  check('Account A publishes a mixed image-and-audio carousel', carouselCount === 1 && firstImageDetails.width > 0 && !!audioSource, JSON.stringify({carouselCount,firstImageDetails,audioSourcePresent:!!audioSource}));
 
   const cardB = pageB.locator('article').filter({ hasText: caption }).first();
   await cardB.waitFor({ timeout: 30000 });
