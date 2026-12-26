@@ -47,6 +47,9 @@ export default function HomeFeed({ user, view = 'home' }) {
   const [loading, setLoading] = useState(true);
   const [composerOpen, setComposerOpen] = useState(false);
   const [storyBusy, setStoryBusy] = useState(false);
+  const [storyComposerOpen, setStoryComposerOpen] = useState(false);
+  const [storyCaption, setStoryCaption] = useState('');
+  const [storyFile, setStoryFile] = useState(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [storyViewer, setStoryViewer] = useState(null);
@@ -330,24 +333,45 @@ export default function HomeFeed({ user, view = 'home' }) {
     setPosts(old=>old.map(p=>p.id===post.id?{...p,comments:[...p.comments,{...data,profile}]}:p));
   };
 
-  const createStory = async file => {
-    if(!file) return;
-    if(file.size>MAX_FILE_BYTES){setError('Choose a story file smaller than 25 MB.');return;}
+  const createStory = async (file, caption = '') => {
+    const text = caption.trim();
+    if(!file && !text){setError('Write a status or choose a photo or video.');return;}
+    if(file && file.size>MAX_FILE_BYTES){setError('Choose a story file smaller than 25 MB.');return;}
+    if(file && !/^image\\//.test(file.type) && !/^video\\//.test(file.type)){setError('Stories support photos and videos.');return;}
     setStoryBusy(true);setError('');setNotice('');
-    const extension=(file.name.split('.').pop()||'bin').replace(/[^a-zA-Z0-9]/g,'').toLowerCase();
-    const path=user.id+'/story-'+crypto.randomUUID()+'.'+extension;
+    let path=null;
     try{
-      const {error:uploadError}=await supabase.storage.from(STORY_BUCKET).upload(path,file,{contentType:file.type||'application/octet-stream'});
-      if(uploadError) throw uploadError;
+      if(file){
+        const extension=(file.name.split('.').pop()||'bin').replace(/[^a-zA-Z0-9]/g,'').toLowerCase();
+        path=user.id+'/story-'+crypto.randomUUID()+'.'+extension;
+        const {error:uploadError}=await supabase.storage.from(STORY_BUCKET).upload(path,file,{contentType:file.type||'application/octet-stream'});
+        if(uploadError) throw uploadError;
+      }
       const {error:storyError}=await supabase.from('stories').insert({
-        user_id:user.id,caption:'',media_path:path,media_type:mediaKind(file),
+        user_id:user.id,caption:text,media_path:path,media_type:file?mediaKind(file):'text',
         expires_at:new Date(Date.now()+24*60*60*1000).toISOString(),status:'PUBLISHED',published_at:new Date().toISOString()
       });
-      if(storyError){await supabase.storage.from(STORY_BUCKET).remove([path]);throw storyError;}
-      setNotice('Your story is live for 24 hours.');
+      if(storyError){if(path) await supabase.storage.from(STORY_BUCKET).remove([path]);throw storyError;}
+      setStoryCaption('');setStoryFile(null);setStoryComposerOpen(false);
+      setNotice('Your status is live for 24 hours.');
       await loadFeed();
     }catch(e){setError(e?.message||'Could not publish story.');}
     finally{setStoryBusy(false);if(storyInput.current)storyInput.current.value='';}
+  };
+
+  const deleteStory = async story => {
+    if(story.user_id!==user.id) return;
+    if(!window.confirm('Delete this status?')) return;
+    const {error:deleteError}=await supabase.from('stories').delete().eq('id',story.id).eq('user_id',user.id);
+    if(deleteError){setError(deleteError.message);return;}
+    if(story.media_path) await supabase.storage.from(STORY_BUCKET).remove([story.media_path]);
+    setStories(old=>old.filter(item=>item.id!==story.id));
+    setStoryViewer(current=>{
+      if(!current) return null;
+      const items=current.items.filter(item=>item.id!==story.id);
+      return items.length?{...current,items,index:Math.min(current.index,items.length-1)}:null;
+    });
+    setNotice('Status deleted.');
   };
 
   const storyGroups=useMemo(()=>{
@@ -369,8 +393,8 @@ export default function HomeFeed({ user, view = 'home' }) {
     <section className="rounded-3xl border border-white/10 bg-[#10091f]/75 p-4 backdrop-blur-xl">
       <div className="mb-3 flex items-center justify-between"><h2 className="font-semibold">Stories</h2><span className="text-xs text-purple-200/50">Disappear after 24 hours</span></div>
       <div className="flex gap-4 overflow-x-auto pb-1">
-        <button onClick={()=>storyInput.current?.click()} disabled={storyBusy} className="flex w-[68px] shrink-0 flex-col items-center gap-2 text-xs text-purple-100/80">
-          <span className="relative"><Avatar profile={profile} fallback={user.email} size="h-14 w-14"/><span className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full border-2 border-[#10091f] bg-violet-600"><Plus size={15}/></span></span>
+        <button onClick={()=>setStoryComposerOpen(true)} disabled={storyBusy} className="flex w-[68px] shrink-0 flex-col items-center gap-2 text-xs text-purple-100/80">
+          <span className="relative rounded-full bg-gradient-to-tr from-fuchsia-500 via-violet-500 to-amber-300 p-[2px]"><Avatar profile={profile} fallback={user.email} size="h-[52px] w-[52px]"/><span className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full border-2 border-[#10091f] bg-violet-600"><Plus size={15}/></span></span>
           <span>Your story</span>
         </button>
         {storyGroups.map(group=><button key={group.userId} onClick={()=>setStoryViewer({items:group.items,index:0})} className="flex w-[68px] shrink-0 flex-col items-center gap-2 text-xs text-purple-100/80">
@@ -379,7 +403,7 @@ export default function HomeFeed({ user, view = 'home' }) {
         </button>)}
         {!storyGroups.length&&<p className="self-center text-xs text-purple-100/45">Stories from your community will appear here.</p>}
       </div>
-      <input ref={storyInput} type="file" accept="image/*,video/*,audio/*" className="hidden" onChange={e=>createStory(e.target.files?.[0])}/>
+      <input ref={storyInput} type="file" accept="image/*,video/*" className="hidden" onChange={e=>{setStoryFile(e.target.files?.[0]||null);setStoryComposerOpen(true);}}/>
     </section>
     </>}
     {view === 'messages' && <section className="space-y-4">
@@ -402,7 +426,8 @@ export default function HomeFeed({ user, view = 'home' }) {
     </>}
     {composerOpen&&<PostComposer onClose={()=>setComposerOpen(false)} onPublish={createPost}/>}
     {noteOpen&&<div className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-3 sm:items-center"><div className="w-full max-w-md rounded-3xl border border-white/10 bg-[#10091f] p-5"><div className="mb-3 flex items-center justify-between"><h2 className="font-semibold">Create a note</h2><button onClick={()=>setNoteOpen(false)} aria-label="Close note"><X/></button></div><textarea value={noteText} onChange={e=>setNoteText(e.target.value)} maxLength={500} rows={3} placeholder="Share a quick thought…" className="w-full rounded-xl border border-white/10 bg-black/20 p-3 text-sm outline-none"/><label className="mt-3 block text-xs text-purple-100/70">Optional photo, video or audio<input type="file" accept="image/*,video/*,audio/*" onChange={e=>setNoteFile(e.target.files?.[0]||null)} className="mt-2 block w-full text-xs"/></label>{noteFile&&<p className="mt-2 text-xs text-purple-100/60">{noteFile.name}</p>}<button disabled={noteBusy} onClick={createNote} className="mt-4 w-full rounded-xl bg-violet-600 px-4 py-3 text-sm font-semibold disabled:opacity-50">{noteBusy?'Publishing…':'Publish note'}</button></div></div>}
-    {storyViewer&&<StoryViewer data={storyViewer} onChange={setStoryViewer} onClose={()=>setStoryViewer(null)}/>}
+    {storyComposerOpen&&<div className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-3 sm:items-center"><div className="w-full max-w-md rounded-3xl border border-white/10 bg-[#10091f] p-5"><div className="mb-3 flex items-center justify-between"><h2 className="font-semibold">Create a status</h2><button onClick={()=>{setStoryComposerOpen(false);setStoryFile(null);if(storyInput.current)storyInput.current.value='';}} aria-label="Close status composer"><X/></button></div><textarea value={storyCaption} onChange={e=>setStoryCaption(e.target.value)} maxLength={700} rows={4} placeholder="Share a text status…" className="w-full rounded-xl border border-white/10 bg-black/20 p-3 text-sm outline-none"/><label className="mt-3 block text-xs text-purple-100/70">Optional photo or video<input type="file" accept="image/*,video/*" onChange={e=>setStoryFile(e.target.files?.[0]||null)} className="mt-2 block w-full text-xs"/></label>{storyFile&&<p className="mt-2 text-xs text-purple-100/60">{storyFile.name}</p>}<button disabled={storyBusy||(!storyCaption.trim()&&!storyFile)} onClick={()=>createStory(storyFile,storyCaption)} className="mt-4 w-full rounded-xl bg-violet-600 px-4 py-3 text-sm font-semibold disabled:opacity-50">{storyBusy?'Sharing…':'Share status'}</button><p className="mt-2 text-center text-[11px] text-purple-100/45">Statuses disappear after 24 hours.</p></div></div>}
+    {storyViewer&&<StoryViewer data={storyViewer} onChange={setStoryViewer} onClose={()=>setStoryViewer(null)} onDelete={deleteStory} currentUserId={user.id}/>}nChange={setStoryViewer} onClose={()=>setStoryViewer(null)}/>}
   </div>;
 }
 
@@ -461,17 +486,18 @@ function PostCard({post,user,onLike,onDislike,onSave,onDelete,commentOpen,setCom
   </article>;
 }
 
-function StoryViewer({data,onChange,onClose}){
+function StoryViewer({data,onChange,onClose,onDelete,currentUserId}){
   const story=data.items[data.index];
-  useEffect(()=>{if(story?.media_type==='audio'||story?.media_type==='video')return undefined;const timer=setTimeout(()=>{if(data.index<data.items.length-1)onChange({...data,index:data.index+1});else onClose();},7000);return()=>clearTimeout(timer);},[data,onChange,onClose,story?.media_type]);
+  useEffect(()=>{if(story?.media_type==='video')return undefined;const timer=setTimeout(()=>{if(data.index<data.items.length-1)onChange({...data,index:data.index+1});else onClose();},7000);return()=>clearTimeout(timer);},[data,onChange,onClose,story?.media_type]);
   if(!story)return null;
-  return <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black p-3">
-    <div className="relative flex h-[88dvh] w-full max-w-md items-center justify-center overflow-hidden rounded-2xl bg-[#120a24]">
-      <div className="absolute left-3 right-3 top-3 z-10 flex gap-1">{data.items.map((_,i)=><span key={i} className="h-1 flex-1 rounded-full bg-white/30"><span className={'block h-full rounded-full '+(i<=data.index?'bg-white':'bg-transparent')}/></span>)}</div>
-      <div className="absolute left-3 top-7 z-10 flex items-center gap-2"><Avatar profile={story.profile} size="h-8 w-8"/><span className="text-sm font-semibold">{story.profile?.username?'@'+story.profile.username:'Member'}</span></div>
-      <button onClick={onClose} className="absolute right-3 top-7 z-10 rounded-full bg-black/40 p-2" aria-label="Close story"><X/></button>
-      {story.media_type==='video'?<video src={story.url} autoPlay playsInline controls className="max-h-full w-full object-contain" onEnded={()=>data.index<data.items.length-1?onChange({...data,index:data.index+1}):onClose()}/>:story.media_type==='audio'?<div className="relative z-20 w-full px-6 text-center"><Volume2 className="mx-auto mb-4" size={42}/><p className="mb-4 text-sm">Audio story</p><audio src={story.url} autoPlay controls className="relative z-20 w-full" onEnded={()=>data.index<data.items.length-1?onChange({...data,index:data.index+1}):onClose()}/></div>:<img src={story.url} alt="Story" className="max-h-full w-full object-contain"/>}
-      <button onClick={()=>data.index>0?onChange({...data,index:data.index-1}):onClose()} className="absolute inset-y-0 left-0 w-1/3" aria-label="Previous story"/><button onClick={()=>data.index<data.items.length-1?onChange({...data,index:data.index+1}):onClose()} className="absolute inset-y-0 right-0 w-1/3" aria-label="Next story"/>
+  return <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black">
+    <div className="relative flex h-[100dvh] w-full max-w-md items-center justify-center overflow-hidden bg-[#120a24] sm:h-[92dvh] sm:rounded-2xl">
+      <div className="absolute left-3 right-3 top-3 z-20 flex gap-1">{data.items.map((_,i)=><span key={i} className="h-1 flex-1 rounded-full bg-white/30"><span className={'block h-full rounded-full '+(i<=data.index?'bg-white':'bg-transparent')}/></span>)}</div>
+      <div className="absolute left-3 top-7 z-20 flex items-center gap-2"><Avatar profile={story.profile} size="h-9 w-9"/><span className="text-sm font-semibold">{story.profile?.username?'@'+story.profile.username:'Member'}</span><span className="text-xs text-white/60">{timeAgo(story.created_at)}</span></div>
+      <button onClick={onClose} className="absolute right-3 top-7 z-30 rounded-full bg-black/40 p-2" aria-label="Close story"><X/></button>
+      {story.user_id===currentUserId&&<button onClick={()=>onDelete(story)} className="absolute right-14 top-7 z-30 rounded-full bg-black/40 p-2" aria-label="Delete your status"><Trash2 size={19}/></button>}
+      {story.media_type==='video'?<video src={story.url} autoPlay playsInline controls className="max-h-full w-full object-contain" onEnded={()=>data.index<data.items.length-1?onChange({...data,index:data.index+1}):onClose()}/>:story.media_type==='text'?<div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-violet-800 via-purple-700 to-fuchsia-700 px-10 py-24 text-center"><p className="whitespace-pre-wrap break-words text-2xl font-semibold leading-relaxed">{story.caption}</p></div>:<><img src={story.url} alt="Story" className="max-h-full w-full object-contain"/>{story.caption&&<p className="absolute bottom-16 left-5 right-5 z-10 rounded-xl bg-black/45 px-4 py-3 text-center text-sm">{story.caption}</p>}</>}
+      <button onClick={()=>data.index>0?onChange({...data,index:data.index-1}):onClose()} className="absolute inset-y-16 left-0 z-10 w-1/3" aria-label="Previous status"/><button onClick={()=>data.index<data.items.length-1?onChange({...data,index:data.index+1}):onClose()} className="absolute inset-y-16 right-0 z-10 w-1/3" aria-label="Next status"/>
     </div>
   </div>;
 }
