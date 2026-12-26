@@ -46,7 +46,8 @@ try {
   await pageA.getByText('Your post has been published.').waitFor({ timeout: 30000 });
   const cardA = pageA.locator('article').filter({ hasText: caption }).first();
   await cardA.waitFor({ timeout: 30000 });
-  const imageDetails = await cardA.locator('img').evaluateAll(nodes => nodes.map(n => ({alt:n.alt,complete:n.complete,width:n.naturalWidth,src:n.currentSrc.slice(0,100)})));\n  check('Account A publishes a two-image post', imageDetails.filter(x => x.alt === 'Post media').length === 2, JSON.stringify(imageDetails));
+  const imageDetails = await cardA.locator('img').evaluateAll(nodes => nodes.map(n => ({alt:n.alt,complete:n.complete,width:n.naturalWidth,src:n.currentSrc.slice(0,100)})));
+  check('Account A publishes a two-image post', imageDetails.filter(x => x.alt === 'Post media').length === 2, JSON.stringify(imageDetails));
 
   const cardB = pageB.locator('article').filter({ hasText: caption }).first();
   await cardB.waitFor({ timeout: 30000 });
