@@ -56,7 +56,7 @@ try {
   await cardB.getByRole('button', { name: 'Unlike post', exact: true }).waitFor({ timeout: 15000 });
   await cardB.getByRole('button', { name: 'Dislike post', exact: true }).click();
   await cardB.getByRole('button', { name: 'Remove dislike', exact: true }).waitFor({ timeout: 15000 });
-  await cardB.getByPlaceholder('Write a comment…').fill('Automated test comment — ' + new Date().toISOString());
+  await cardB.locator('button').nth(2).click();\n  await cardB.getByPlaceholder('Write a comment…').fill('Automated test comment — ' + new Date().toISOString());
   await cardB.getByRole('button', { name: 'Send comment' }).click();
   await cardB.getByText(/Automated test comment/).waitFor({ timeout: 15000 });
   await cardB.getByRole('button', { name: 'Save post', exact: true }).click();
