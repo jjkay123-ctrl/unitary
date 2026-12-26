@@ -1,3 +1,4 @@
+// Verifies two-way direct messaging and live delivery between the dedicated test accounts.
 import { chromium } from 'playwright';
 
 const BASE_URL = 'https://unitary.runs-at.dev/';
