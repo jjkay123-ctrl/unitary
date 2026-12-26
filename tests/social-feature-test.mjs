@@ -38,7 +38,7 @@ try {
   const caption = 'UNITARY AUTOMATED TEST ' + new Date().toISOString();
   await pageA.getByRole('button', { name: 'Create', exact: true }).click();
   await pageA.getByPlaceholder('What would you like to share?').fill(caption);
-  await pageA.locator('input[type="file"]').setInputFiles([
+  await pageA.locator('input[type="file"]').nth(1).setInputFiles([
     { name: 'unitary-test-image-one.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(svg('CONNECT', '#6d28d9')) },
     { name: 'unitary-test-image-two.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(svg('SHARE', '#db2777')) }
   ]);
