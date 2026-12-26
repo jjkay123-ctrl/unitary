@@ -1,0 +1,39 @@
+name: Unitary direct messaging test
+
+on:
+  workflow_run:
+    workflows: ["Deploy to GitHub Pages"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  messaging-test:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out deployed source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install browser test dependencies
+        run: |
+          npm install
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Test direct messages between two dedicated accounts
+        run: node tests/messaging-test.mjs
+        env:
+          UNItARY_AUTOTEST_A_EMAIL: ${{ secrets.UNItARY_AUTOTEST_A_EMAIL }}
+          UNITARY_AUTOTEST_A_EMAIL: ${{ secrets.UNITARY_AUTOTEST_A_EMAIL }}
+          UNITARY_AUTOTEST_A_PASSWORD: ${{ secrets.UNITARY_AUTOTEST_A_PASSWORD }}
+          UNITARY_AUTOTEST_B_EMAIL: ${{ secrets.UNITARY_AUTOTEST_B_EMAIL }}
+          UNITARY_AUTOTEST_B_PASSWORD: ${{ secrets.UNITARY_AUTOTEST_B_PASSWORD }}
