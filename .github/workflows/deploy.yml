@@ -23,6 +23,8 @@ jobs:
         with:
           node-version: 20
       - run: npm install
+      - name: Stage cosmic background as a locally hosted site asset
+        run: cp unitary-cosmic-background.png public/unitary-cosmic-background.png
       - run: npm run build
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
