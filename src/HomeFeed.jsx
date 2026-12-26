@@ -50,6 +50,7 @@ export default function HomeFeed({ user, view = 'home' }) {
   const [storyComposerOpen, setStoryComposerOpen] = useState(false);
   const [storyCaption, setStoryCaption] = useState('');
   const [storyFile, setStoryFile] = useState(null);
+  const [storyViewCounts, setStoryViewCounts] = useState({});
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [storyViewer, setStoryViewer] = useState(null);
@@ -374,6 +375,23 @@ export default function HomeFeed({ user, view = 'home' }) {
     setNotice('Status deleted.');
   };
 
+  const openStoryGroup = async group => {
+    setStoryViewer({items:group.items,index:0});
+    const ids=group.items.map(item=>item.id);
+    if(group.userId===user.id){
+      const {data,error:viewError}=await supabase.from('story_views').select('story_id,viewer_id').in('story_id',ids);
+      if(!viewError){
+        const counts={};
+        for(const view of data||[]) counts[view.story_id]=(counts[view.story_id]||0)+1;
+        setStoryViewCounts(counts);
+      }
+    }else{
+      const rows=ids.map(story_id=>({story_id,viewer_id:user.id}));
+      const {error:viewError}=await supabase.from('story_views').upsert(rows,{onConflict:'story_id,viewer_id',ignoreDuplicates:true});
+      if(viewError) console.warn('Could not record story view:',viewError.message);
+    }
+  };
+
   const storyGroups=useMemo(()=>{
     const map=new Map();
     for(const story of stories){const group=map.get(story.user_id)||[];group.push(story);map.set(story.user_id,group);}
@@ -397,7 +415,7 @@ export default function HomeFeed({ user, view = 'home' }) {
           <span className="relative rounded-full bg-gradient-to-tr from-fuchsia-500 via-violet-500 to-amber-300 p-[2px]"><Avatar profile={profile} fallback={user.email} size="h-[52px] w-[52px]"/><span className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full border-2 border-[#10091f] bg-violet-600"><Plus size={15}/></span></span>
           <span>Your story</span>
         </button>
-        {storyGroups.map(group=><button key={group.userId} onClick={()=>setStoryViewer({items:group.items,index:0})} className="flex w-[68px] shrink-0 flex-col items-center gap-2 text-xs text-purple-100/80">
+        {storyGroups.map(group=><button key={group.userId} onClick={()=>openStoryGroup(group)} className="flex w-[68px] shrink-0 flex-col items-center gap-2 text-xs text-purple-100/80">
           <span className="rounded-full bg-gradient-to-tr from-fuchsia-500 via-violet-500 to-amber-300 p-[2px]"><Avatar profile={group.profile} size="h-[52px] w-[52px]"/></span>
           <span className="w-full truncate">{group.profile?.username?'@'+group.profile.username:'Member'}</span>
         </button>)}
@@ -427,7 +445,7 @@ export default function HomeFeed({ user, view = 'home' }) {
     {composerOpen&&<PostComposer onClose={()=>setComposerOpen(false)} onPublish={createPost}/>}
     {noteOpen&&<div className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-3 sm:items-center"><div className="w-full max-w-md rounded-3xl border border-white/10 bg-[#10091f] p-5"><div className="mb-3 flex items-center justify-between"><h2 className="font-semibold">Create a note</h2><button onClick={()=>setNoteOpen(false)} aria-label="Close note"><X/></button></div><textarea value={noteText} onChange={e=>setNoteText(e.target.value)} maxLength={500} rows={3} placeholder="Share a quick thought…" className="w-full rounded-xl border border-white/10 bg-black/20 p-3 text-sm outline-none"/><label className="mt-3 block text-xs text-purple-100/70">Optional photo, video or audio<input type="file" accept="image/*,video/*,audio/*" onChange={e=>setNoteFile(e.target.files?.[0]||null)} className="mt-2 block w-full text-xs"/></label>{noteFile&&<p className="mt-2 text-xs text-purple-100/60">{noteFile.name}</p>}<button disabled={noteBusy} onClick={createNote} className="mt-4 w-full rounded-xl bg-violet-600 px-4 py-3 text-sm font-semibold disabled:opacity-50">{noteBusy?'Publishing…':'Publish note'}</button></div></div>}
     {storyComposerOpen&&<div className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-3 sm:items-center"><div className="w-full max-w-md rounded-3xl border border-white/10 bg-[#10091f] p-5"><div className="mb-3 flex items-center justify-between"><h2 className="font-semibold">Create a status</h2><button onClick={()=>{setStoryComposerOpen(false);setStoryFile(null);if(storyInput.current)storyInput.current.value='';}} aria-label="Close status composer"><X/></button></div><textarea value={storyCaption} onChange={e=>setStoryCaption(e.target.value)} maxLength={700} rows={4} placeholder="Share a text status…" className="w-full rounded-xl border border-white/10 bg-black/20 p-3 text-sm outline-none"/><label className="mt-3 block text-xs text-purple-100/70">Optional photo or video<input type="file" accept="image/*,video/*" onChange={e=>setStoryFile(e.target.files?.[0]||null)} className="mt-2 block w-full text-xs"/></label>{storyFile&&<p className="mt-2 text-xs text-purple-100/60">{storyFile.name}</p>}<button disabled={storyBusy||(!storyCaption.trim()&&!storyFile)} onClick={()=>createStory(storyFile,storyCaption)} className="mt-4 w-full rounded-xl bg-violet-600 px-4 py-3 text-sm font-semibold disabled:opacity-50">{storyBusy?'Sharing…':'Share status'}</button><p className="mt-2 text-center text-[11px] text-purple-100/45">Statuses disappear after 24 hours.</p></div></div>}
-    {storyViewer&&<StoryViewer data={storyViewer} onChange={setStoryViewer} onClose={()=>setStoryViewer(null)} onDelete={deleteStory} currentUserId={user.id}/>}
+    {storyViewer&&<StoryViewer data={storyViewer} onChange={setStoryViewer} onClose={()=>setStoryViewer(null)} onDelete={deleteStory} currentUserId={user.id} viewCounts={storyViewCounts}/>}
   </div>;
 }
 
@@ -486,7 +504,7 @@ function PostCard({post,user,onLike,onDislike,onSave,onDelete,commentOpen,setCom
   </article>;
 }
 
-function StoryViewer({data,onChange,onClose,onDelete,currentUserId}){
+function StoryViewer({data,onChange,onClose,onDelete,currentUserId,viewCounts}){
   const story=data.items[data.index];
   useEffect(()=>{if(story?.media_type==='video')return undefined;const timer=setTimeout(()=>{if(data.index<data.items.length-1)onChange({...data,index:data.index+1});else onClose();},7000);return()=>clearTimeout(timer);},[data,onChange,onClose,story?.media_type]);
   if(!story)return null;
@@ -497,6 +515,7 @@ function StoryViewer({data,onChange,onClose,onDelete,currentUserId}){
       <button onClick={onClose} className="absolute right-3 top-7 z-30 rounded-full bg-black/40 p-2" aria-label="Close story"><X/></button>
       {story.user_id===currentUserId&&<button onClick={()=>onDelete(story)} className="absolute right-14 top-7 z-30 rounded-full bg-black/40 p-2" aria-label="Delete your status"><Trash2 size={19}/></button>}
       {story.media_type==='video'?<video src={story.url} autoPlay playsInline controls className="max-h-full w-full object-contain" onEnded={()=>data.index<data.items.length-1?onChange({...data,index:data.index+1}):onClose()}/>:story.media_type==='text'?<div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-violet-800 via-purple-700 to-fuchsia-700 px-10 py-24 text-center"><p className="whitespace-pre-wrap break-words text-2xl font-semibold leading-relaxed">{story.caption}</p></div>:<><img src={story.url} alt="Story" className="max-h-full w-full object-contain"/>{story.caption&&<p className="absolute bottom-16 left-5 right-5 z-10 rounded-xl bg-black/45 px-4 py-3 text-center text-sm">{story.caption}</p>}</>}
+      {story.user_id===currentUserId&&<div className="absolute bottom-5 left-5 z-20 rounded-full bg-black/55 px-3 py-2 text-xs text-white/90">Seen by {viewCounts?.[story.id]||0}</div>}
       <button onClick={()=>data.index>0?onChange({...data,index:data.index-1}):onClose()} className="absolute inset-y-16 left-0 z-10 w-1/3" aria-label="Previous status"/><button onClick={()=>data.index<data.items.length-1?onChange({...data,index:data.index+1}):onClose()} className="absolute inset-y-16 right-0 z-10 w-1/3" aria-label="Next status"/>
     </div>
   </div>;
