@@ -30,7 +30,7 @@ async function signIn(page, account) {
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.getByRole('heading', { name: 'Welcome to Unitary' }).waitFor({ timeout: 30000 });
 }
-const svg = (label, color) => `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="600" viewBox="0 0 900 600"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${color}"/><stop offset="1" stop-color="#090511"/></linearGradient></defs><rect width="900" height="600" fill="url(#g)"/><circle cx="700" cy="170" r="110" fill="#fff" opacity=".12"/><path d="M0 480 Q220 300 430 470 T900 410 V600 H0Z" fill="#fff" opacity=".10"/><text x="55" y="510" fill="white" font-size="48" font-family="Arial" font-weight="bold">${label}</text><text x="58" y="550" fill="white" opacity=".8" font-size="20" font-family="Arial">UNITARY AUTOMATED TEST</text></svg>`;
+const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j3ioAAAAASUVORK5CYII=', 'base64');
 try {
   await Promise.all([signIn(pageA, A), signIn(pageB, B)]);
   check('Both dedicated test accounts sign in', true);
@@ -39,13 +39,16 @@ try {
   await pageA.getByRole('button', { name: 'Create', exact: true }).click();
   await pageA.getByPlaceholder('What would you like to share?').fill(caption);
   await pageA.locator('input[type="file"]').nth(1).setInputFiles([
-    { name: 'unitary-test-image-one.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(svg('CONNECT', '#6d28d9')) },
-    { name: 'unitary-test-image-two.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(svg('SHARE', '#db2777')) }
+    { name: 'unitary-test-image-one.png', mimeType: 'image/png', buffer: png },
+    { name: 'unitary-test-image-two.png', mimeType: 'image/png', buffer: png }
   ]);
   await pageA.getByRole('button', { name: 'Share post' }).click();
   await pageA.getByText('Your post has been published.').waitFor({ timeout: 30000 });
   const cardA = pageA.locator('article').filter({ hasText: caption }).first();
   await cardA.waitFor({ timeout: 30000 });
+  await cardA.scrollIntoViewIfNeeded();
+  await cardA.locator('img[alt="Post media"]').first().waitFor({state:'visible'});
+  await pageA.waitForFunction(() => [...document.querySelectorAll('article img[alt="Post media"]')].some(img => img.naturalWidth > 0), { timeout: 20000 }).catch(() => {});
   const imageDetails = await cardA.locator('img[alt="Post media"]').evaluateAll(nodes => nodes.map(n => ({complete:n.complete,width:n.naturalWidth,srcAttribute:n.getAttribute('src'),currentSrc:n.currentSrc.slice(0,120)})));
   check('Account A publishes a two-image post', imageDetails.length === 2 && imageDetails.every(x => !!x.srcAttribute && x.width > 0), JSON.stringify(imageDetails));
 
@@ -56,10 +59,12 @@ try {
   await cardB.getByRole('button', { name: 'Unlike post', exact: true }).waitFor({ timeout: 15000 });
   await cardB.getByRole('button', { name: 'Dislike post', exact: true }).click();
   await cardB.getByRole('button', { name: 'Remove dislike', exact: true }).waitFor({ timeout: 15000 });
+  await cardB.scrollIntoViewIfNeeded();
   await cardB.getByRole('button', { name: 'Comments', exact: true }).click();
   await cardB.getByPlaceholder('Write a comment…').fill('Automated test comment — ' + new Date().toISOString());
-  await cardB.getByRole('button', { name: 'Send comment' }).click();
-  await cardB.getByText(/Automated test comment/).waitFor({ timeout: 15000 });
+  await cardB.locator('form').getByRole('button', { name: 'Send comment' }).click();
+  try { await cardB.getByText(/Automated test comment/).waitFor({ timeout: 15000 }); }
+  catch (e) { const alert = await pageB.locator('[role="alert"]').allTextContents(); throw new Error('Comment did not appear. App errors: ' + alert.join(' | ') + '. ' + e.message); }
   await cardB.getByRole('button', { name: 'Save post', exact: true }).click();
   await cardB.getByRole('button', { name: 'Unsave post', exact: true }).waitFor({ timeout: 15000 });
   check('Account B likes, dislikes, comments and saves', true);
