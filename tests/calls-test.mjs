@@ -14,7 +14,7 @@ const browser = await chromium.launch({
   args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream']
 });
 const contextA = await browser.newContext({ permissions: ['microphone', 'camera'] });
-const contextB = await browser.newContext({ permissions: ['microphone', 'camera'] });
+const contextB = await browser.newContext({ permissions: ['microphone', 'camera', 'notifications'] });
 const pageA = await contextA.newPage();
 const pageB = await contextB.newPage();
 const errors = [];
@@ -42,7 +42,9 @@ async function verifyCall(type, label) {
   await pageB.getByText('Connected', { exact: true }).waitFor({ timeout: 30000 });
   console.log(`PASS: ${label} call connected on both accounts.`);
   await pageB.getByRole('button', { name: 'End call' }).click();
-  await pageA.getByRole('dialog', { name: label + ' call' }).waitFor({ state: 'detached', timeout: 20000 });
+  // The caller's outgoing full-screen overlay is labelled "Calling", not "Voice call" / "Video call".
+  // Wait for the real overlay to disappear before attempting to interact with the chat again.
+  await pageA.getByRole('dialog', { name: 'Calling' }).waitFor({ state: 'detached', timeout: 20000 });
   await pageB.getByRole('dialog', { name: label + ' call' }).waitFor({ state: 'detached', timeout: 20000 });
   console.log(`PASS: ${label} call ended for both accounts.`);
   for (const page of [pageA, pageB]) {
@@ -58,6 +60,15 @@ async function verifyCall(type, label) {
 try {
   await Promise.all([signIn(pageA, A), signIn(pageB, B)]);
   await Promise.all([openChat(pageA, USER_B), openChat(pageB, USER_A)]);
+  // Enable push on the callee device and verify the browser subscription is saved.
+  await pageB.getByRole('button', { name: 'Enable call notifications' }).click();
+  await pageB.getByRole('status').filter({ hasText: 'Call notifications enabled on this device.' }).waitFor({ timeout: 30000 });
+  const pushSubscription = await pageB.evaluate(async () => {
+    const registration = await navigator.serviceWorker.ready;
+    return Boolean(await registration.pushManager.getSubscription());
+  });
+  if (!pushSubscription) throw new Error('Push notification subscription was not created on the callee device.');
+  console.log('PASS: VAPID public key accepted and callee push subscription saved.');
   await verifyCall('voice', 'Voice');
   await verifyCall('video', 'Video');
   if (errors.length) throw new Error('Browser errors: ' + errors.slice(0, 10).join(' | '));
