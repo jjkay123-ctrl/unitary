@@ -41,7 +41,8 @@ function classifyAttachment(mime) {
   return 'file';
 }
 function AttachmentView({ item }) {
-  if (item.media_type === 'gif' || item.media_type === 'image') return <div className="mt-2 overflow-hidden rounded-xl"><img src={item.url} alt={item.file_name || 'Shared image'} title={item.file_name || 'Shared GIF'} loading="lazy" className="max-h-72 max-w-full object-contain"/></div>;
+  if (item.media_type === 'gif') return <div className="mt-2 overflow-hidden rounded-xl"><iframe src={item.url} title={item.file_name || 'Shared GIF'} loading="lazy" allowFullScreen className="h-64 w-full rounded-xl border-0"/></div>;
+  if (item.media_type === 'image') return <div className="mt-2 overflow-hidden rounded-xl"><img src={item.url} alt={item.file_name || 'Shared image'} loading="lazy" className="max-h-72 max-w-full object-contain"/></div>;
   if (item.media_type === 'video') return <video controls playsInline preload="metadata" src={item.url} className="mt-2 max-h-72 w-full rounded-xl"/>;
   if (item.media_type === 'audio') return <audio controls preload="metadata" src={item.url} className="mt-2 w-full"/>;
   return <a href={item.url} target="_blank" rel="noreferrer" className="mt-2 flex items-center gap-2 rounded-xl border border-white/15 bg-black/15 p-3 text-xs underline"><FileText size={18}/><span className="min-w-0 break-all">{item.file_name || 'Open attachment'}</span></a>;
@@ -219,23 +220,35 @@ export default function DirectMessages({ user }) {
 
   const loadGifs = async (action = 'trending', query = '') => {
     setGifLoading(true); setGifError('');
-    const { data, error: invokeError } = await supabase.functions.invoke('unitary-giphy-supabase', { body: { action, query } });
-    if (invokeError) {
-      setGifError(invokeError.message || 'GIF search is unavailable.');
+    try {
+      const { data: config, error: configError } = await supabase.functions.invoke('unitary-giphy-supabase', { body: { action: 'config' } });
+      if (configError || config?.error || !config?.apiKey) throw new Error(config?.error || configError?.message || 'GIF search is unavailable.');
+      const params = new URLSearchParams({ api_key: config.apiKey, limit: '24', rating: 'g' });
+      if (action === 'search') params.set('q', query.trim());
+      const response = await fetch('https://api.giphy.com/v1/gifs/' + action + '?' + params.toString(), { cache: 'no-store', headers: { Accept: 'application/json' } });
+      if (!response.ok) throw new Error('GIPHY is temporarily unavailable. Please try again.');
+      const payload = await response.json();
+      const results = (payload.data || []).map(gif => ({
+        id: String(gif.id || ''),
+        title: String(gif.title || 'GIF from GIPHY').slice(0, 100),
+        fixedWidth: gif.images?.fixed_width?.url || gif.images?.fixed_width_small?.url || '',
+        downsized: gif.images?.downsized?.url || gif.images?.original?.url || '',
+        original: gif.images?.original?.url || '',
+        creator: String(gif.user?.display_name || gif.user?.username || ''),
+        sourceUrl: String(gif.url || '')
+      }));
+      setGifs(results);
+    } catch (searchError) {
+      setGifError(searchError?.message || 'GIF search is unavailable.');
       setGifs([]);
-    } else if (data?.error) {
-      setGifError(data.error);
-      setGifs([]);
-    } else {
-      setGifs(data?.data || []);
     }
     setGifLoading(false);
   };
 
   const sendGif = async gif => {
     if (!selectedId || sending) return;
-    const url = gif.downsized || gif.original || gif.fixedWidth;
-    if (!url) return;
+    if (!gif.id) return;
+    const embedUrl = 'https://giphy.com/embed/' + encodeURIComponent(gif.id);
     setSending(true); setError(''); setNotice('');
     try {
       const { data: message, error: sendError } = await supabase.from('unitary_messages')
@@ -244,14 +257,15 @@ export default function DirectMessages({ user }) {
       if (sendError) throw sendError;
       const { data: attachment, error: attachmentError } = await supabase.from('unitary_message_attachments').insert({
         message_id: message.id, sender_id: user.id, recipient_id: selectedId,
-        media_type: 'gif', storage_path: null, external_url: url,
-        file_name: gif.title || 'GIF from GIPHY', mime_type: 'image/gif', file_size: 0, sort_order: 0
+        media_type: 'gif', storage_path: null, external_url: embedUrl,
+        file_name: gif.title || 'GIF from GIPHY', mime_type: 'image/gif', file_size: 0,
+        creator: gif.creator || '', source_url: gif.sourceUrl || '', sort_order: 0
       }).select('*').single();
       if (attachmentError) {
         await supabase.from('unitary_messages').delete().eq('id', message.id).eq('sender_id', user.id);
         throw attachmentError;
       }
-      setMessages(old => [...old, { ...message, attachments: [{ ...attachment, url }] }]);
+      setMessages(old => [...old, { ...message, attachments: [{ ...attachment, url: embedUrl }] }]);
       setNotice('GIF sent');
       setGifOpen(false);
     } catch (sendError) {
