@@ -215,11 +215,10 @@ export default function App() {
           <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-7 sm:py-8">
             {error && <p role="alert" className="mb-4 rounded-xl border border-rose-300/20 bg-rose-400/10 px-4 py-3 text-sm text-rose-100">{error}</p>}
 
-            {activeTab === 'home' && <HomeFeed user={user} />}
+            {(activeTab === 'home' || activeTab === 'messages') && <HomeFeed user={user} view={activeTab} />}
 
             {activeTab === 'reels' && <EmptyPanel icon={Clapperboard} title="Reels" description="Your short-video feed will live here. Video upload, playback, and swipe navigation still need to be connected." />}
             {activeTab === 'search' && <EmptyPanel icon={Compass} title="Discover" description="Find people and explore posts from the Unitary community. Discovery will appear here when the people and posts data are connected." />}
-            {activeTab === 'messages' && <EmptyPanel icon={MessageCircle} title="Messages" description="Your private conversations will appear here. Messaging needs its database and realtime connections before it can send or receive messages." />}
             {activeTab === 'profile' && (
               <div className="space-y-5">
                 <div className="rounded-3xl border border-white/10 bg-[#10091f]/75 p-6 backdrop-blur-xl">
