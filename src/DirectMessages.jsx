@@ -409,6 +409,14 @@ export default function DirectMessages({ user }) {
     </section>
     {error&&<p role="alert" className="col-span-full border-t border-rose-300/20 bg-rose-400/10 px-3 py-2 text-xs text-rose-100">{error}</p>}
     {notice&&<p role="status" className="col-span-full border-t border-emerald-300/20 px-3 py-2 text-xs text-emerald-100">{notice}</p>}
+    {activeCall?.status === 'ringing' && <div className="fixed inset-0 z-[94] flex items-center justify-center bg-black/80 p-4" role="dialog" aria-modal="true" aria-label="Calling">
+      <div className="w-full max-w-sm rounded-3xl border border-white/15 bg-[#10091f] p-6 text-center shadow-2xl">
+        <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-violet-500/20">{activeCall.call_type === 'video' ? <Video size={28}/> : <Phone size={28}/>}</div>
+        <p className="text-lg font-semibold">Calling {profiles.find(p => p.id === activeCall.callee_id)?.display_name || profiles.find(p => p.id === activeCall.callee_id)?.username || 'Unitary member'}</p>
+        <p className="mt-1 text-sm text-purple-100/60">Waiting for them to answer…</p>
+        <button type="button" disabled={callBusy} onClick={endCall} className="mx-auto mt-6 flex h-12 w-12 items-center justify-center rounded-full bg-rose-600 text-white disabled:opacity-50" aria-label="Cancel call"><PhoneOff/></button>
+      </div>
+    </div>}
     {incomingCall && !activeCall && <div className="fixed inset-0 z-[95] flex items-center justify-center bg-black/80 p-4" role="dialog" aria-modal="true" aria-label="Incoming call">
       <div className="w-full max-w-sm rounded-3xl border border-white/15 bg-[#10091f] p-6 text-center shadow-2xl">
         <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-violet-500/20">{incomingCall.call_type === 'video' ? <Video size={28}/> : <Phone size={28}/>}</div>
