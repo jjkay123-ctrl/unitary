@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from './supabaseClient.js';
+import DirectMessages from './DirectMessages.jsx';
 import { ImagePlus, Heart, ThumbsDown, Bookmark, MessageCircle, Send, X, ChevronLeft, ChevronRight, Plus, Video, LoaderCircle, MoreHorizontal, Volume2, Trash2 } from 'lucide-react';
 
 const MAX_MEDIA = 24;
@@ -434,7 +435,7 @@ export default function HomeFeed({ user, view = 'home' }) {
     </section>
     <section className="rounded-3xl border border-white/10 bg-[#10091f]/75 p-5">
       <div className="mb-4 flex items-center justify-between"><h2 className="font-semibold">Messages</h2><span className="text-xs text-purple-100/45">Direct messages</span></div>
-      <div className="py-10 text-center"><div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-purple-500/15 text-purple-100"><MessageCircle size={22}/></div><p className="text-sm font-semibold">Your conversations will appear here</p><p className="mt-1 text-xs text-purple-100/50">Your notes are shown above your DMs.</p></div>
+      <DirectMessages user={user}/>
     </section>
     </section>}
     {view === 'home' && <>
