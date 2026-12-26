@@ -229,6 +229,7 @@ export default function HomeFeed({ user }) {
   const addComment = async post => {
     const content=(commentDrafts[post.id]||'').trim(); if(!content) return;
     const key='comment-'+post.id; if(busyIds[key]) return; setBusy(key,true);
+    // Comment counts are derived from the comments rows; notifications are handled by the database trigger.
     const {data,error:insertError}=await supabase.from('comments').insert({post_id:post.id,user_id:user.id,content}).select('id,post_id,user_id,content,created_at').single();
     if(insertError) setError(insertError.message);
     else {
