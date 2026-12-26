@@ -1,10 +1,6 @@
 name: Unitary one-to-one voice and video call tests
 
 on:
-  workflow_run:
-    workflows: ["Deploy to GitHub Pages"]
-    types: [completed]
-    branches: [main]
   workflow_dispatch:
 
 permissions:
