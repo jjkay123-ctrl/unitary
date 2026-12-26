@@ -252,7 +252,7 @@ export default function HomeFeed({ user }) {
     const content=(commentDrafts[post.id]||'').trim(); if(!content) return;
     const key='comment-'+post.id; if(busyIds[key]) return; setBusy(key,true);
     // Reaction and comment notifications are handled by the database triggers.
-    const {data,error:insertError}=await supabase.from('comments').insert({post_id:post.id,user_id:user.id,content}).select('id,post_id,user_id,content,created_at').single();
+    const {data,error:insertError}=await supabase.from('comments').insert({post_id:post.id,user_id:user.id,content}).select('id,post_id,user_id,content,created_at,parent_id').single();
     if(insertError) setError(insertError.message);
     else {
       setCommentDrafts(old=>({...old,[post.id]:''}));
@@ -450,14 +450,14 @@ function PostCard({post,user,onLike,onDislike,onSave,onDelete,commentOpen,setCom
 
 function StoryViewer({data,onChange,onClose}){
   const story=data.items[data.index];
-  useEffect(()=>{const timer=setTimeout(()=>{if(data.index<data.items.length-1)onChange({...data,index:data.index+1});else onClose();},7000);return()=>clearTimeout(timer);},[data,onChange,onClose]);
+  useEffect(()=>{if(story?.media_type==='audio'||story?.media_type==='video')return undefined;const timer=setTimeout(()=>{if(data.index<data.items.length-1)onChange({...data,index:data.index+1});else onClose();},7000);return()=>clearTimeout(timer);},[data,onChange,onClose,story?.media_type]);
   if(!story)return null;
   return <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black p-3">
     <div className="relative flex h-[88dvh] w-full max-w-md items-center justify-center overflow-hidden rounded-2xl bg-[#120a24]">
       <div className="absolute left-3 right-3 top-3 z-10 flex gap-1">{data.items.map((_,i)=><span key={i} className="h-1 flex-1 rounded-full bg-white/30"><span className={'block h-full rounded-full '+(i<=data.index?'bg-white':'bg-transparent')}/></span>)}</div>
       <div className="absolute left-3 top-7 z-10 flex items-center gap-2"><Avatar profile={story.profile} size="h-8 w-8"/><span className="text-sm font-semibold">{story.profile?.username?'@'+story.profile.username:'Member'}</span></div>
       <button onClick={onClose} className="absolute right-3 top-7 z-10 rounded-full bg-black/40 p-2" aria-label="Close story"><X/></button>
-      {story.media_type==='video'?<video src={story.url} autoPlay playsInline controls className="max-h-full w-full object-contain"/>:story.media_type==='audio'?<div className="w-full px-6 text-center"><Volume2 className="mx-auto mb-4" size={42}/><p className="mb-4 text-sm">Audio story</p><audio src={story.url} autoPlay controls className="w-full"/></div>:<img src={story.url} alt="Story" className="max-h-full w-full object-contain"/>}
+      {story.media_type==='video'?<video src={story.url} autoPlay playsInline controls className="max-h-full w-full object-contain" onEnded={()=>data.index<data.items.length-1?onChange({...data,index:data.index+1}):onClose()}/>:story.media_type==='audio'?<div className="w-full px-6 text-center"><Volume2 className="mx-auto mb-4" size={42}/><p className="mb-4 text-sm">Audio story</p><audio src={story.url} autoPlay controls className="w-full" onEnded={()=>data.index<data.items.length-1?onChange({...data,index:data.index+1}):onClose()}/></div>:<img src={story.url} alt="Story" className="max-h-full w-full object-contain"/>}
       <button onClick={()=>data.index>0?onChange({...data,index:data.index-1}):onClose()} className="absolute inset-y-0 left-0 w-1/3" aria-label="Previous story"/><button onClick={()=>data.index<data.items.length-1?onChange({...data,index:data.index+1}):onClose()} className="absolute inset-y-0 right-0 w-1/3" aria-label="Next story"/>
     </div>
   </div>;
