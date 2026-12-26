@@ -4,8 +4,6 @@ self.addEventListener('push', event => {
   const title = payload.title || 'Incoming Unitary call';
   const options = {
     body: payload.body || 'Someone is calling you.',
-    icon: '/unitary-icon-192.png',
-    badge: '/unitary-icon-192.png',
     tag: payload.tag || 'unitary-call',
     renotify: true,
     requireInteraction: true,
