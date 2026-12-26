@@ -36,6 +36,10 @@ async function clearCallOverlays(page) {
     { name: 'Incoming call', button: 'Decline call' },
     { name: 'Voice call', button: 'End call' },
     { name: 'Video call', button: 'End call' },
+    // An old accepted call can finish and open the feedback dialog while the
+    // messaging test is starting. Skip feedback in the test only; keep the
+    // product's call-rating feature unchanged.
+    { name: 'Rate your call', button: 'Skip' },
   ];
   let clearSince = 0;
   for (let attempt = 0; attempt < 12; attempt += 1) {
@@ -52,7 +56,7 @@ async function clearCallOverlays(page) {
         await dialog.waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
       }
     }
-    const anyCallDialog = page.getByRole('dialog', { name: /^(Calling|Incoming call|Voice call|Video call)$/ });
+    const anyCallDialog = page.getByRole('dialog', { name: /^(Calling|Incoming call|Voice call|Video call|Rate your call)$/ });
     if (!found && !(await anyCallDialog.isVisible().catch(() => false))) {
       if (!clearSince) clearSince = Date.now();
       if (Date.now() - clearSince >= 6000) return;
@@ -61,7 +65,7 @@ async function clearCallOverlays(page) {
     }
     await page.waitForTimeout(1000);
   }
-  const remaining = await page.getByRole('dialog', { name: /^(Calling|Incoming call|Voice call|Video call)$/ }).count();
+  const remaining = await page.getByRole('dialog', { name: /^(Calling|Incoming call|Voice call|Video call|Rate your call)$/ }).count();
   if (remaining) throw new Error('A stale call overlay remained open and blocked the messaging test.');
 }
 
