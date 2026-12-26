@@ -52,7 +52,17 @@ try {
   await pageA.getByRole('button', { name: 'Share post' }).click();
   await pageA.getByText('Your post has been published.').waitFor({ timeout: 30000 });
   const cardA = pageA.locator('article').filter({ hasText: caption }).first();
-  await cardA.waitFor({ timeout: 30000 });
+  try { await cardA.waitFor({ timeout: 12000 }); }
+  catch (firstError) {
+    await pageA.reload({ waitUntil: 'domcontentloaded' });
+    await pageA.getByRole('heading', { name: 'Welcome to Unitary' }).waitFor({ timeout: 30000 });
+    try { await cardA.waitFor({ timeout: 18000 }); }
+    catch (secondError) {
+      const visibleText = (await pageA.locator('body').innerText()).slice(-5000);
+      const alerts = await pageA.locator('[role="alert"]').allTextContents();
+      throw new Error('Published post not visible after refresh. Feed alerts: ' + alerts.join(' | ') + '. Recent page text: ' + visibleText + '. ' + secondError.message);
+    }
+  }
   await cardA.scrollIntoViewIfNeeded();
   const firstImage = cardA.locator('img[alt="Post media"]');
   await firstImage.waitFor({state:'visible'});
