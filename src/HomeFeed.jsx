@@ -33,7 +33,7 @@ function Avatar({ profile, fallback = 'U', size = 'h-10 w-10' }) {
     : <div className={size + ' flex shrink-0 items-center justify-center rounded-full border border-purple-200/20 bg-purple-500/20 font-semibold text-white'}>{String(name).slice(0,1).toUpperCase()}</div>;
 }
 
-export default function HomeFeed({ user }) {
+export default function HomeFeed({ user, view = 'home' }) {
   const [posts, setPosts] = useState([]);
   const [stories, setStories] = useState([]);
   const [notes, setNotes] = useState([]);
@@ -194,6 +194,8 @@ export default function HomeFeed({ user }) {
         if(row.user_id === user.id) setPosts(old => old.map(p => p.id === row.post_id ? {...p,saved:false} : p));
       })
       .on('postgres_changes',{event:'*',schema:'public',table:'stories'},loadFeed)
+      .on('postgres_changes',{event:'*',schema:'public',table:'unitary_notes'},loadFeed)
+      .on('postgres_changes',{event:'*',schema:'public',table:'unitary_note_media'},loadFeed)
       .subscribe();
     return () => { supabase.removeChannel(channel); };
   },[loadFeed,user?.id]);
@@ -356,6 +358,7 @@ export default function HomeFeed({ user }) {
 
   return <div className="space-y-5">
     {(error||notice)&&<div role={error?'alert':'status'} className={'rounded-xl border px-4 py-3 text-sm '+(error?'border-rose-300/25 bg-rose-400/10 text-rose-100':'border-emerald-300/20 bg-emerald-400/10 text-emerald-100')}>{error||notice}<button onClick={()=>{setError('');setNotice('');}} className="float-right ml-3" aria-label="Dismiss">×</button></div>}
+    {view === 'home' && <>
     <div className="flex items-center justify-between gap-3">
       <div><p className="text-xs font-semibold uppercase tracking-[0.22em] text-purple-200/60">Your space</p><h1 className="mt-1 text-2xl font-bold sm:text-3xl">Welcome to Unitary</h1></div>
       <button onClick={()=>setComposerOpen(true)} className="flex h-11 items-center gap-2 rounded-full bg-violet-600 px-4 text-sm font-semibold text-white shadow-lg shadow-violet-950/30"><Plus size={18}/> Create</button>
@@ -378,15 +381,21 @@ export default function HomeFeed({ user }) {
       </div>
       <input ref={storyInput} type="file" accept="image/*,video/*,audio/*" className="hidden" onChange={e=>createStory(e.target.files?.[0])}/>
     </section>
-    <section className="rounded-3xl border border-white/10 bg-[#10091f]/75 p-4">
+    </>}
+    {view === 'messages' && <section className="space-y-4">
+      <div><p className="text-xs font-semibold uppercase tracking-[0.22em] text-purple-200/60">Messages</p><h1 className="mt-1 text-2xl font-bold">Notes</h1><p className="mt-1 text-sm text-purple-100/60">Quick updates from your community, just above your conversations.</p></div>
+      <section className="rounded-3xl border border-white/10 bg-[#10091f]/75 p-4">
       <div className="mb-3 flex items-center justify-between"><h2 className="font-semibold">Notes</h2><button onClick={()=>setNoteOpen(true)} className="rounded-full bg-violet-600 px-3 py-1.5 text-xs font-semibold">Add note</button></div>
       <div className="flex gap-3 overflow-x-auto pb-1">
         {notes.map(note=><div key={note.id} className="w-44 shrink-0 rounded-2xl border border-purple-200/15 bg-purple-500/10 p-3"><div className="mb-2 flex items-center gap-2"><Avatar profile={note.profile} size="h-7 w-7"/><span className="truncate text-xs font-semibold">{note.profile?.username?'@'+note.profile.username:'Member'}</span></div>{note.content&&<p className="whitespace-pre-wrap text-xs leading-5">{note.content}</p>}{note.media.map(m=><div key={m.id} className="mt-2">{m.media_type==='audio'?<audio controls src={m.url} className="w-full"/>:m.media_type==='video'?<video controls playsInline src={m.url} className="max-h-28 w-full rounded-lg"/>:<img src={m.url} alt="Note attachment" className="max-h-28 w-full rounded-lg object-cover"/>}</div>)}<p className="mt-2 text-[10px] text-purple-100/45">24-hour note</p></div>)}
         {!notes.length&&<p className="self-center text-xs text-purple-100/45">Share a short note, photo, video or audio clip.</p>}
       </div>
     </section>
+    </section>}
+    {view === 'home' && <>
     <div className="flex items-center justify-between px-1"><h2 className="text-lg font-semibold">For you</h2><button onClick={loadFeed} className="text-xs text-purple-200/70">Refresh</button></div>
     {loading?<div className="flex items-center justify-center gap-2 py-12 text-sm text-purple-100/70"><LoaderCircle className="animate-spin" size={18}/> Loading your feed…</div>:posts.length===0?<div className="rounded-3xl border border-white/10 bg-[#10091f]/75 px-6 py-12 text-center"><div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-purple-500/15 text-purple-100"><ImagePlus size={25}/></div><h2 className="text-lg font-semibold">Your feed is waiting for its first post</h2><p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-purple-100/60">Create a post or follow people to see their public updates here.</p><button onClick={()=>setComposerOpen(true)} className="mt-5 rounded-full bg-violet-600 px-5 py-2.5 text-sm font-semibold">Create your first post</button></div>:posts.map(post=><PostCard key={post.id} post={post} user={user} onLike={()=>toggleLike(post)} onDislike={()=>toggleDislike(post)} onSave={()=>toggleSave(post)} onDelete={()=>deletePost(post)} commentOpen={!!commentOpen[post.id]} setCommentOpen={v=>setCommentOpen(old=>({...old,[post.id]:v}))} draft={commentDrafts[post.id]||''} setDraft={v=>setCommentDrafts(old=>({...old,[post.id]:v}))} onComment={()=>addComment(post)} onReply={parentId=>addReply(post,parentId)} replyDrafts={replyDrafts} setReplyDrafts={setReplyDrafts} replyOpen={replyOpen} setReplyOpen={setReplyOpen} busy={!!busyIds['comment-'+post.id]}/>)}
+    </>}
     {composerOpen&&<PostComposer onClose={()=>setComposerOpen(false)} onPublish={createPost}/>}
     {noteOpen&&<div className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-3 sm:items-center"><div className="w-full max-w-md rounded-3xl border border-white/10 bg-[#10091f] p-5"><div className="mb-3 flex items-center justify-between"><h2 className="font-semibold">Create a note</h2><button onClick={()=>setNoteOpen(false)} aria-label="Close note"><X/></button></div><textarea value={noteText} onChange={e=>setNoteText(e.target.value)} maxLength={500} rows={3} placeholder="Share a quick thought…" className="w-full rounded-xl border border-white/10 bg-black/20 p-3 text-sm outline-none"/><label className="mt-3 block text-xs text-purple-100/70">Optional photo, video or audio<input type="file" accept="image/*,video/*,audio/*" onChange={e=>setNoteFile(e.target.files?.[0]||null)} className="mt-2 block w-full text-xs"/></label>{noteFile&&<p className="mt-2 text-xs text-purple-100/60">{noteFile.name}</p>}<button disabled={noteBusy} onClick={createNote} className="mt-4 w-full rounded-xl bg-violet-600 px-4 py-3 text-sm font-semibold disabled:opacity-50">{noteBusy?'Publishing…':'Publish note'}</button></div></div>}
     {storyViewer&&<StoryViewer data={storyViewer} onChange={setStoryViewer} onClose={()=>setStoryViewer(null)}/>}
