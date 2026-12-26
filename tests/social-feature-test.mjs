@@ -33,6 +33,11 @@ async function signIn(page, account) {
   await page.getByRole('heading', { name: 'Welcome to Unitary' }).waitFor({ timeout: 30000 });
 }
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j3ioAAAAASUVORK5CYII=', 'base64');
+function makeWav(){
+  const sampleRate=8000,duration=0.3,samples=Math.floor(sampleRate*duration),data=Buffer.alloc(samples*2);
+  const header=Buffer.alloc(44);header.write('RIFF',0);header.writeUInt32LE(36+data.length,4);header.write('WAVE',8);header.write('fmt ',12);header.writeUInt32LE(16,16);header.writeUInt16LE(1,20);header.writeUInt16LE(1,22);header.writeUInt32LE(sampleRate,24);header.writeUInt32LE(sampleRate*2,28);header.writeUInt16LE(2,32);header.writeUInt16LE(16,34);header.write('data',36);header.writeUInt32LE(data.length,40);return Buffer.concat([header,data]);
+}
+const audio=makeWav();
 try {
   await Promise.all([signIn(pageA, A), signIn(pageB, B)]);
   check('Both dedicated test accounts sign in', true);
@@ -78,6 +83,25 @@ try {
   await cardB.locator('form').getByRole('button', { name: 'Send comment' }).click();
   try { await cardB.getByText(/Automated test comment/).waitFor({ timeout: 15000 }); }
   catch (e) { const alert = await pageB.locator('[role="alert"]').allTextContents(); throw new Error('Comment did not appear. App errors: ' + alert.join(' | ') + '. ' + e.message); }
+  await cardB.getByRole('button', { name: 'Reply', exact: true }).first().click();
+  await cardB.getByPlaceholder('Write a reply…').fill('Automated test reply — ' + new Date().toISOString());
+  await cardB.getByRole('button', { name: 'Send', exact: true }).click();
+  await cardB.getByText(/Automated test reply/).waitFor({ timeout: 15000 });
+  check('Comment replies publish and appear beneath their parent', true);
+
+  await pageA.getByRole('button', { name: 'Add note', exact: true }).click();
+  await pageA.getByPlaceholder('Share a quick thought…').fill('UNITARY AUTOMATED NOTE ' + new Date().toISOString());
+  const noteDialog=pageA.locator('div.fixed.inset-0').last();
+  await noteDialog.locator('input[type="file"]').setInputFiles({name:'unitary-test-note.wav',mimeType:'audio/wav',buffer:audio});
+  await noteDialog.getByRole('button', { name: 'Publish note' }).click();
+  await pageA.getByText(/UNITARY AUTOMATED NOTE/).waitFor({ timeout: 20000 });
+  await pageB.getByText(/UNITARY AUTOMATED NOTE/).waitFor({ timeout: 20000 });
+  check('Audio note publishes and is visible to the second account', true);
+
+  await pageA.locator('input[type="file"]').first().setInputFiles({name:'unitary-test-story.wav',mimeType:'audio/wav',buffer:audio});
+  await pageA.getByText('Your story is live for 24 hours.').waitFor({ timeout: 20000 });
+  check('Audio story publishes successfully', true);
+
   await cardB.getByRole('button', { name: 'Save post', exact: true }).click();
   await cardB.getByRole('button', { name: 'Unsave post', exact: true }).waitFor({ timeout: 15000 });
   check('Account B likes, dislikes, comments and saves', true);
