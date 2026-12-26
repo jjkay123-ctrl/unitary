@@ -27,8 +27,31 @@ async function signIn(page, account) {
   await page.getByRole('heading', { name: 'Welcome to Unitary' }).waitFor({ timeout: 30000 });
   await page.getByRole('button', { name: 'Messages' }).click();
 }
+async function clearCallOverlays(page) {
+  // A previous interrupted test can leave a ringing/active call in the shared test accounts.
+  // End or decline it before opening the DM contact list.
+  const outgoing = page.getByRole('dialog', { name: 'Calling' });
+  if (await outgoing.isVisible().catch(() => false)) {
+    await outgoing.getByRole('button', { name: 'Cancel call' }).click();
+    await outgoing.waitFor({ state: 'detached', timeout: 15000 });
+  }
+  const incoming = page.getByRole('dialog', { name: 'Incoming call' });
+  if (await incoming.isVisible().catch(() => false)) {
+    await incoming.getByRole('button', { name: 'Decline call' }).click();
+    await incoming.waitFor({ state: 'detached', timeout: 15000 });
+  }
+  for (const label of ['Voice call', 'Video call']) {
+    const active = page.getByRole('dialog', { name: label });
+    if (await active.isVisible().catch(() => false)) {
+      await active.getByRole('button', { name: 'End call' }).click();
+      await active.waitFor({ state: 'detached', timeout: 15000 });
+    }
+  }
+}
+
 try {
   await Promise.all([signIn(pageA, A), signIn(pageB, B)]);
+  await Promise.all([clearCallOverlays(pageA), clearCallOverlays(pageB)]);
   await pageA.getByRole('button', { name: new RegExp(USER_B.replace('@','\\@')) }).click();
   await pageB.getByRole('button', { name: new RegExp(USER_A.replace('@','\\@')) }).click();
   await pageA.getByPlaceholder('Write a message…').waitFor({ state: 'visible' });
