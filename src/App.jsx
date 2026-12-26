@@ -33,6 +33,10 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('home');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [message, setMessage] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
 
   useEffect(() => {
     if (!supabase) return undefined;
@@ -60,6 +64,51 @@ export default function App() {
     };
   }, []);
 
+  const handleSignIn = async (event) => {
+    event.preventDefault();
+    setError('');
+    setMessage('');
+    if (!supabase) {
+      setError('The account connection is not configured.');
+      return;
+    }
+    if (!email.trim() || !password) {
+      setError('Enter your email address and password.');
+      return;
+    }
+    setBusy(true);
+    try {
+      const { error: authError } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      });
+      if (authError) throw authError;
+    } catch (err) {
+      setError(err?.message || 'Unable to sign in. Please check your details and try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handlePasswordReset = async () => {
+    setError('');
+    setMessage('');
+    if (!supabase) return setError('The account connection is not configured.');
+    if (!email.trim()) return setError('Enter your email address first.');
+    setBusy(true);
+    try {
+      const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+        redirectTo: window.location.origin,
+      });
+      if (resetError) throw resetError;
+      setMessage('If an account exists for that email, a password-reset link has been sent.');
+    } catch (err) {
+      setError(err?.message || 'Unable to request a password reset.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleSignOut = async () => {
     if (!supabase) return;
     setBusy(true);
@@ -80,17 +129,45 @@ export default function App() {
     );
   }
 
-  if (!supabaseConfigured || !user) {
+  if (!supabaseConfigured) {
     return (
       <main className="flex min-h-screen items-center justify-center px-5 py-10">
         <section className="w-full max-w-md rounded-3xl border border-purple-200/20 bg-[#10091f]/90 p-7 text-center shadow-2xl backdrop-blur-xl">
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-purple-500/20 text-3xl font-bold text-white">U</div>
           <h1 className="text-3xl font-bold text-white">Unitary</h1>
-          <p className="mt-3 text-sm leading-6 text-purple-100/75">
-            {!supabaseConfigured ? 'The account connection is not configured.' : 'Your session has ended. Sign in again to continue.'}
-          </p>
-          {error && <p role="alert" className="mt-4 text-sm text-rose-200">{error}</p>}
-          <button onClick={() => window.location.reload()} className="mt-6 w-full rounded-xl bg-violet-600 px-4 py-3 font-semibold text-white">Continue</button>
+          <p className="mt-3 text-sm leading-6 text-purple-100/75">The account connection is not configured. Please try again later.</p>
+        </section>
+      </main>
+    );
+  }
+
+  if (!user) {
+    return (
+      <main className="flex min-h-screen items-center justify-center px-5 py-10">
+        <section className="w-full max-w-md rounded-3xl border border-purple-200/20 bg-[#10091f]/90 p-7 shadow-2xl backdrop-blur-xl">
+          <header className="mb-8 text-center">
+            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-purple-500/20 text-3xl font-bold text-white">U</div>
+            <h1 className="text-3xl font-bold text-white">Unitary</h1>
+            <p className="mt-2 text-xs font-semibold tracking-[0.22em] text-purple-200/80">CONNECT · SHARE · BELONG</p>
+          </header>
+          <h2 className="text-xl font-semibold text-white">Welcome back</h2>
+          <p className="mt-1 text-sm text-purple-100/70">Sign in with your Unitary email and password.</p>
+          <form onSubmit={handleSignIn} className="mt-6 space-y-4">
+            <label className="block">
+              <span className="mb-2 block text-sm font-medium text-purple-100">Email address</span>
+              <input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" className="w-full rounded-xl border border-purple-200/20 bg-black/25 px-4 py-3 text-base text-white outline-none placeholder:text-purple-200/35 focus:border-purple-300/70" />
+            </label>
+            <label className="block">
+              <span className="mb-2 block text-sm font-medium text-purple-100">Password</span>
+              <div className="flex rounded-xl border border-purple-200/20 bg-black/25 focus-within:border-purple-300/70">
+                <input type={showPassword ? 'text' : 'password'} autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Enter your password" className="min-w-0 flex-1 bg-transparent px-4 py-3 text-base text-white outline-none placeholder:text-purple-200/35" />
+                <button type="button" onClick={() => setShowPassword((value) => !value)} className="px-4 text-xs font-semibold text-purple-200">{showPassword ? 'Hide' : 'Show'}</button>
+              </div>
+            </label>
+            {error && <p role="alert" className="rounded-xl border border-rose-300/20 bg-rose-400/10 px-3 py-2 text-sm text-rose-100">{error}</p>}
+            {message && <p role="status" className="rounded-xl border border-emerald-300/20 bg-emerald-400/10 px-3 py-2 text-sm text-emerald-100">{message}</p>}
+            <button type="submit" disabled={busy} className="w-full rounded-xl bg-violet-600 px-4 py-3.5 text-sm font-bold text-white disabled:opacity-60">{busy ? 'Signing in…' : 'Sign in'}</button>
+          </form>
+          <button type="button" onClick={handlePasswordReset} disabled={busy} className="mt-4 w-full text-center text-sm text-purple-200/80 hover:text-white disabled:opacity-50">Forgot password?</button>
         </section>
       </main>
     );
