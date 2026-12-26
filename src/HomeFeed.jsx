@@ -137,7 +137,7 @@ export default function HomeFeed({ user }) {
           ? p : {...p, likes:[...p.likes,row]}));
       })
       .on('postgres_changes',{event:'DELETE',schema:'public',table:'likes'},({old:row}) => {
-        setPosts(old => old.map(p => p.id !== row.post_id ? p : {...p,likes:p.likes.filter(l => l.id !== row.id)}));
+        setPosts(old => old.map(p => ({...p,likes:p.likes.filter(l => l.id !== row.id)})));
       })
       .on('postgres_changes',{event:'INSERT',schema:'public',table:'post_dislikes'},({new:row}) => {
         setPosts(old => old.map(p => p.id !== row.post_id || p.dislikes.some(d => d.user_id === row.user_id)
