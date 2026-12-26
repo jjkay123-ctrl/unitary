@@ -6,6 +6,7 @@ const MAX_MEDIA = 24;
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
 const POST_BUCKET = 'unitary-posts';
 const STORY_BUCKET = 'unitary-stories';
+const NOTE_BUCKET = 'post-media';
 
 function mediaKind(file) {
   if (file.type.startsWith('video/')) return 'video';
@@ -35,6 +36,13 @@ function Avatar({ profile, fallback = 'U', size = 'h-10 w-10' }) {
 export default function HomeFeed({ user }) {
   const [posts, setPosts] = useState([]);
   const [stories, setStories] = useState([]);
+  const [notes, setNotes] = useState([]);
+  const [noteOpen, setNoteOpen] = useState(false);
+  const [noteText, setNoteText] = useState('');
+  const [noteFile, setNoteFile] = useState(null);
+  const [noteBusy, setNoteBusy] = useState(false);
+  const [replyDrafts, setReplyDrafts] = useState({});
+  const [replyOpen, setReplyOpen] = useState({});
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
   const [composerOpen, setComposerOpen] = useState(false);
@@ -80,7 +88,7 @@ export default function HomeFeed({ user }) {
         postIds.length ? supabase.from('likes').select('id,post_id,user_id').in('post_id',postIds) : Promise.resolve({data:[],error:null}),
         postIds.length ? supabase.from('post_dislikes').select('post_id,user_id').in('post_id',postIds) : Promise.resolve({data:[],error:null}),
         postIds.length ? supabase.from('saved_posts').select('post_id,user_id').eq('user_id',user.id).in('post_id',postIds) : Promise.resolve({data:[],error:null}),
-        postIds.length ? supabase.from('comments').select('id,post_id,user_id,content,created_at').in('post_id',postIds).order('created_at',{ascending:true}) : Promise.resolve({data:[],error:null})
+        postIds.length ? supabase.from('comments').select('id,post_id,user_id,content,created_at,parent_id').in('post_id',postIds).order('created_at',{ascending:true}) : Promise.resolve({data:[],error:null})
       ]);
       for (const result of [profilesResult,mediaResult,likesResult,dislikesResult,savesResult,commentsResult]) if (result.error) throw result.error;
       const profileMap = new Map((profilesResult.data || []).map(p => [p.id,p]));
@@ -120,6 +128,20 @@ export default function HomeFeed({ user }) {
       if (storyProfilesResult.error) throw storyProfilesResult.error;
       const storyProfiles = new Map((storyProfilesResult.data || []).map(p => [p.id,p]));
       setStories(storyRows.map(s => ({...s,profile:storyProfiles.get(s.user_id),url:publicUrl(STORY_BUCKET,s.media_path)})));
+      const {data:noteRows,error:notesError}=await supabase.from('unitary_notes').select('id,user_id,content,created_at,expires_at').gt('expires_at',new Date().toISOString()).order('created_at',{ascending:false}).limit(40);
+      if(notesError) throw notesError;
+      const noteIds=(noteRows||[]).map(n=>n.id);
+      const noteUsers=[...new Set((noteRows||[]).map(n=>n.user_id))];
+      const [noteMediaResult,noteProfilesResult]=await Promise.all([
+        noteIds.length?supabase.from('unitary_note_media').select('id,note_id,user_id,media_path,media_type,sort_order').in('note_id',noteIds).order('sort_order'):{data:[],error:null},
+        noteUsers.length?supabase.from('profiles').select('id,username,display_name,full_name,avatar_url,avatar_path').in('id',noteUsers):{data:[],error:null}
+      ]);
+      if(noteMediaResult.error) throw noteMediaResult.error;
+      if(noteProfilesResult.error) throw noteProfilesResult.error;
+      const noteProfileMap=new Map((noteProfilesResult.data||[]).map(p=>[p.id,p]));
+      const noteMediaMap=new Map();
+      for(const m of noteMediaResult.data||[]){const list=noteMediaMap.get(m.note_id)||[];list.push({...m,url:publicUrl(NOTE_BUCKET,m.media_path)});noteMediaMap.set(m.note_id,list);}
+      setNotes((noteRows||[]).map(n=>({...n,profile:noteProfileMap.get(n.user_id),media:noteMediaMap.get(n.id)||[]})));
     } catch (e) {
       setError(e?.message || 'Could not load the home feed.');
     } finally {
@@ -276,6 +298,36 @@ export default function HomeFeed({ user }) {
     await loadFeed();
   };
 
+  const createNote = async () => {
+    const content=noteText.trim();
+    if(!content&&!noteFile){setError('Add a message or choose a photo, video or audio note.');return;}
+    if(noteFile&&noteFile.size>MAX_FILE_BYTES){setError('Choose a note file smaller than 25 MB.');return;}
+    setNoteBusy(true);setError('');setNotice('');
+    let noteId=null;let uploadedPath=null;
+    try{
+      const {data:note,error:noteError}=await supabase.from('unitary_notes').insert({user_id:user.id,content,expires_at:new Date(Date.now()+24*60*60*1000).toISOString()}).select('id').single();
+      if(noteError) throw noteError; noteId=note.id;
+      if(noteFile){
+        const ext=(noteFile.name.split('.').pop()||'bin').replace(/[^a-zA-Z0-9]/g,'').toLowerCase();
+        uploadedPath=user.id+'/notes/'+noteId+'/'+crypto.randomUUID()+'.'+ext;
+        const {error:uploadError}=await supabase.storage.from(NOTE_BUCKET).upload(uploadedPath,noteFile,{contentType:noteFile.type||'application/octet-stream'});
+        if(uploadError) throw uploadError;
+        const {error:mediaError}=await supabase.from('unitary_note_media').insert({note_id:noteId,user_id:user.id,media_path:uploadedPath,media_type:mediaKind(noteFile),sort_order:0});
+        if(mediaError) throw mediaError;
+      }
+      setNoteText('');setNoteFile(null);setNoteOpen(false);setNotice('Your note is live for 24 hours.');await loadFeed();
+    }catch(e){if(noteId) await supabase.from('unitary_notes').delete().eq('id',noteId).eq('user_id',user.id);if(uploadedPath) await supabase.storage.from(NOTE_BUCKET).remove([uploadedPath]);setError(e?.message||'Could not publish note.');}
+    finally{setNoteBusy(false);}
+  };
+
+  const addReply = async (post, parentId) => {
+    const key=post.id+':'+parentId;const content=(replyDrafts[key]||'').trim();if(!content)return;
+    const {data,error:replyError}=await supabase.from('comments').insert({post_id:post.id,user_id:user.id,content,parent_id:parentId}).select('id,post_id,user_id,content,created_at,parent_id').single();
+    if(replyError){setError(replyError.message);return;}
+    setReplyDrafts(old=>({...old,[key]:''}));setReplyOpen(old=>({...old,[key]:false}));
+    setPosts(old=>old.map(p=>p.id===post.id?{...p,comments:[...p.comments,{...data,profile}]}:p));
+  };
+
   const createStory = async file => {
     if(!file) return;
     if(file.size>MAX_FILE_BYTES){setError('Choose a story file smaller than 25 MB.');return;}
@@ -286,7 +338,7 @@ export default function HomeFeed({ user }) {
       const {error:uploadError}=await supabase.storage.from(STORY_BUCKET).upload(path,file,{contentType:file.type||'application/octet-stream'});
       if(uploadError) throw uploadError;
       const {error:storyError}=await supabase.from('stories').insert({
-        user_id:user.id,caption:'',media_path:path,media_type:mediaKind(file)==='video'?'video':'image',
+        user_id:user.id,caption:'',media_path:path,media_type:mediaKind(file),
         expires_at:new Date(Date.now()+24*60*60*1000).toISOString(),status:'PUBLISHED',published_at:new Date().toISOString()
       });
       if(storyError){await supabase.storage.from(STORY_BUCKET).remove([path]);throw storyError;}
@@ -324,11 +376,19 @@ export default function HomeFeed({ user }) {
         </button>)}
         {!storyGroups.length&&<p className="self-center text-xs text-purple-100/45">Stories from your community will appear here.</p>}
       </div>
-      <input ref={storyInput} type="file" accept="image/*,video/*" className="hidden" onChange={e=>createStory(e.target.files?.[0])}/>
+      <input ref={storyInput} type="file" accept="image/*,video/*,audio/*" className="hidden" onChange={e=>createStory(e.target.files?.[0])}/>
+    </section>
+    <section className="rounded-3xl border border-white/10 bg-[#10091f]/75 p-4">
+      <div className="mb-3 flex items-center justify-between"><h2 className="font-semibold">Notes</h2><button onClick={()=>setNoteOpen(true)} className="rounded-full bg-violet-600 px-3 py-1.5 text-xs font-semibold">Add note</button></div>
+      <div className="flex gap-3 overflow-x-auto pb-1">
+        {notes.map(note=><div key={note.id} className="w-44 shrink-0 rounded-2xl border border-purple-200/15 bg-purple-500/10 p-3"><div className="mb-2 flex items-center gap-2"><Avatar profile={note.profile} size="h-7 w-7"/><span className="truncate text-xs font-semibold">{note.profile?.username?'@'+note.profile.username:'Member'}</span></div>{note.content&&<p className="whitespace-pre-wrap text-xs leading-5">{note.content}</p>}{note.media.map(m=><div key={m.id} className="mt-2">{m.media_type==='audio'?<audio controls src={m.url} className="w-full"/>:m.media_type==='video'?<video controls playsInline src={m.url} className="max-h-28 w-full rounded-lg"/>:<img src={m.url} alt="Note attachment" className="max-h-28 w-full rounded-lg object-cover"/>}</div>)}<p className="mt-2 text-[10px] text-purple-100/45">24-hour note</p></div>)}
+        {!notes.length&&<p className="self-center text-xs text-purple-100/45">Share a short note, photo, video or audio clip.</p>}
+      </div>
     </section>
     <div className="flex items-center justify-between px-1"><h2 className="text-lg font-semibold">For you</h2><button onClick={loadFeed} className="text-xs text-purple-200/70">Refresh</button></div>
-    {loading?<div className="flex items-center justify-center gap-2 py-12 text-sm text-purple-100/70"><LoaderCircle className="animate-spin" size={18}/> Loading your feed…</div>:posts.length===0?<div className="rounded-3xl border border-white/10 bg-[#10091f]/75 px-6 py-12 text-center"><div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-purple-500/15 text-purple-100"><ImagePlus size={25}/></div><h2 className="text-lg font-semibold">Your feed is waiting for its first post</h2><p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-purple-100/60">Create a post or follow people to see their public updates here.</p><button onClick={()=>setComposerOpen(true)} className="mt-5 rounded-full bg-violet-600 px-5 py-2.5 text-sm font-semibold">Create your first post</button></div>:posts.map(post=><PostCard key={post.id} post={post} user={user} onLike={()=>toggleLike(post)} onDislike={()=>toggleDislike(post)} onSave={()=>toggleSave(post)} onDelete={()=>deletePost(post)} commentOpen={!!commentOpen[post.id]} setCommentOpen={v=>setCommentOpen(old=>({...old,[post.id]:v}))} draft={commentDrafts[post.id]||''} setDraft={v=>setCommentDrafts(old=>({...old,[post.id]:v}))} onComment={()=>addComment(post)} busy={!!busyIds['comment-'+post.id]}/>)}
+    {loading?<div className="flex items-center justify-center gap-2 py-12 text-sm text-purple-100/70"><LoaderCircle className="animate-spin" size={18}/> Loading your feed…</div>:posts.length===0?<div className="rounded-3xl border border-white/10 bg-[#10091f]/75 px-6 py-12 text-center"><div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-purple-500/15 text-purple-100"><ImagePlus size={25}/></div><h2 className="text-lg font-semibold">Your feed is waiting for its first post</h2><p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-purple-100/60">Create a post or follow people to see their public updates here.</p><button onClick={()=>setComposerOpen(true)} className="mt-5 rounded-full bg-violet-600 px-5 py-2.5 text-sm font-semibold">Create your first post</button></div>:posts.map(post=><PostCard key={post.id} post={post} user={user} onLike={()=>toggleLike(post)} onDislike={()=>toggleDislike(post)} onSave={()=>toggleSave(post)} onDelete={()=>deletePost(post)} commentOpen={!!commentOpen[post.id]} setCommentOpen={v=>setCommentOpen(old=>({...old,[post.id]:v}))} draft={commentDrafts[post.id]||''} setDraft={v=>setCommentDrafts(old=>({...old,[post.id]:v}))} onComment={()=>addComment(post)} onReply={parentId=>addReply(post,parentId)} replyDrafts={replyDrafts} setReplyDrafts={setReplyDrafts} replyOpen={replyOpen} setReplyOpen={setReplyOpen} busy={!!busyIds['comment-'+post.id]}/>)}
     {composerOpen&&<PostComposer onClose={()=>setComposerOpen(false)} onPublish={createPost}/>}
+    {noteOpen&&<div className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-3 sm:items-center"><div className="w-full max-w-md rounded-3xl border border-white/10 bg-[#10091f] p-5"><div className="mb-3 flex items-center justify-between"><h2 className="font-semibold">Create a note</h2><button onClick={()=>setNoteOpen(false)} aria-label="Close note"><X/></button></div><textarea value={noteText} onChange={e=>setNoteText(e.target.value)} maxLength={500} rows={3} placeholder="Share a quick thought…" className="w-full rounded-xl border border-white/10 bg-black/20 p-3 text-sm outline-none"/><label className="mt-3 block text-xs text-purple-100/70">Optional photo, video or audio<input type="file" accept="image/*,video/*,audio/*" onChange={e=>setNoteFile(e.target.files?.[0]||null)} className="mt-2 block w-full text-xs"/></label>{noteFile&&<p className="mt-2 text-xs text-purple-100/60">{noteFile.name}</p>}<button disabled={noteBusy} onClick={createNote} className="mt-4 w-full rounded-xl bg-violet-600 px-4 py-3 text-sm font-semibold disabled:opacity-50">{noteBusy?'Publishing…':'Publish note'}</button></div></div>}
     {storyViewer&&<StoryViewer data={storyViewer} onChange={setStoryViewer} onClose={()=>setStoryViewer(null)}/>}
   </div>;
 }
@@ -365,7 +425,7 @@ function PostComposer({onClose,onPublish}){
   </div>;
 }
 
-function PostCard({post,user,onLike,onDislike,onSave,onDelete,commentOpen,setCommentOpen,draft,setDraft,onComment,busy}){
+function PostCard({post,user,onLike,onDislike,onSave,onDelete,commentOpen,setCommentOpen,draft,setDraft,onComment,onReply,replyDrafts,setReplyDrafts,replyOpen,setReplyOpen,busy}){
   const [slide,setSlide]=useState(0);
   const [showAllComments,setShowAllComments]=useState(false);
   const liked=post.likes.some(l=>l.user_id===user.id);
@@ -383,7 +443,7 @@ function PostCard({post,user,onLike,onDislike,onSave,onDelete,commentOpen,setCom
       {media.length>1&&<><button onClick={()=>setSlide((slide-1+media.length)%media.length)} aria-label="Previous media" className="absolute left-2 top-1/2 rounded-full bg-black/60 p-2"><ChevronLeft size={20}/></button><button onClick={()=>setSlide((slide+1)%media.length)} aria-label="Next media" className="absolute right-2 top-1/2 rounded-full bg-black/60 p-2"><ChevronRight size={20}/></button><span className="absolute right-3 top-3 rounded-full bg-black/60 px-2 py-1 text-xs">{slide+1}/{media.length}</span><div className="flex justify-center gap-1.5 py-2">{media.map((_,i)=><button key={i} onClick={()=>setSlide(i)} aria-label={'Show item '+(i+1)} className={'h-1.5 w-1.5 rounded-full '+(slide===i?'bg-purple-300':'bg-white/30')}/>)}</div></>}
     </div>}
     <div className="flex items-center gap-5 px-4 py-3"><button onClick={onLike} className={'flex items-center gap-2 text-sm '+(liked?'text-pink-300':'text-purple-100/80')} aria-label={liked?'Unlike post':'Like post'}><Heart size={21} fill={liked?'currentColor':'none'}/><span>{post.likes.length}</span></button><button onClick={onDislike} className={'flex items-center gap-2 text-sm '+(disliked?'text-amber-300':'text-purple-100/80')} aria-label={disliked?'Remove dislike':'Dislike post'}><ThumbsDown size={20} fill={disliked?'currentColor':'none'}/><span>{(post.dislikes||[]).length}</span></button><button onClick={()=>setCommentOpen(!commentOpen)} aria-label="Comments" className="flex items-center gap-2 text-sm text-purple-100/80"><MessageCircle size={21}/><span>{post.comments.length}</span></button><button onClick={onSave} className={'ml-auto text-purple-100/80 '+(post.saved?'text-purple-300':'')} aria-label={post.saved?'Unsave post':'Save post'}><Bookmark size={21} fill={post.saved?'currentColor':'none'}/></button></div>
-    {post.comments.length>0&&<div className="px-4 pb-3">{(showAllComments?post.comments:post.comments.slice(-2)).map(c=><p key={c.id} className="mb-1 text-xs leading-5"><span className="font-semibold text-purple-100">{c.profile?.username?'@'+c.profile.username:'Member'} </span><span className="text-white/80">{c.content}</span></p>)}{post.comments.length>2&&!showAllComments&&<button onClick={()=>setShowAllComments(true)} className="mt-1 text-xs text-purple-200/60">View all {post.comments.length} comments</button>}</div>}
+    {post.comments.length>0&&<div className="px-4 pb-3">{(showAllComments?post.comments:post.comments.filter(c=>!c.parent_id).slice(-2)).filter(c=>!c.parent_id).map(c=><div key={c.id} className="mb-2 text-xs leading-5"><p><span className="font-semibold text-purple-100">{c.profile?.username?'@'+c.profile.username:'Member'} </span><span className="text-white/80">{c.content}</span></p><button onClick={()=>setReplyOpen(old=>({...old,[c.id]:!old[c.id]}))} className="mt-1 text-[11px] text-purple-200/70">Reply</button>{post.comments.filter(r=>r.parent_id===c.id).map(r=><p key={r.id} className="ml-4 mt-1 border-l border-purple-300/20 pl-2"><span className="font-semibold text-purple-100">{r.profile?.username?'@'+r.profile.username:'Member'} </span><span className="text-white/80">{r.content}</span></p>)}{replyOpen[c.id]&&<form onSubmit={e=>{e.preventDefault();onReply(c.id);}} className="ml-4 mt-2 flex gap-2"><input value={replyDrafts[post.id+':'+c.id]||''} onChange={e=>setReplyDrafts(old=>({...old,[post.id+':'+c.id]:e.target.value}))} placeholder="Write a reply…" className="min-w-0 flex-1 rounded-full border border-white/10 bg-black/20 px-3 py-2 text-xs"/><button type="submit" className="rounded-full bg-violet-600 px-3 text-xs">Send</button></form>}</div>)}{post.comments.filter(c=>!c.parent_id).length>2&&!showAllComments&&<button onClick={()=>setShowAllComments(true)} className="mt-1 text-xs text-purple-200/60">View all comments</button>}</div>}
     {commentOpen&&<form onSubmit={e=>{e.preventDefault();onComment();}} className="flex items-center gap-2 border-t border-white/10 p-3"><input value={draft} onChange={e=>setDraft(e.target.value)} maxLength={1000} placeholder="Write a comment…" className="min-w-0 flex-1 rounded-full border border-white/10 bg-black/20 px-4 py-2.5 text-sm outline-none placeholder:text-purple-100/40"/><button type="submit" disabled={busy||!draft.trim()} aria-label="Send comment" className="rounded-full bg-violet-600 p-2.5 disabled:opacity-40"><Send size={16}/></button></form>}
   </article>;
 }
@@ -397,7 +457,7 @@ function StoryViewer({data,onChange,onClose}){
       <div className="absolute left-3 right-3 top-3 z-10 flex gap-1">{data.items.map((_,i)=><span key={i} className="h-1 flex-1 rounded-full bg-white/30"><span className={'block h-full rounded-full '+(i<=data.index?'bg-white':'bg-transparent')}/></span>)}</div>
       <div className="absolute left-3 top-7 z-10 flex items-center gap-2"><Avatar profile={story.profile} size="h-8 w-8"/><span className="text-sm font-semibold">{story.profile?.username?'@'+story.profile.username:'Member'}</span></div>
       <button onClick={onClose} className="absolute right-3 top-7 z-10 rounded-full bg-black/40 p-2" aria-label="Close story"><X/></button>
-      {story.media_type==='video'?<video src={story.url} autoPlay playsInline controls className="max-h-full w-full object-contain"/>:<img src={story.url} alt="Story" className="max-h-full w-full object-contain"/>}
+      {story.media_type==='video'?<video src={story.url} autoPlay playsInline controls className="max-h-full w-full object-contain"/>:story.media_type==='audio'?<div className="w-full px-6 text-center"><Volume2 className="mx-auto mb-4" size={42}/><p className="mb-4 text-sm">Audio story</p><audio src={story.url} autoPlay controls className="w-full"/></div>:<img src={story.url} alt="Story" className="max-h-full w-full object-contain"/>}
       <button onClick={()=>data.index>0?onChange({...data,index:data.index-1}):onClose()} className="absolute inset-y-0 left-0 w-1/3" aria-label="Previous story"/><button onClick={()=>data.index<data.items.length-1?onChange({...data,index:data.index+1}):onClose()} className="absolute inset-y-0 right-0 w-1/3" aria-label="Next story"/>
     </div>
   </div>;
