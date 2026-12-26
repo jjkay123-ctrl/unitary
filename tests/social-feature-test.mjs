@@ -92,10 +92,10 @@ try {
   const noteDialog=pageA.locator('div.fixed.inset-0').last();
   await noteDialog.locator('input[type="file"]').setInputFiles({name:'unitary-test-note.wav',mimeType:'audio/wav',buffer:audio});
   await noteDialog.getByRole('button', { name: 'Publish note' }).click();
-  await pageA.getByText(/UNITARY AUTOMATED NOTE/).waitFor({ timeout: 20000 });
+  await pageA.getByText(/UNITARY AUTOMATED NOTE/).first().waitFor({ timeout: 20000 });
   await pageB.reload({waitUntil:'domcontentloaded'});
   await pageB.getByRole('heading', { name: 'Welcome to Unitary' }).waitFor({ timeout: 30000 });
-  await pageB.getByText(/UNITARY AUTOMATED NOTE/).waitFor({ timeout: 20000 });
+  await pageB.getByText(/UNITARY AUTOMATED NOTE/).first().waitFor({ timeout: 20000 });
   check('Audio note publishes and is visible to the second account', true);
 
   await pageA.locator('input[type="file"]').first().setInputFiles({name:'unitary-test-story.wav',mimeType:'audio/wav',buffer:audio});
