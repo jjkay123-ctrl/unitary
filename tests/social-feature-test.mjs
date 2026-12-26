@@ -78,9 +78,13 @@ try {
   const audioSource=await audioPlayer.getAttribute('src');
   check('Account A publishes a mixed image-and-audio carousel', carouselCount === 1 && firstImageDetails.width > 0 && !!audioSource, JSON.stringify({carouselCount,firstImageDetails,audioSourcePresent:!!audioSource}));
 
+  // Account B opened the feed before Account A published. Refresh once to verify
+  // the persisted public post is visible to another signed-in account.
+  await pageB.reload({ waitUntil: 'domcontentloaded' });
+  await pageB.getByRole('heading', { name: 'Welcome to Unitary' }).waitFor({ timeout: 30000 });
   const cardB = pageB.locator('article').filter({ hasText: caption }).first();
   await cardB.waitFor({ timeout: 30000 });
-  check('Account B sees the published post', true);
+  check('Account B sees the published post after refreshing the feed', true);
   await cardB.getByRole('button', { name: 'Like post', exact: true }).click();
   await cardB.getByRole('button', { name: 'Unlike post', exact: true }).waitFor({ timeout: 15000 });
   await cardB.getByRole('button', { name: 'Dislike post', exact: true }).click();
