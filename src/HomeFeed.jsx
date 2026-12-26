@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from './supabaseClient.js';
-import { ImagePlus, Heart, Bookmark, MessageCircle, Send, X, ChevronLeft, ChevronRight, Plus, Video, LoaderCircle, MoreHorizontal, Volume2, Trash2 } from 'lucide-react';
+import { ImagePlus, Heart, ThumbsDown, Bookmark, MessageCircle, Send, X, ChevronLeft, ChevronRight, Plus, Video, LoaderCircle, MoreHorizontal, Volume2, Trash2 } from 'lucide-react';
 
 const MAX_MEDIA = 24;
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
@@ -65,6 +65,7 @@ export default function HomeFeed({ user }) {
         profile: null,
         media: p.media_path ? [{media_path:p.media_path,media_type:'image',url:publicUrl(POST_BUCKET,p.media_path)}] : [],
         likes: [],
+        dislikes: [],
         saved: false,
         comments: []
       })));
@@ -73,14 +74,15 @@ export default function HomeFeed({ user }) {
       setProfile(profileResult.data);
       const ids = [...new Set(postRows.map(p => p.user_id))];
       const postIds = postRows.map(p => p.id);
-      const [profilesResult, mediaResult, likesResult, savesResult, commentsResult] = await Promise.all([
+      const [profilesResult, mediaResult, likesResult, dislikesResult, savesResult, commentsResult] = await Promise.all([
         ids.length ? supabase.from('profiles').select('id,username,display_name,full_name,avatar_url,avatar_path').in('id',ids) : Promise.resolve({data:[],error:null}),
         postIds.length ? supabase.from('post_media').select('id,post_id,media_path,media_type,sort_order').in('post_id',postIds).order('sort_order') : Promise.resolve({data:[],error:null}),
-        postIds.length ? supabase.from('likes').select('post_id,user_id').in('post_id',postIds) : Promise.resolve({data:[],error:null}),
+        postIds.length ? supabase.from('likes').select('id,post_id,user_id').in('post_id',postIds) : Promise.resolve({data:[],error:null}),
+        postIds.length ? supabase.from('post_dislikes').select('post_id,user_id').in('post_id',postIds) : Promise.resolve({data:[],error:null}),
         postIds.length ? supabase.from('saved_posts').select('post_id,user_id').eq('user_id',user.id).in('post_id',postIds) : Promise.resolve({data:[],error:null}),
         postIds.length ? supabase.from('comments').select('id,post_id,user_id,content,created_at').in('post_id',postIds).order('created_at',{ascending:true}) : Promise.resolve({data:[],error:null})
       ]);
-      for (const result of [profilesResult,mediaResult,likesResult,savesResult,commentsResult]) if (result.error) throw result.error;
+      for (const result of [profilesResult,mediaResult,likesResult,dislikesResult,savesResult,commentsResult]) if (result.error) throw result.error;
       const profileMap = new Map((profilesResult.data || []).map(p => [p.id,p]));
       const mediaMap = new Map();
       for (const item of mediaResult.data || []) {
@@ -106,6 +108,7 @@ export default function HomeFeed({ user }) {
         profile:profileMap.get(p.user_id),
         media:mediaMap.get(p.id)?.length ? mediaMap.get(p.id) : (p.media_path ? [{media_path:p.media_path,media_type:'image',url:publicUrl(POST_BUCKET,p.media_path)}] : []),
         likes:(likesResult.data || []).filter(l => l.post_id === p.id),
+        dislikes:(dislikesResult.data || []).filter(d => d.post_id === p.id),
         saved:(savesResult.data || []).some(s => s.post_id === p.id),
         comments:commentsByPost.get(p.id) || []
       })));
@@ -129,8 +132,35 @@ export default function HomeFeed({ user }) {
     if (!supabase || !user?.id) return undefined;
     const channel = supabase.channel('unitary-home-feed-' + user.id)
       .on('postgres_changes',{event:'*',schema:'public',table:'posts'},loadFeed)
-      .on('postgres_changes',{event:'*',schema:'public',table:'likes'},loadFeed)
-      .on('postgres_changes',{event:'*',schema:'public',table:'comments'},loadFeed)
+      .on('postgres_changes',{event:'INSERT',schema:'public',table:'likes'},({new:row}) => {
+        setPosts(old => old.map(p => p.id !== row.post_id || p.likes.some(l => l.id === row.id)
+          ? p : {...p, likes:[...p.likes,row]}));
+      })
+      .on('postgres_changes',{event:'DELETE',schema:'public',table:'likes'},({old:row}) => {
+        setPosts(old => old.map(p => p.id !== row.post_id ? p : {...p,likes:p.likes.filter(l => l.id !== row.id)}));
+      })
+      .on('postgres_changes',{event:'INSERT',schema:'public',table:'post_dislikes'},({new:row}) => {
+        setPosts(old => old.map(p => p.id !== row.post_id || p.dislikes.some(d => d.user_id === row.user_id)
+          ? p : {...p,dislikes:[...p.dislikes,row]}));
+      })
+      .on('postgres_changes',{event:'DELETE',schema:'public',table:'post_dislikes'},({old:row}) => {
+        setPosts(old => old.map(p => p.id !== row.post_id ? p : {...p,dislikes:p.dislikes.filter(d => d.user_id !== row.user_id)}));
+      })
+      .on('postgres_changes',{event:'INSERT',schema:'public',table:'comments'},async ({new:row}) => {
+        const {data:commentProfile} = await supabase.from('profiles')
+          .select('id,username,display_name,full_name,avatar_url,avatar_path').eq('id',row.user_id).maybeSingle();
+        setPosts(old => old.map(p => p.id !== row.post_id || p.comments.some(c => c.id === row.id)
+          ? p : {...p,comments:[...p.comments,{...row,profile:commentProfile}]}));
+      })
+      .on('postgres_changes',{event:'DELETE',schema:'public',table:'comments'},({old:row}) => {
+        setPosts(old => old.map(p => ({...p,comments:p.comments.filter(c => c.id !== row.id)})));
+      })
+      .on('postgres_changes',{event:'INSERT',schema:'public',table:'saved_posts'},({new:row}) => {
+        if(row.user_id === user.id) setPosts(old => old.map(p => p.id === row.post_id ? {...p,saved:true} : p));
+      })
+      .on('postgres_changes',{event:'DELETE',schema:'public',table:'saved_posts'},({old:row}) => {
+        if(row.user_id === user.id) setPosts(old => old.map(p => p.id === row.post_id ? {...p,saved:false} : p));
+      })
       .on('postgres_changes',{event:'*',schema:'public',table:'stories'},loadFeed)
       .subscribe();
     return () => { supabase.removeChannel(channel); };
@@ -140,18 +170,50 @@ export default function HomeFeed({ user }) {
   const toggleLike = async post => {
     const key='like-'+post.id; if (busyIds[key]) return; setBusy(key,true);
     const already=post.likes.some(l=>l.user_id===user.id);
-    setPosts(old=>old.map(p=>p.id===post.id?{...p,likes:already?p.likes.filter(l=>l.user_id!==user.id):[...p.likes,{post_id:p.id,user_id:user.id}]}:p));
-    const result = already
-      ? await supabase.from('likes').delete().eq('post_id',post.id).eq('user_id',user.id)
-      : await supabase.from('likes').insert({post_id:post.id,user_id:user.id});
-    if(result.error){setError(result.error.message);loadFeed();}
+    const wasDisliked=post.dislikes.some(d=>d.user_id===user.id);
+    setPosts(old=>old.map(p=>p.id!==post.id?p:{
+      ...p,
+      likes:already?p.likes.filter(l=>l.user_id!==user.id):[...p.likes,{id:'pending-'+user.id,post_id:p.id,user_id:user.id}],
+      dislikes:!already&&wasDisliked?p.dislikes.filter(d=>d.user_id!==user.id):p.dislikes
+    }));
+    let result;
+    if(already) result=await supabase.from('likes').delete().eq('post_id',post.id).eq('user_id',user.id);
+    else {
+      if(wasDisliked) result=await supabase.from('post_dislikes').delete().eq('post_id',post.id).eq('user_id',user.id);
+      if(!result?.error) result=await supabase.from('likes').insert({post_id:post.id,user_id:user.id});
+    }
+    if(result?.error){
+      setError(result.error.message);
+      setPosts(old=>old.map(p=>p.id===post.id?{...p,likes:post.likes,dislikes:post.dislikes}:p));
+    }
+    setBusy(key,false);
+  };
+  const toggleDislike = async post => {
+    const key='dislike-'+post.id; if (busyIds[key]) return; setBusy(key,true);
+    const already=post.dislikes.some(d=>d.user_id===user.id);
+    const wasLiked=post.likes.some(l=>l.user_id===user.id);
+    setPosts(old=>old.map(p=>p.id!==post.id?p:{
+      ...p,
+      dislikes:already?p.dislikes.filter(d=>d.user_id!==user.id):[...p.dislikes,{post_id:p.id,user_id:user.id}],
+      likes:!already&&wasLiked?p.likes.filter(l=>l.user_id!==user.id):p.likes
+    }));
+    let result;
+    if(already) result=await supabase.from('post_dislikes').delete().eq('post_id',post.id).eq('user_id',user.id);
+    else {
+      if(wasLiked) result=await supabase.from('likes').delete().eq('post_id',post.id).eq('user_id',user.id);
+      if(!result?.error) result=await supabase.from('post_dislikes').insert({post_id:post.id,user_id:user.id});
+    }
+    if(result?.error){
+      setError(result.error.message);
+      setPosts(old=>old.map(p=>p.id===post.id?{...p,likes:post.likes,dislikes:post.dislikes}:p));
+    }
     setBusy(key,false);
   };
   const toggleSave = async post => {
     const key='save-'+post.id; if(busyIds[key]) return; setBusy(key,true);
     const next=!post.saved; setPosts(old=>old.map(p=>p.id===post.id?{...p,saved:next}:p));
     const result=next?await supabase.from('saved_posts').insert({post_id:post.id,user_id:user.id}):await supabase.from('saved_posts').delete().eq('post_id',post.id).eq('user_id',user.id);
-    if(result.error){setError(result.error.message);loadFeed();}
+    if(result.error){setError(result.error.message);setPosts(old=>old.map(p=>p.id===post.id?{...p,saved:!next}:p));}
     setBusy(key,false);
   };
   const addComment = async post => {
@@ -254,7 +316,7 @@ export default function HomeFeed({ user }) {
       <input ref={storyInput} type="file" accept="image/*,video/*" className="hidden" onChange={e=>createStory(e.target.files?.[0])}/>
     </section>
     <div className="flex items-center justify-between px-1"><h2 className="text-lg font-semibold">For you</h2><button onClick={loadFeed} className="text-xs text-purple-200/70">Refresh</button></div>
-    {loading?<div className="flex items-center justify-center gap-2 py-12 text-sm text-purple-100/70"><LoaderCircle className="animate-spin" size={18}/> Loading your feed…</div>:posts.length===0?<div className="rounded-3xl border border-white/10 bg-[#10091f]/75 px-6 py-12 text-center"><div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-purple-500/15 text-purple-100"><ImagePlus size={25}/></div><h2 className="text-lg font-semibold">Your feed is waiting for its first post</h2><p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-purple-100/60">Create a post or follow people to see their public updates here.</p><button onClick={()=>setComposerOpen(true)} className="mt-5 rounded-full bg-violet-600 px-5 py-2.5 text-sm font-semibold">Create your first post</button></div>:posts.map(post=><PostCard key={post.id} post={post} user={user} onLike={()=>toggleLike(post)} onSave={()=>toggleSave(post)} onDelete={()=>deletePost(post)} commentOpen={!!commentOpen[post.id]} setCommentOpen={v=>setCommentOpen(old=>({...old,[post.id]:v}))} draft={commentDrafts[post.id]||''} setDraft={v=>setCommentDrafts(old=>({...old,[post.id]:v}))} onComment={()=>addComment(post)} busy={!!busyIds['comment-'+post.id]}/>)}
+    {loading?<div className="flex items-center justify-center gap-2 py-12 text-sm text-purple-100/70"><LoaderCircle className="animate-spin" size={18}/> Loading your feed…</div>:posts.length===0?<div className="rounded-3xl border border-white/10 bg-[#10091f]/75 px-6 py-12 text-center"><div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-purple-500/15 text-purple-100"><ImagePlus size={25}/></div><h2 className="text-lg font-semibold">Your feed is waiting for its first post</h2><p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-purple-100/60">Create a post or follow people to see their public updates here.</p><button onClick={()=>setComposerOpen(true)} className="mt-5 rounded-full bg-violet-600 px-5 py-2.5 text-sm font-semibold">Create your first post</button></div>:posts.map(post=><PostCard key={post.id} post={post} user={user} onLike={()=>toggleLike(post)} onDislike={()=>toggleDislike(post)} onSave={()=>toggleSave(post)} onDelete={()=>deletePost(post)} commentOpen={!!commentOpen[post.id]} setCommentOpen={v=>setCommentOpen(old=>({...old,[post.id]:v}))} draft={commentDrafts[post.id]||''} setDraft={v=>setCommentDrafts(old=>({...old,[post.id]:v}))} onComment={()=>addComment(post)} busy={!!busyIds['comment-'+post.id]}/>)}
     {composerOpen&&<PostComposer onClose={()=>setComposerOpen(false)} onPublish={createPost}/>}
     {storyViewer&&<StoryViewer data={storyViewer} onChange={setStoryViewer} onClose={()=>setStoryViewer(null)}/>}
   </div>;
@@ -292,10 +354,11 @@ function PostComposer({onClose,onPublish}){
   </div>;
 }
 
-function PostCard({post,user,onLike,onSave,onDelete,commentOpen,setCommentOpen,draft,setDraft,onComment,busy}){
+function PostCard({post,user,onLike,onDislike,onSave,onDelete,commentOpen,setCommentOpen,draft,setDraft,onComment,busy}){
   const [slide,setSlide]=useState(0);
   const [showAllComments,setShowAllComments]=useState(false);
   const liked=post.likes.some(l=>l.user_id===user.id);
+  const disliked=(post.dislikes||[]).some(d=>d.user_id===user.id);
   const media=post.media||[];
   return <article className="overflow-hidden rounded-3xl border border-white/10 bg-[#10091f]/85 shadow-xl shadow-black/10 backdrop-blur-xl">
     <div className="flex items-center gap-3 p-4">
@@ -308,7 +371,7 @@ function PostCard({post,user,onLike,onSave,onDelete,commentOpen,setCommentOpen,d
       {media[slide]?.media_type==='video'?<video key={media[slide].url} src={media[slide].url} controls playsInline className="max-h-[70vh] w-full object-contain"/>:media[slide]?.media_type==='audio'?<div className="p-8"><audio src={media[slide].url} controls className="w-full"/></div>:<img src={media[slide]?.url} alt="Post media" loading="lazy" className="max-h-[70vh] w-full object-contain"/>}
       {media.length>1&&<><button onClick={()=>setSlide((slide-1+media.length)%media.length)} aria-label="Previous media" className="absolute left-2 top-1/2 rounded-full bg-black/60 p-2"><ChevronLeft size={20}/></button><button onClick={()=>setSlide((slide+1)%media.length)} aria-label="Next media" className="absolute right-2 top-1/2 rounded-full bg-black/60 p-2"><ChevronRight size={20}/></button><span className="absolute right-3 top-3 rounded-full bg-black/60 px-2 py-1 text-xs">{slide+1}/{media.length}</span><div className="flex justify-center gap-1.5 py-2">{media.map((_,i)=><button key={i} onClick={()=>setSlide(i)} aria-label={'Show item '+(i+1)} className={'h-1.5 w-1.5 rounded-full '+(slide===i?'bg-purple-300':'bg-white/30')}/>)}</div></>}
     </div>}
-    <div className="flex items-center gap-5 px-4 py-3"><button onClick={onLike} className={'flex items-center gap-2 text-sm '+(liked?'text-pink-300':'text-purple-100/80')} aria-label={liked?'Unlike post':'Like post'}><Heart size={21} fill={liked?'currentColor':'none'}/><span>{post.likes.length}</span></button><button onClick={()=>setCommentOpen(!commentOpen)} className="flex items-center gap-2 text-sm text-purple-100/80"><MessageCircle size={21}/><span>{post.comments.length}</span></button><button onClick={onSave} className={'ml-auto text-purple-100/80 '+(post.saved?'text-purple-300':'')} aria-label={post.saved?'Unsave post':'Save post'}><Bookmark size={21} fill={post.saved?'currentColor':'none'}/></button></div>
+    <div className="flex items-center gap-5 px-4 py-3"><button onClick={onLike} className={'flex items-center gap-2 text-sm '+(liked?'text-pink-300':'text-purple-100/80')} aria-label={liked?'Unlike post':'Like post'}><Heart size={21} fill={liked?'currentColor':'none'}/><span>{post.likes.length}</span></button><button onClick={onDislike} className={'flex items-center gap-2 text-sm '+(disliked?'text-amber-300':'text-purple-100/80')} aria-label={disliked?'Remove dislike':'Dislike post'}><ThumbsDown size={20} fill={disliked?'currentColor':'none'}/><span>{(post.dislikes||[]).length}</span></button><button onClick={()=>setCommentOpen(!commentOpen)} className="flex items-center gap-2 text-sm text-purple-100/80"><MessageCircle size={21}/><span>{post.comments.length}</span></button><button onClick={onSave} className={'ml-auto text-purple-100/80 '+(post.saved?'text-purple-300':'')} aria-label={post.saved?'Unsave post':'Save post'}><Bookmark size={21} fill={post.saved?'currentColor':'none'}/></button></div>
     {post.comments.length>0&&<div className="px-4 pb-3">{(showAllComments?post.comments:post.comments.slice(-2)).map(c=><p key={c.id} className="mb-1 text-xs leading-5"><span className="font-semibold text-purple-100">{c.profile?.username?'@'+c.profile.username:'Member'} </span><span className="text-white/80">{c.content}</span></p>)}{post.comments.length>2&&!showAllComments&&<button onClick={()=>setShowAllComments(true)} className="mt-1 text-xs text-purple-200/60">View all {post.comments.length} comments</button>}</div>}
     {commentOpen&&<form onSubmit={e=>{e.preventDefault();onComment();}} className="flex items-center gap-2 border-t border-white/10 p-3"><input value={draft} onChange={e=>setDraft(e.target.value)} maxLength={1000} placeholder="Write a comment…" className="min-w-0 flex-1 rounded-full border border-white/10 bg-black/20 px-4 py-2.5 text-sm outline-none placeholder:text-purple-100/40"/><button disabled={busy||!draft.trim()} aria-label="Send comment" className="rounded-full bg-violet-600 p-2.5 disabled:opacity-40"><Send size={16}/></button></form>}
   </article>;
