@@ -13,7 +13,9 @@ const contextB = await browser.newContext();
 const pageA = await contextA.newPage();
 const pageB = await contextB.newPage();
 const errors = [];
+const failedResponses = [];
 for (const page of [pageA, pageB]) {
+  page.on('response', async response => { if (response.status() >= 400) failedResponses.push({status:response.status(),url:response.url(),body:(await response.text().catch(()=>'' )).slice(0,500)}); });
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
 }
@@ -85,6 +87,7 @@ try {
   check('Realtime dislike count appears in Account A feed', (await dislikeCount.textContent())?.trim() === '1', await dislikeCount.textContent());
   check('Realtime comment appears in Account A feed', await cardA.getByText(/Automated test comment/).count() >= 1);
   check('No uncaught browser or console errors', errors.length === 0, errors.slice(0, 5).join(' | '));
+  if (failedResponses.length) console.log('FAILED_HTTP_RESPONSES=' + JSON.stringify(failedResponses.slice(0,10)));
   console.log('TEST_RESULTS=' + JSON.stringify(results));
   if (results.some(item => item.status === 'FAIL')) throw new Error('One or more social feature checks failed.');
 } finally {
