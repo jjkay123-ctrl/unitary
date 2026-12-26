@@ -25,7 +25,6 @@ async function signIn(page, account) {
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.getByRole('heading', { name: 'Welcome to Unitary' }).waitFor({ timeout: 30000 });
   await page.getByRole('button', { name: 'Messages' }).click();
-  await page.getByText('Direct conversation', { exact: false }).waitFor({ timeout: 15000 }).catch(()=>{});
 }
 try {
   await Promise.all([signIn(pageA, A), signIn(pageB, B)]);
