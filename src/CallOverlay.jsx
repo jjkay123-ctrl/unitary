@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Camera, CameraOff, Mic, MicOff, PhoneOff, Video, LoaderCircle } from 'lucide-react';
 import { Room, RoomEvent } from 'livekit-client';
+import { supabase } from './supabaseClient.js';
 
 function VideoTile({ track, muted = false, label }) {
   const videoRef = useRef(null);
@@ -42,7 +43,7 @@ export default function CallOverlay({ call, peer, onEnd }) {
     let room;
     const connect = async () => {
       try {
-        const { data, error: tokenError } = await window.__unitarySupabase.functions.invoke('unitary-calls-supabase', {
+        const { data, error: tokenError } = await supabase.functions.invoke('unitary-calls-supabase', {
           body: { action: 'token', callId: call.id }
         });
         if (tokenError || data?.error || !data?.token || !data?.serverUrl) {
