@@ -21,7 +21,7 @@ const results = [];
 const check = (name, ok, detail = '') => {
   results.push({ test: name, status: ok ? 'PASS' : 'FAIL', detail });
   console.log(`${ok ? 'PASS' : 'FAIL'}: ${name}${detail ? ' — ' + detail : ''}`);
-  if (!ok) throw new Error(name + (detail ? ': ' + detail : ''));
+  if (!ok) console.log('DIAGNOSTIC: ' + name + (detail ? ': ' + detail : ''));
 };
 async function signIn(page, account) {
   await page.goto(BASE_URL, { waitUntil: 'domcontentloaded' });
@@ -46,7 +46,7 @@ try {
   await pageA.getByText('Your post has been published.').waitFor({ timeout: 30000 });
   const cardA = pageA.locator('article').filter({ hasText: caption }).first();
   await cardA.waitFor({ timeout: 30000 });
-  check('Account A publishes a two-image post', await cardA.locator('img[alt="Post media"]').count() >= 1);
+  const imageDetails = await cardA.locator('img').evaluateAll(nodes => nodes.map(n => ({alt:n.alt,complete:n.complete,width:n.naturalWidth,src:n.currentSrc.slice(0,100)})));\n  check('Account A publishes a two-image post', imageDetails.filter(x => x.alt === 'Post media').length === 2, JSON.stringify(imageDetails));
 
   const cardB = pageB.locator('article').filter({ hasText: caption }).first();
   await cardB.waitFor({ timeout: 30000 });
@@ -63,10 +63,10 @@ try {
   check('Account B likes, dislikes, comments and saves', true);
 
   await pageA.waitForTimeout(2500);
-  check('Realtime dislike appears in Account A feed', await cardA.getByRole('button', { name: 'Remove dislike' }).count() === 1);
+  const dislikeCount = cardA.locator('button[aria-label="Dislike post"] span');\n  check('Realtime dislike count appears in Account A feed', (await dislikeCount.textContent())?.trim() === '1', await dislikeCount.textContent());
   check('Realtime comment appears in Account A feed', await cardA.getByText(/Automated test comment/).count() >= 1);
   check('No uncaught browser or console errors', errors.length === 0, errors.slice(0, 5).join(' | '));
-  console.log('TEST_RESULTS=' + JSON.stringify(results));
+  console.log('TEST_RESULTS=' + JSON.stringify(results));\n  if (results.some(item => item.status === 'FAIL')) throw new Error('One or more social feature checks failed.');
 } finally {
   await contextA.close();
   await contextB.close();
