@@ -158,11 +158,27 @@ export default function DirectMessages({ user }) {
         setNotice(row.status === 'declined' ? 'Call declined' : 'Call ended');
       }
     };
+    const refreshCalls = async () => {
+      const { data } = await supabase.from('unitary_calls').select('*')
+        .or('caller_id.eq.' + user.id + ',callee_id.eq.' + user.id)
+        .in('status', ['ringing','accepted']).order('created_at', { ascending: false }).limit(5);
+      if (!mounted) return;
+      const rows = data || [];
+      const incoming = rows.find(row => row.callee_id === user.id && row.status === 'ringing');
+      const active = rows.find(row => row.status === 'accepted') ||
+        rows.find(row => row.caller_id === user.id && row.status === 'ringing');
+      setIncomingCall(incoming || null);
+      setActiveCall(active || null);
+    };
     const incomingId = new URLSearchParams(window.location.search).get('incomingCall');
-    const initialCallQuery = incomingId
-      ? supabase.from('unitary_calls').select('*').eq('id', incomingId).eq('callee_id', user.id).eq('status', 'ringing').maybeSingle()
-      : supabase.from('unitary_calls').select('*').eq('callee_id', user.id).eq('status', 'ringing').order('created_at', { ascending: false }).limit(1).maybeSingle();
-    initialCallQuery.then(({ data }) => { if (mounted && data) setIncomingCall(data); });
+    if (incomingId) {
+      supabase.from('unitary_calls').select('*').eq('id', incomingId).eq('callee_id', user.id).eq('status', 'ringing').maybeSingle()
+        .then(({ data }) => { if (mounted && data) setIncomingCall(data); });
+    }
+    refreshCalls();
+    const callRefreshTimer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') refreshCalls();
+    }, 2500);
     const onServiceWorkerMessage = async event => {
       if (event.data?.type !== 'UNITARY_INCOMING_CALL' || !event.data.callId) return;
       const { data } = await supabase.from('unitary_calls').select('*').eq('id', event.data.callId).eq('callee_id', user.id).eq('status', 'ringing').maybeSingle();
@@ -174,7 +190,7 @@ export default function DirectMessages({ user }) {
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'unitary_calls', filter: 'callee_id=eq.' + user.id }, handleCallChange)
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'unitary_calls', filter: 'caller_id=eq.' + user.id }, handleCallChange)
       .subscribe();
-    return () => { mounted = false; navigator.serviceWorker?.removeEventListener('message', onServiceWorkerMessage); supabase.removeChannel(channel); };
+    return () => { mounted = false; window.clearInterval(callRefreshTimer); navigator.serviceWorker?.removeEventListener('message', onServiceWorkerMessage); supabase.removeChannel(channel); };
   }, [user.id]);
 
   const enableCallNotifications = async () => {
