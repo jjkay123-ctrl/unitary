@@ -45,6 +45,12 @@ async function verifyCall(type, label) {
   await pageA.getByRole('dialog', { name: label + ' call' }).waitFor({ state: 'detached', timeout: 20000 });
   await pageB.getByRole('dialog', { name: label + ' call' }).waitFor({ state: 'detached', timeout: 20000 });
   console.log(`PASS: ${label} call ended for both accounts.`);
+  for (const page of [pageA, pageB]) {
+    const feedback = page.getByRole('dialog', { name: 'Rate your call' });
+    if (await feedback.isVisible().catch(() => false)) {
+      await feedback.getByRole('button', { name: 'Skip' }).click();
+    }
+  }
 }
 try {
   await Promise.all([signIn(pageA, A), signIn(pageB, B)]);
