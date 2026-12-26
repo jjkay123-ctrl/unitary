@@ -112,7 +112,15 @@ export default function DirectMessages({ user }) {
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'unitary_message_attachments' }, () => load())
       .subscribe();
-    return () => { supabase.removeChannel(channel); };
+    // Realtime can take a moment to finish subscribing after the first conversation load.
+    // A lightweight refresh is a safety net so messages sent during that window are not missed.
+    const refreshTimer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') load();
+    }, 4000);
+    return () => {
+      window.clearInterval(refreshTimer);
+      supabase.removeChannel(channel);
+    };
   }, [load, user.id]);
 
   const contacts = useMemo(() => {
