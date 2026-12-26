@@ -133,15 +133,25 @@ export default function HomeFeed({ user }) {
     const channel = supabase.channel('unitary-home-feed-' + user.id)
       .on('postgres_changes',{event:'*',schema:'public',table:'posts'},loadFeed)
       .on('postgres_changes',{event:'INSERT',schema:'public',table:'likes'},({new:row}) => {
-        setPosts(old => old.map(p => p.id !== row.post_id || p.likes.some(l => l.id === row.id)
-          ? p : {...p, likes:[...p.likes,row]}));
+        setPosts(old => old.map(p => {
+          if(p.id !== row.post_id) return p;
+          if(p.likes.some(l => l.user_id === row.user_id)) {
+            return {...p,likes:p.likes.map(l => l.user_id === row.user_id ? row : l)};
+          }
+          return {...p,likes:[...p.likes,row]};
+        }));
       })
       .on('postgres_changes',{event:'DELETE',schema:'public',table:'likes'},({old:row}) => {
         setPosts(old => old.map(p => ({...p,likes:p.likes.filter(l => l.id !== row.id)})));
       })
       .on('postgres_changes',{event:'INSERT',schema:'public',table:'post_dislikes'},({new:row}) => {
-        setPosts(old => old.map(p => p.id !== row.post_id || p.dislikes.some(d => d.user_id === row.user_id)
-          ? p : {...p,dislikes:[...p.dislikes,row]}));
+        setPosts(old => old.map(p => {
+          if(p.id !== row.post_id) return p;
+          if(p.dislikes.some(item => item.user_id === row.user_id)) {
+            return {...p,dislikes:p.dislikes.map(item => item.user_id === row.user_id ? row : item)};
+          }
+          return {...p,dislikes:[...p.dislikes,row]};
+        }));
       })
       .on('postgres_changes',{event:'DELETE',schema:'public',table:'post_dislikes'},({old:row}) => {
         setPosts(old => old.map(p => p.id !== row.post_id ? p : {...p,dislikes:p.dislikes.filter(d => d.user_id !== row.user_id)}));
