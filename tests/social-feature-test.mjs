@@ -95,6 +95,8 @@ try {
   await noteDialog.locator('input[type="file"]').setInputFiles({name:'unitary-test-note.wav',mimeType:'audio/wav',buffer:audio});
   await noteDialog.getByRole('button', { name: 'Publish note' }).click();
   await pageA.getByText(/UNITARY AUTOMATED NOTE/).waitFor({ timeout: 20000 });
+  await pageB.reload({waitUntil:'domcontentloaded'});
+  await pageB.getByRole('heading', { name: 'Welcome to Unitary' }).waitFor({ timeout: 30000 });
   await pageB.getByText(/UNITARY AUTOMATED NOTE/).waitFor({ timeout: 20000 });
   check('Audio note publishes and is visible to the second account', true);
 
