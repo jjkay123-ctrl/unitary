@@ -64,10 +64,12 @@ try {
   check('Account B likes, dislikes, comments and saves', true);
 
   await pageA.waitForTimeout(2500);
-  const dislikeCount = cardA.locator('button[aria-label="Dislike post"] span');\n  check('Realtime dislike count appears in Account A feed', (await dislikeCount.textContent())?.trim() === '1', await dislikeCount.textContent());
+  const dislikeCount = cardA.locator('button[aria-label="Dislike post"] span');
+  check('Realtime dislike count appears in Account A feed', (await dislikeCount.textContent())?.trim() === '1', await dislikeCount.textContent());
   check('Realtime comment appears in Account A feed', await cardA.getByText(/Automated test comment/).count() >= 1);
   check('No uncaught browser or console errors', errors.length === 0, errors.slice(0, 5).join(' | '));
-  console.log('TEST_RESULTS=' + JSON.stringify(results));\n  if (results.some(item => item.status === 'FAIL')) throw new Error('One or more social feature checks failed.');
+  console.log('TEST_RESULTS=' + JSON.stringify(results));
+  if (results.some(item => item.status === 'FAIL')) throw new Error('One or more social feature checks failed.');
 } finally {
   await contextA.close();
   await contextB.close();
