@@ -32,7 +32,6 @@ jobs:
       - name: Test direct messages between two dedicated accounts
         run: node tests/messaging-test.mjs
         env:
-          UNItARY_AUTOTEST_A_EMAIL: ${{ secrets.UNItARY_AUTOTEST_A_EMAIL }}
           UNITARY_AUTOTEST_A_EMAIL: ${{ secrets.UNITARY_AUTOTEST_A_EMAIL }}
           UNITARY_AUTOTEST_A_PASSWORD: ${{ secrets.UNITARY_AUTOTEST_A_PASSWORD }}
           UNITARY_AUTOTEST_B_EMAIL: ${{ secrets.UNITARY_AUTOTEST_B_EMAIL }}
