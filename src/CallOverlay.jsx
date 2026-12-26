@@ -111,24 +111,28 @@ export default function CallOverlay({ call, peer, onEnd }) {
 
   const remoteVideo = remoteTracks.find(item => item.kind === 'video')?.track;
   const remoteAudio = remoteTracks.filter(item => item.kind === 'audio').map(item => item.track);
-  return <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/90 p-3" role="dialog" aria-modal="true" aria-label={call.call_type === 'video' ? 'Video call' : 'Voice call'}>
-    <div className="flex max-h-[94dvh] w-full max-w-xl flex-col overflow-hidden rounded-3xl border border-white/15 bg-[#10091f] shadow-2xl">
-      <header className="flex items-center justify-between border-b border-white/10 px-4 py-3">
+  return <div className="fixed inset-0 z-[100] flex h-[100dvh] w-screen items-stretch justify-stretch overflow-hidden bg-black p-0" role="dialog" aria-modal="true" aria-label={call.call_type === 'video' ? 'Video call' : 'Voice call'}>
+    <div className="flex h-[100dvh] w-full max-w-none flex-col overflow-hidden bg-[#10091f] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
+      <header className="z-10 flex items-center justify-between border-b border-white/10 px-4 py-4">
         <div><p className="font-semibold">{peer?.display_name || peer?.username || 'Unitary member'}</p><p className="text-xs text-purple-100/55">{call.call_type === 'video' ? 'Video call' : 'Voice call'}</p></div>
         <span className="text-xs text-purple-100/55">{connecting ? 'Connecting…' : error ? 'Connection issue' : 'Connected'}</span>
       </header>
-      <div className="grid min-h-[45vh] flex-1 grid-cols-1 gap-2 p-3 sm:grid-cols-2">
+      <div className="relative min-h-0 flex-1 overflow-hidden bg-black">
         {call.call_type === 'video' ? <>
-          {remoteVideo ? <VideoTile track={remoteVideo} label={peer?.display_name || 'Participant'}/> : <div className="flex min-h-48 items-center justify-center rounded-2xl bg-black/50 text-center text-sm text-purple-100/55">{connecting ? <LoaderCircle className="animate-spin"/> : 'Waiting for the other camera…'}</div>}
-          {localVideo && cameraOn ? <VideoTile track={localVideo} muted label="You"/> : <div className="flex min-h-36 items-center justify-center rounded-2xl bg-black/40 text-sm text-purple-100/55">Your camera is off</div>}
-        </> : <div className="col-span-full flex flex-col items-center justify-center rounded-2xl bg-gradient-to-br from-violet-900/60 to-[#090511] p-8 text-center"><div className="mb-4 flex h-24 w-24 items-center justify-center rounded-full border border-purple-200/20 bg-purple-500/20 text-3xl font-bold">{String(peer?.display_name || peer?.username || 'U').slice(0,1).toUpperCase()}</div><p className="font-semibold">{peer?.display_name || peer?.username || 'Unitary member'}</p><p className="mt-2 text-xs text-purple-100/55">{connecting ? 'Connecting your call…' : 'Voice call in progress'}</p></div>}
+          {remoteVideo
+            ? <div className="absolute inset-0"><VideoTile track={remoteVideo} label={peer?.display_name || 'Participant'}/></div>
+            : <div className="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-br from-violet-950 to-black text-center text-sm text-purple-100/60"><div className="mb-4 flex h-24 w-24 items-center justify-center rounded-full border border-purple-200/20 bg-purple-500/20 text-3xl font-bold">{String(peer?.display_name || peer?.username || 'U').slice(0,1).toUpperCase()}</div><p>{peer?.display_name || peer?.username || 'Unitary member'}</p><p className="mt-2">{connecting ? 'Connecting video…' : 'Waiting for their camera…'}</p></div>}
+          <div className="absolute bottom-5 right-4 z-10 h-36 w-28 overflow-hidden rounded-2xl border border-white/30 bg-black shadow-xl sm:bottom-6 sm:right-6 sm:h-48 sm:w-36">
+            {localVideo && cameraOn ? <VideoTile track={localVideo} muted label="You"/> : <div className="flex h-full items-center justify-center text-center text-xs text-white/65">Camera off</div>}
+          </div>
+        </> : <div className="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-br from-violet-950 via-[#10091f] to-black p-8 text-center"><div className="mb-5 flex h-28 w-28 items-center justify-center rounded-full border border-purple-200/20 bg-purple-500/20 text-4xl font-bold">{String(peer?.display_name || peer?.username || 'U').slice(0,1).toUpperCase()}</div><p className="text-xl font-semibold">{peer?.display_name || peer?.username || 'Unitary member'}</p><p className="mt-3 text-sm text-purple-100/55">{connecting ? 'Connecting your call…' : 'Voice call in progress'}</p></div>}
         {remoteAudio.map((track,index)=><AudioTile key={track.sid || index} track={track}/>)}
       </div>
       {error && <p role="alert" className="mx-4 mb-2 rounded-xl bg-rose-500/10 px-3 py-2 text-xs text-rose-200">{error}</p>}
-      <footer className="flex items-center justify-center gap-3 border-t border-white/10 p-4">
-        <button onClick={toggleMic} disabled={connecting} aria-label={micOn ? 'Mute microphone' : 'Unmute microphone'} className="flex h-12 w-12 items-center justify-center rounded-full bg-white/10 disabled:opacity-40">{micOn ? <Mic/> : <MicOff/>}</button>
+      <footer className="flex items-center justify-center gap-5 border-t border-white/10 px-4 py-6">
+        <button onClick={toggleMic} disabled={connecting} aria-label={micOn ? 'Mute microphone' : 'Unmute microphone'} className="flex h-14 w-14 items-center justify-center rounded-full bg-white/10 disabled:opacity-40">{micOn ? <Mic/> : <MicOff/>}</button>
         {call.call_type === 'video' && <button onClick={toggleCamera} disabled={connecting} aria-label={cameraOn ? 'Turn camera off' : 'Turn camera on'} className="flex h-12 w-12 items-center justify-center rounded-full bg-white/10 disabled:opacity-40">{cameraOn ? <Camera/> : <CameraOff/>}</button>}
-        <button onClick={hangUp} disabled={ending} aria-label="End call" className="flex h-12 w-14 items-center justify-center rounded-full bg-rose-600 text-white disabled:opacity-50"><PhoneOff/></button>
+        <button onClick={hangUp} disabled={ending} aria-label="End call" className="flex h-16 w-16 items-center justify-center rounded-full bg-rose-600 text-white disabled:opacity-50"><PhoneOff/></button>
       </footer>
     </div>
   </div>;
