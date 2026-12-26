@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from './supabaseClient.js';
-import { MessageCircle, Send, ArrowLeft, Search, Check, CheckCheck, LoaderCircle, Paperclip, Smile, X, FileText, Image as ImageIcon, Film, Music } from 'lucide-react';
+import { MessageCircle, Send, ArrowLeft, Search, Check, CheckCheck, LoaderCircle, Paperclip, Smile, X, FileText, Image as ImageIcon, Film, Music, Phone, Video, PhoneOff } from 'lucide-react';
+import CallOverlay from './CallOverlay.jsx';
 
 const CHAT_BUCKET = 'chat-attachments';
 const MAX_FILES = 10;
@@ -64,6 +65,9 @@ export default function DirectMessages({ user }) {
   const [gifs, setGifs] = useState([]);
   const [gifLoading, setGifLoading] = useState(false);
   const [gifError, setGifError] = useState('');
+  const [activeCall, setActiveCall] = useState(null);
+  const [incomingCall, setIncomingCall] = useState(null);
+  const [callBusy, setCallBusy] = useState(false);
   const fileInput = useRef(null);
 
   const load = useCallback(async () => {
@@ -122,6 +126,72 @@ export default function DirectMessages({ user }) {
       supabase.removeChannel(channel);
     };
   }, [load, user.id]);
+
+  useEffect(() => {
+    let mounted = true;
+    const handleCallChange = payload => {
+      const row = payload.new;
+      if (!row?.id || !mounted) return;
+      if (row.callee_id === user.id && row.status === 'ringing') setIncomingCall(row);
+      if (row.caller_id === user.id && row.status === 'accepted') setActiveCall(row);
+      if (['declined','ended'].includes(row.status)) {
+        setIncomingCall(current => current?.id === row.id ? null : current);
+        setActiveCall(current => current?.id === row.id ? null : current);
+        setNotice(row.status === 'declined' ? 'Call declined' : 'Call ended');
+      }
+    };
+    supabase.from('unitary_calls').select('*').eq('callee_id', user.id).eq('status', 'ringing')
+      .order('created_at', { ascending: false }).limit(1)
+      .then(({ data }) => { if (mounted && data?.length) setIncomingCall(data[0]); });
+    const channel = supabase.channel('unitary-calls-' + user.id)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'unitary_calls', filter: 'callee_id=eq.' + user.id }, handleCallChange)
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'unitary_calls', filter: 'callee_id=eq.' + user.id }, handleCallChange)
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'unitary_calls', filter: 'caller_id=eq.' + user.id }, handleCallChange)
+      .subscribe();
+    return () => { mounted = false; supabase.removeChannel(channel); };
+  }, [user.id]);
+
+  const startCall = async type => {
+    if (!selectedId || callBusy || activeCall) return;
+    setCallBusy(true); setError(''); setNotice('');
+    const { data, error: callError } = await supabase.functions.invoke('unitary-calls-supabase', {
+      body: { action: 'create', calleeId: selectedId, type }
+    });
+    if (callError || data?.error || !data?.call) {
+      setError(data?.error || callError?.message || 'Could not start the call.');
+    } else {
+      setActiveCall(data.call);
+      setNotice('Calling ' + displayName(selected) + '…');
+    }
+    setCallBusy(false);
+  };
+
+  const respondToCall = async decision => {
+    if (!incomingCall || callBusy) return;
+    setCallBusy(true); setError('');
+    const { data, error: responseError } = await supabase.functions.invoke('unitary-calls-supabase', {
+      body: { action: 'respond', callId: incomingCall.id, decision }
+    });
+    if (responseError || data?.error || !data?.call) {
+      setError(data?.error || responseError?.message || 'Could not respond to this call.');
+    } else {
+      setIncomingCall(null);
+      if (decision === 'accepted') setActiveCall(data.call);
+      else setNotice('Call declined');
+    }
+    setCallBusy(false);
+  };
+
+  const endCall = async () => {
+    if (!activeCall) return;
+    const callId = activeCall.id;
+    setActiveCall(null);
+    const { error: endError } = await supabase.functions.invoke('unitary-calls-supabase', {
+      body: { action: 'end', callId }
+    });
+    if (endError) setError(endError.message || 'Could not end the call cleanly.');
+    else setNotice('Call ended');
+  };
 
   const contacts = useMemo(() => {
     const lastByPerson = new Map();
@@ -309,6 +379,10 @@ export default function DirectMessages({ user }) {
           <button onClick={()=>setSelectedId('')} aria-label="Back to conversations" className="rounded-lg p-1 hover:bg-white/10 md:hidden"><ArrowLeft size={19}/></button>
           <Avatar profile={selected}/>
           <div className="min-w-0"><p className="truncate text-sm font-semibold">{displayName(selected)}</p><p className="text-[11px] text-purple-100/45">Direct conversation</p></div>
+          <div className="ml-auto flex items-center gap-2">
+            <button type="button" title="Voice call" aria-label="Start voice call" disabled={callBusy || !!activeCall} onClick={() => startCall('voice')} className="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 hover:bg-white/10 disabled:opacity-40"><Phone size={18}/></button>
+            <button type="button" title="Video call" aria-label="Start video call" disabled={callBusy || !!activeCall} onClick={() => startCall('video')} className="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 hover:bg-white/10 disabled:opacity-40"><Video size={18}/></button>
+          </div>
         </header>
         <div className="flex-1 space-y-3 overflow-y-auto p-3" aria-live="polite">
           {!conversation.length&&<div className="py-14 text-center"><MessageCircle size={28} className="mx-auto mb-2 text-purple-200/50"/><p className="text-sm font-medium">Start the conversation</p><p className="mt-1 text-xs text-purple-100/45">Send your first message below.</p></div>}
@@ -335,6 +409,18 @@ export default function DirectMessages({ user }) {
     </section>
     {error&&<p role="alert" className="col-span-full border-t border-rose-300/20 bg-rose-400/10 px-3 py-2 text-xs text-rose-100">{error}</p>}
     {notice&&<p role="status" className="col-span-full border-t border-emerald-300/20 px-3 py-2 text-xs text-emerald-100">{notice}</p>}
+    {incomingCall && !activeCall && <div className="fixed inset-0 z-[95] flex items-center justify-center bg-black/80 p-4" role="dialog" aria-modal="true" aria-label="Incoming call">
+      <div className="w-full max-w-sm rounded-3xl border border-white/15 bg-[#10091f] p-6 text-center shadow-2xl">
+        <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-violet-500/20">{incomingCall.call_type === 'video' ? <Video size={28}/> : <Phone size={28}/>}</div>
+        <p className="text-lg font-semibold">{profiles.find(p => p.id === incomingCall.caller_id)?.display_name || profiles.find(p => p.id === incomingCall.caller_id)?.username || 'Unitary member'}</p>
+        <p className="mt-1 text-sm text-purple-100/60">Incoming {incomingCall.call_type} call</p>
+        <div className="mt-6 flex justify-center gap-4">
+          <button type="button" disabled={callBusy} onClick={() => respondToCall('declined')} className="flex h-12 w-12 items-center justify-center rounded-full bg-rose-600 text-white disabled:opacity-50" aria-label="Decline call"><PhoneOff/></button>
+          <button type="button" disabled={callBusy} onClick={() => respondToCall('accepted')} className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-600 text-white disabled:opacity-50" aria-label="Accept call"><Phone/></button>
+        </div>
+      </div>
+    </div>}
+    {activeCall?.status === 'accepted' && <CallOverlay call={activeCall} peer={profiles.find(p => p.id === (activeCall.caller_id === user.id ? activeCall.callee_id : activeCall.caller_id))} onEnd={endCall}/>}
     {gifOpen&&<div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/80 p-3" role="dialog" aria-modal="true" aria-label="Search GIFs"><div className="flex max-h-[85vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#10091f] shadow-2xl">
       <div className="flex items-center justify-between border-b border-white/10 p-3"><h3 className="font-semibold">Share a GIF</h3><button onClick={()=>setGifOpen(false)} aria-label="Close GIF search" className="rounded-lg p-2 hover:bg-white/10"><X size={18}/></button></div>
       <form onSubmit={event=>{event.preventDefault();loadGifs('search',gifQuery);}} className="flex gap-2 p-3"><input value={gifQuery} onChange={event=>setGifQuery(event.target.value)} placeholder="Search GIFs…" className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/25 px-3 py-2 text-sm outline-none"/><button disabled={!gifQuery.trim()||gifLoading} className="rounded-xl bg-violet-600 px-4 text-sm font-semibold disabled:opacity-40">Search</button></form>
