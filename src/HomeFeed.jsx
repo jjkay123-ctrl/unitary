@@ -337,7 +337,7 @@ export default function HomeFeed({ user, view = 'home' }) {
     const text = caption.trim();
     if(!file && !text){setError('Write a status or choose a photo or video.');return;}
     if(file && file.size>MAX_FILE_BYTES){setError('Choose a story file smaller than 25 MB.');return;}
-    if(file && !/^image\\//.test(file.type) && !/^video\\//.test(file.type)){setError('Stories support photos and videos.');return;}
+    if(file && !/^image\//.test(file.type) && !/^video\//.test(file.type)){setError('Stories support photos and videos.');return;}
     setStoryBusy(true);setError('');setNotice('');
     let path=null;
     try{
