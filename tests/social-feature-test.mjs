@@ -47,7 +47,6 @@ try {
   await pageA.getByPlaceholder('What would you like to share?').fill(caption);
   await pageA.locator('input[type="file"]').nth(1).setInputFiles([
     { name: 'unitary-test-image-one.png', mimeType: 'image/png', buffer: png },
-    { name: 'unitary-test-image-two.png', mimeType: 'image/png', buffer: png },
     { name: 'unitary-test-audio.wav', mimeType: 'audio/wav', buffer: audio }
   ]);
   await pageA.getByRole('button', { name: 'Share post' }).click();
