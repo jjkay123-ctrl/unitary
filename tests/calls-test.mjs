@@ -1,0 +1,60 @@
+// End-to-end 1:1 voice and video call test using the two dedicated Unitary test accounts.
+import { chromium } from 'playwright';
+
+const BASE_URL = 'https://unitary.runs-at.dev/';
+const A = { email: process.env.UNITARY_AUTOTEST_A_EMAIL, password: process.env.UNITARY_AUTOTEST_A_PASSWORD };
+const B = { email: process.env.UNITARY_AUTOTEST_B_EMAIL, password: process.env.UNITARY_AUTOTEST_B_PASSWORD };
+const USER_A = '@unitary_7351a1d5';
+const USER_B = '@unitary_e487c6e0';
+for (const [name, account] of [['A', A], ['B', B]]) {
+  if (!account.email || !account.password) throw new Error(`Missing automated test credentials for account ${name}`);
+}
+const browser = await chromium.launch({
+  headless: true,
+  args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream']
+});
+const contextA = await browser.newContext({ permissions: ['microphone', 'camera'] });
+const contextB = await browser.newContext({ permissions: ['microphone', 'camera'] });
+const pageA = await contextA.newPage();
+const pageB = await contextB.newPage();
+const errors = [];
+for (const page of [pageA, pageB]) {
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+}
+async function signIn(page, account) {
+  await page.goto(BASE_URL, { waitUntil: 'domcontentloaded' });
+  await page.getByLabel('Email address').fill(account.email);
+  await page.getByLabel('Password').fill(account.password);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('heading', { name: 'Welcome to Unitary' }).waitFor({ timeout: 30000 });
+  await page.getByRole('button', { name: 'Messages' }).click();
+}
+async function openChat(page, username) {
+  await page.getByRole('button', { name: new RegExp(username.replace('@', '\\@')) }).click();
+  await page.getByPlaceholder('Write a message…').waitFor({ state: 'visible' });
+}
+async function verifyCall(type, label) {
+  await pageA.getByRole('button', { name: type === 'voice' ? 'Start voice call' : 'Start video call' }).click();
+  await pageB.getByRole('dialog', { name: 'Incoming call' }).waitFor({ timeout: 20000 });
+  await pageB.getByRole('button', { name: 'Accept call' }).click();
+  await pageA.getByText('Connected', { exact: true }).waitFor({ timeout: 30000 });
+  await pageB.getByText('Connected', { exact: true }).waitFor({ timeout: 30000 });
+  console.log(`PASS: ${label} call connected on both accounts.`);
+  await pageB.getByRole('button', { name: 'End call' }).click();
+  await pageA.getByRole('dialog', { name: label + ' call' }).waitFor({ state: 'detached', timeout: 20000 });
+  await pageB.getByRole('dialog', { name: label + ' call' }).waitFor({ state: 'detached', timeout: 20000 });
+  console.log(`PASS: ${label} call ended for both accounts.`);
+}
+try {
+  await Promise.all([signIn(pageA, A), signIn(pageB, B)]);
+  await Promise.all([openChat(pageA, USER_B), openChat(pageB, USER_A)]);
+  await verifyCall('voice', 'Voice');
+  await verifyCall('video', 'Video');
+  if (errors.length) throw new Error('Browser errors: ' + errors.slice(0, 10).join(' | '));
+  console.log('PASS: Voice and video calling completed with no browser errors.');
+} finally {
+  await contextA.close();
+  await contextB.close();
+  await browser.close();
+}
