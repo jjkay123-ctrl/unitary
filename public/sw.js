@@ -20,8 +20,8 @@ self.addEventListener('notificationclick', event => {
     const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (const client of windows) {
       if (new URL(client.url).origin === self.location.origin) {
+        await client.navigate(target);
         await client.focus();
-        if (event.notification.data?.callId) client.postMessage({ type: 'UNITARY_INCOMING_CALL', callId: event.notification.data.callId });
         return;
       }
     }
