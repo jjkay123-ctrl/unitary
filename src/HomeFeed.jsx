@@ -383,13 +383,17 @@ export default function HomeFeed({ user, view = 'home' }) {
     </section>
     </>}
     {view === 'messages' && <section className="space-y-4">
-      <div><p className="text-xs font-semibold uppercase tracking-[0.22em] text-purple-200/60">Messages</p><h1 className="mt-1 text-2xl font-bold">Notes</h1><p className="mt-1 text-sm text-purple-100/60">Quick updates from your community, just above your conversations.</p></div>
+      <div><p className="text-xs font-semibold uppercase tracking-[0.22em] text-purple-200/60">Inbox</p><h1 className="mt-1 text-2xl font-bold">Messages</h1></div>
       <section className="rounded-3xl border border-white/10 bg-[#10091f]/75 p-4">
-      <div className="mb-3 flex items-center justify-between"><h2 className="font-semibold">Notes</h2><button onClick={()=>setNoteOpen(true)} className="rounded-full bg-violet-600 px-3 py-1.5 text-xs font-semibold">Add note</button></div>
-      <div className="flex gap-3 overflow-x-auto pb-1">
-        {notes.map(note=><div key={note.id} className="w-44 shrink-0 rounded-2xl border border-purple-200/15 bg-purple-500/10 p-3"><div className="mb-2 flex items-center gap-2"><Avatar profile={note.profile} size="h-7 w-7"/><span className="truncate text-xs font-semibold">{note.profile?.username?'@'+note.profile.username:'Member'}</span></div>{note.content&&<p className="whitespace-pre-wrap text-xs leading-5">{note.content}</p>}{note.media.map(m=><div key={m.id} className="mt-2">{m.media_type==='audio'?<audio controls src={m.url} className="w-full"/>:m.media_type==='video'?<video controls playsInline src={m.url} className="max-h-28 w-full rounded-lg"/>:<img src={m.url} alt="Note attachment" className="max-h-28 w-full rounded-lg object-cover"/>}</div>)}<p className="mt-2 text-[10px] text-purple-100/45">24-hour note</p></div>)}
-        {!notes.length&&<p className="self-center text-xs text-purple-100/45">Share a short note, photo, video or audio clip.</p>}
+      <div className="mb-3 flex items-center justify-between"><h2 className="font-semibold">Notes</h2><button onClick={()=>setNoteOpen(true)} className="rounded-full bg-violet-600 px-3 py-1.5 text-xs font-semibold">Your note +</button></div>
+      <div className="flex gap-3 overflow-x-auto pb-2">
+        {notes.map(note=><div key={note.id} className="w-40 min-w-0 shrink-0 rounded-2xl border border-purple-200/15 bg-purple-500/10 p-3"><div className="mb-2 flex items-center gap-2"><Avatar profile={note.profile} size="h-8 w-8"/><span className="truncate text-xs font-semibold">{note.profile?.username?'@'+note.profile.username:'Member'}</span></div>{note.content&&<p className="whitespace-pre-wrap text-xs leading-5">{note.content}</p>}{note.media.map(m=><div key={m.id} className="mt-2">{m.media_type==='audio'?<audio controls src={m.url} className="w-full"/>:m.media_type==='video'?<video controls playsInline src={m.url} className="max-h-28 w-full rounded-lg"/>:<img src={m.url} alt="Note attachment" className="max-h-28 w-full rounded-lg object-cover"/>}</div>)}<p className="mt-2 text-[10px] text-purple-100/45">24-hour note</p></div>)}
+        {!notes.length&&<button onClick={()=>setNoteOpen(true)} className="w-40 shrink-0 rounded-2xl border border-dashed border-purple-200/25 p-4 text-left text-xs text-purple-100/55">Share a thought, photo, video or audio clip…</button>}
       </div>
+    </section>
+    <section className="rounded-3xl border border-white/10 bg-[#10091f]/75 p-5">
+      <div className="mb-4 flex items-center justify-between"><h2 className="font-semibold">Messages</h2><span className="text-xs text-purple-100/45">Direct messages</span></div>
+      <div className="py-10 text-center"><div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-purple-500/15 text-purple-100"><MessageCircle size={22}/></div><p className="text-sm font-semibold">Your conversations will appear here</p><p className="mt-1 text-xs text-purple-100/50">Your notes are shown above your DMs.</p></div>
     </section>
     </section>}
     {view === 'home' && <>
