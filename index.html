@@ -12,7 +12,7 @@
 *{box-sizing:border-box}
 html,body{margin:0;min-height:100%;width:100%;background:#090511}
 body{min-height:100vh;min-height:100dvh;overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain;touch-action:pan-y;isolation:isolate}
-body::before{content:"";position:fixed;inset:0;z-index:-2;background:linear-gradient(rgba(9,5,17,.12),rgba(9,5,17,.28)),url("./unitary-cosmic-background.png") center/cover no-repeat;animation:cosmicArtworkDrift 42s ease-in-out infinite alternate;transform:scale(1.04)}
+body::before{content:"";position:fixed;inset:0;z-index:-2;background:linear-gradient(rgba(9,5,17,.12),rgba(9,5,17,.28)),url("https://raw.githubusercontent.com/jjkay123-ctrl/unitary/main/unitary-cosmic-background.png") center/cover no-repeat;animation:cosmicArtworkDrift 42s ease-in-out infinite alternate;transform:scale(1.04)}
 body::after{content:"";position:fixed;inset:-15%;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at 18% 24%,rgba(126,34,206,.24),transparent 34%),radial-gradient(ellipse at 78% 18%,rgba(88,28,135,.24),transparent 32%),radial-gradient(ellipse at 58% 78%,rgba(49,26,104,.3),transparent 38%);background-size:150% 150%;animation:nebulaFlow 34s ease-in-out infinite alternate}
 @keyframes cosmicArtworkDrift{0%{transform:scale(1.04) translate3d(-.4%,.2%,0)}100%{transform:scale(1.12) translate3d(.5%,-.3%,0)}}
 @keyframes nebulaFlow{0%{background-position:0% 20%}100%{background-position:100% 80%}}
