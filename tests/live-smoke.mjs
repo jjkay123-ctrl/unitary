@@ -22,7 +22,7 @@ try {
   await page.locator('input[type="password"]').waitFor({ state: 'visible' });
   await page.getByRole('button', { name: /sign in/i }).waitFor({ state: 'visible' });
 
-  const backgroundResponse = await page.request.get(new URL('unitary-cosmic-background.png', baseUrl).toString());
+  const backgroundResponse = await page.request.get('https://raw.githubusercontent.com/jjkay123-ctrl/unitary/main/unitary-cosmic-background.png');
   if (!backgroundResponse.ok()) {
     throw new Error(`Cosmic background asset returned HTTP ${backgroundResponse.status()}`);
   }
