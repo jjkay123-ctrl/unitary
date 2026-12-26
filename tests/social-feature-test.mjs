@@ -52,15 +52,15 @@ try {
   const cardB = pageB.locator('article').filter({ hasText: caption }).first();
   await cardB.waitFor({ timeout: 30000 });
   check('Account B sees the published post', true);
-  await cardB.getByRole('button', { name: 'Like post' }).click();
-  await cardB.getByRole('button', { name: 'Unlike post' }).waitFor({ timeout: 15000 });
-  await cardB.getByRole('button', { name: 'Dislike post' }).click();
-  await cardB.getByRole('button', { name: 'Remove dislike' }).waitFor({ timeout: 15000 });
+  await cardB.getByRole('button', { name: 'Like post', exact: true }).click();
+  await cardB.getByRole('button', { name: 'Unlike post', exact: true }).waitFor({ timeout: 15000 });
+  await cardB.getByRole('button', { name: 'Dislike post', exact: true }).click();
+  await cardB.getByRole('button', { name: 'Remove dislike', exact: true }).waitFor({ timeout: 15000 });
   await cardB.getByPlaceholder('Write a comment…').fill('Automated test comment — ' + new Date().toISOString());
   await cardB.getByRole('button', { name: 'Send comment' }).click();
   await cardB.getByText(/Automated test comment/).waitFor({ timeout: 15000 });
-  await cardB.getByRole('button', { name: 'Save post' }).click();
-  await cardB.getByRole('button', { name: 'Unsave post' }).waitFor({ timeout: 15000 });
+  await cardB.getByRole('button', { name: 'Save post', exact: true }).click();
+  await cardB.getByRole('button', { name: 'Unsave post', exact: true }).waitFor({ timeout: 15000 });
   check('Account B likes, dislikes, comments and saves', true);
 
   await pageA.waitForTimeout(2500);
