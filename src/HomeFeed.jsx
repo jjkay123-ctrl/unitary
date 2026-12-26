@@ -39,7 +39,7 @@ export default function HomeFeed({ user, view = 'home' }) {
   const [notes, setNotes] = useState([]);
   const [noteOpen, setNoteOpen] = useState(false);
   const [noteText, setNoteText] = useState('');
-  const [noteFile, setNoteFile] = useState(null);
+  const [noteFiles, setNoteFiles] = useState([]);
   const [noteBusy, setNoteBusy] = useState(false);
   const [replyDrafts, setReplyDrafts] = useState({});
   const [replyOpen, setReplyOpen] = useState({});
@@ -306,23 +306,24 @@ export default function HomeFeed({ user, view = 'home' }) {
 
   const createNote = async () => {
     const content=noteText.trim();
-    if(!content&&!noteFile){setError('Add a message or choose a photo, video or audio note.');return;}
-    if(noteFile&&noteFile.size>MAX_FILE_BYTES){setError('Choose a note file smaller than 25 MB.');return;}
+    if(!content&&!noteFiles.length){setError('Add a message or choose a photo, video or audio note.');return;}
+    if(noteFiles.length>MAX_MEDIA){setError('Choose up to 24 note attachments.');return;}
+    if(noteFiles.some(file=>file.size>MAX_FILE_BYTES)){setError('Each note file must be 25 MB or smaller.');return;}
+    if(noteFiles.some(file=>!/^image\//.test(file.type)&&!/^video\//.test(file.type)&&!/^audio\//.test(file.type))){setError('Choose image, video or audio files only.');return;}
     setNoteBusy(true);setError('');setNotice('');
-    let noteId=null;let uploadedPath=null;
+    let noteId=null;const uploadedPaths=[];
     try{
       const {data:note,error:noteError}=await supabase.from('unitary_notes').insert({user_id:user.id,content,expires_at:new Date(Date.now()+24*60*60*1000).toISOString()}).select('id').single();
       if(noteError) throw noteError; noteId=note.id;
-      if(noteFile){
-        const ext=(noteFile.name.split('.').pop()||'bin').replace(/[^a-zA-Z0-9]/g,'').toLowerCase();
-        uploadedPath=user.id+'/notes/'+noteId+'/'+crypto.randomUUID()+'.'+ext;
-        const {error:uploadError}=await supabase.storage.from(NOTE_BUCKET).upload(uploadedPath,noteFile,{contentType:noteFile.type||'application/octet-stream'});
-        if(uploadError) throw uploadError;
-        const {error:mediaError}=await supabase.from('unitary_note_media').insert({note_id:noteId,user_id:user.id,media_path:uploadedPath,media_type:mediaKind(noteFile),sort_order:0});
-        if(mediaError) throw mediaError;
+      for(let i=0;i<noteFiles.length;i++){
+        const file=noteFiles[i];const ext=(file.name.split('.').pop()||'bin').replace(/[^a-zA-Z0-9]/g,'').toLowerCase();
+        const path=user.id+'/notes/'+noteId+'/'+String(i).padStart(2,'0')+'-'+crypto.randomUUID()+'.'+ext;
+        const {error:uploadError}=await supabase.storage.from(NOTE_BUCKET).upload(path,file,{contentType:file.type||'application/octet-stream'});
+        if(uploadError) throw uploadError;uploadedPaths.push(path);
       }
-      setNoteText('');setNoteFile(null);setNoteOpen(false);setNotice('Your note is live for 24 hours.');await loadFeed();
-    }catch(e){if(noteId) await supabase.from('unitary_notes').delete().eq('id',noteId).eq('user_id',user.id);if(uploadedPath) await supabase.storage.from(NOTE_BUCKET).remove([uploadedPath]);setError(e?.message||'Could not publish note.');}
+      if(uploadedPaths.length){const rows=noteFiles.map((file,i)=>({note_id:noteId,user_id:user.id,media_path:uploadedPaths[i],media_type:mediaKind(file),sort_order:i}));const {error:mediaError}=await supabase.from('unitary_note_media').insert(rows);if(mediaError) throw mediaError;}
+      setNoteText('');setNoteFiles([]);setNoteOpen(false);setNotice('Your note is live for 24 hours.');await loadFeed();
+    }catch(e){if(noteId) await supabase.from('unitary_notes').delete().eq('id',noteId).eq('user_id',user.id);if(uploadedPaths.length) await supabase.storage.from(NOTE_BUCKET).remove(uploadedPaths);setError(e?.message||'Could not publish note.');}
     finally{setNoteBusy(false);}
   };
 
@@ -440,7 +441,7 @@ export default function HomeFeed({ user, view = 'home' }) {
     {loading?<div className="flex items-center justify-center gap-2 py-12 text-sm text-purple-100/70"><LoaderCircle className="animate-spin" size={18}/> Loading your feed…</div>:posts.length===0?<div className="rounded-3xl border border-white/10 bg-[#10091f]/75 px-6 py-12 text-center"><div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-purple-500/15 text-purple-100"><ImagePlus size={25}/></div><h2 className="text-lg font-semibold">Your feed is waiting for its first post</h2><p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-purple-100/60">Create a post or follow people to see their public updates here.</p><button onClick={()=>setComposerOpen(true)} className="mt-5 rounded-full bg-violet-600 px-5 py-2.5 text-sm font-semibold">Create your first post</button></div>:posts.map(post=><PostCard key={post.id} post={post} user={user} onLike={()=>toggleLike(post)} onDislike={()=>toggleDislike(post)} onSave={()=>toggleSave(post)} onDelete={()=>deletePost(post)} commentOpen={!!commentOpen[post.id]} setCommentOpen={v=>setCommentOpen(old=>({...old,[post.id]:v}))} draft={commentDrafts[post.id]||''} setDraft={v=>setCommentDrafts(old=>({...old,[post.id]:v}))} onComment={()=>addComment(post)} onReply={parentId=>addReply(post,parentId)} replyDrafts={replyDrafts} setReplyDrafts={setReplyDrafts} replyOpen={replyOpen} setReplyOpen={setReplyOpen} busy={!!busyIds['comment-'+post.id]}/>)}
     </>}
     {composerOpen&&<PostComposer onClose={()=>setComposerOpen(false)} onPublish={createPost}/>}
-    {noteOpen&&<div className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-3 sm:items-center"><div className="w-full max-w-md rounded-3xl border border-white/10 bg-[#10091f] p-5"><div className="mb-3 flex items-center justify-between"><h2 className="font-semibold">Create a note</h2><button onClick={()=>setNoteOpen(false)} aria-label="Close note"><X/></button></div><textarea value={noteText} onChange={e=>setNoteText(e.target.value)} maxLength={500} rows={3} placeholder="Share a quick thought…" className="w-full rounded-xl border border-white/10 bg-black/20 p-3 text-sm outline-none"/><label className="mt-3 block text-xs text-purple-100/70">Optional photo, video or audio<input type="file" accept="image/*,video/*,audio/*" onChange={e=>setNoteFile(e.target.files?.[0]||null)} className="mt-2 block w-full text-xs"/></label>{noteFile&&<p className="mt-2 text-xs text-purple-100/60">{noteFile.name}</p>}<button disabled={noteBusy} onClick={createNote} className="mt-4 w-full rounded-xl bg-violet-600 px-4 py-3 text-sm font-semibold disabled:opacity-50">{noteBusy?'Publishing…':'Publish note'}</button></div></div>}
+    {noteOpen&&<div className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-3 sm:items-center"><div className="w-full max-w-md rounded-3xl border border-white/10 bg-[#10091f] p-5"><div className="mb-3 flex items-center justify-between"><h2 className="font-semibold">Create a note</h2><button onClick={()=>setNoteOpen(false)} aria-label="Close note"><X/></button></div><textarea value={noteText} onChange={e=>setNoteText(e.target.value)} maxLength={500} rows={3} placeholder="Share a quick thought…" className="w-full rounded-xl border border-white/10 bg-black/20 p-3 text-sm outline-none"/><label className="mt-3 block text-xs text-purple-100/70">Optional photos, videos or audio (up to 24)<input type="file" multiple accept="image/*,video/*,audio/*" multiple onChange={e=>setNoteFiles(Array.from(e.target.files||[]))} className="mt-2 block w-full text-xs"/></label>{noteFiles.length>0&&<p className="mt-2 text-xs text-purple-100/60">{noteFiles.length} attachment(s): {noteFiles.map(f=>f.name).join(', ')}</p>}<button disabled={noteBusy} onClick={createNote} className="mt-4 w-full rounded-xl bg-violet-600 px-4 py-3 text-sm font-semibold disabled:opacity-50">{noteBusy?'Publishing…':'Publish note'}</button></div></div>}
     {storyComposerOpen&&<div className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-3 sm:items-center"><div className="w-full max-w-md rounded-3xl border border-white/10 bg-[#10091f] p-5"><div className="mb-3 flex items-center justify-between"><h2 className="font-semibold">Create a status</h2><button onClick={()=>{setStoryComposerOpen(false);setStoryFiles([]);if(storyInput.current)storyInput.current.value='';}} aria-label="Close status composer"><X/></button></div><textarea value={storyCaption} onChange={e=>setStoryCaption(e.target.value)} maxLength={700} rows={4} placeholder="Share a text status…" className="w-full rounded-xl border border-white/10 bg-black/20 p-3 text-sm outline-none"/><label className="mt-3 block text-xs text-purple-100/70">Optional photos or videos (up to 24)<input type="file" multiple accept="image/*,video/*" onChange={e=>{setStoryFiles(old=>[...old,...Array.from(e.target.files||[])]);e.target.value='';}} className="mt-2 block w-full text-xs"/></label>{storyFiles.length>0&&<p className="mt-2 text-xs text-purple-100/60">{storyFiles.length} selected: {storyFiles.map(f=>f.name).join(', ')}</p>}<button disabled={storyBusy||(!storyCaption.trim()&&!storyFiles.length)} onClick={()=>createStory(storyFiles,storyCaption)} className="mt-4 w-full rounded-xl bg-violet-600 px-4 py-3 text-sm font-semibold disabled:opacity-50">{storyBusy?'Sharing…':'Share status'}</button><p className="mt-2 text-center text-[11px] text-purple-100/45">Statuses disappear after 24 hours.</p></div></div>}
     {storyViewer&&<StoryViewer data={storyViewer} onChange={setStoryViewer} onClose={()=>setStoryViewer(null)} onDelete={deleteStory} currentUserId={user.id} viewCounts={storyViewCounts}/>}
   </div>;
