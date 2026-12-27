@@ -9,15 +9,15 @@ const MAX_FILE_BYTES = 25 * 1024 * 1024;
 const MAX_TOTAL_BYTES = 50 * 1024 * 1024;
 const MIME_BY_EXTENSION = {
   jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',gif:'image/gif',
-  mp4:'video/mp4',webm:'video/webm',mp3:'audio/mpeg',m4a:'audio/mp4',aac:'audio/aac',
-  ogg:'audio/ogg',wav:'audio/wav',pdf:'application/pdf',txt:'text/plain',csv:'text/csv',
+  mp4:'video/mp4',webm:'video/webm',mov:'video/quicktime',m4v:'video/x-m4v',3gp:'video/3gpp',mkv:'video/x-matroska',avi:'video/x-msvideo',
+  mp3:'audio/mpeg',m4a:'audio/mp4',aac:'audio/aac',ogg:'audio/ogg',wav:'audio/wav',pdf:'application/pdf',txt:'text/plain',csv:'text/csv',
   doc:'application/msword',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   xls:'application/vnd.ms-excel',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   ppt:'application/vnd.ms-powerpoint',pptx:'application/vnd.openxmlformats-officedocument.presentationml.presentation',
   zip:'application/zip'
 };
 const ALLOWED_MIME = new Set(Object.values(MIME_BY_EXTENSION));
-const ACCEPT_FILES = 'image/*,video/mp4,video/webm,audio/*,.pdf,.txt,.csv,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip';
+const ACCEPT_FILES = 'image/*,video/*,audio/*,.mp4,.webm,.mov,.m4v,.3gp,.mkv,.avi,.pdf,.txt,.csv,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip';
 
 function base64UrlToUint8Array(value) {
   const padding = '='.repeat((4 - value.length % 4) % 4);
@@ -35,7 +35,7 @@ function Avatar({ profile }) {
 }
 function fileMime(file) {
   const ext = (file.name.split('.').pop() || '').toLowerCase();
-  const aliases = {'audio/x-m4a':'audio/mp4','audio/m4a':'audio/mp4','audio/x-wav':'audio/wav','video/x-m4v':'video/mp4'};
+  const aliases = {'audio/x-m4a':'audio/mp4','audio/m4a':'audio/mp4','audio/x-wav':'audio/wav'};
   const type = aliases[file.type.toLowerCase()] || file.type.toLowerCase();
   return ALLOWED_MIME.has(type) ? type : (MIME_BY_EXTENSION[ext] || '');
 }
