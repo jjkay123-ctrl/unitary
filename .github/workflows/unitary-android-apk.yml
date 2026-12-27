@@ -139,7 +139,7 @@ jobs:
       - name: Generate Android project from manifest
         run: |
           set -euo pipefail
-          bubblewrap update --skipVersionUpgrade --manifest=android
+          bubblewrap update --skipVersionUpgrade --directory=android --manifest=android/twa-manifest.json
           test -s android/twa-manifest.json
           test -s android/gradlew
       - name: Build signed APK
