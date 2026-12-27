@@ -40,7 +40,7 @@ export default function Reels({ user }) {
   const [commentDraft, setCommentDraft] = useState('');
   const [commentBusy, setCommentBusy] = useState(false);
   const [following, setFollowing] = useState([]);
-  const [muted, setMuted] = useState(true);
+  const [muted, setMuted] = useState(false);
   const [activeId, setActiveId] = useState(null);
   const [menuReel, setMenuReel] = useState(null);
   const [savedOnly, setSavedOnly] = useState(false);
@@ -300,10 +300,10 @@ export default function Reels({ user }) {
               <Avatar profile={reel.profile}/>
               <div className="min-w-0"><p className="max-w-[180px] truncate text-sm font-semibold">{reel.profile?.display_name||reel.profile?.full_name||'Unitary member'}</p><p className="text-xs text-white/65">{reel.profile?.username?'@'+reel.profile.username:''}</p></div>
               {reel.user_id!==user.id&&!following.includes(reel.user_id)&&<button onClick={()=>toggleFollow(reel)} aria-label="Follow creator" className="ml-1 flex items-center gap-1 rounded-full border border-white/60 px-2.5 py-1 text-xs font-semibold"><UserPlus size={13}/> Follow</button>}
-              {reel.user_id!==user.id&&following.includes(reel.user_id)&&<span className="ml-1 flex items-center gap-1 text-xs text-white/70"><Check size={13}/> Following</span>}
+              
             </div>
             {reel.caption&&<p className="max-h-20 overflow-y-auto whitespace-pre-wrap text-sm leading-5">{reel.caption}</p>}
-            <p className="mt-2 text-[10px] text-white/55">Tap the video for sound</p>
+            <p className="mt-2 text-[10px] text-white/55">{muted?'Tap the video for sound':'Sound on · Tap video to mute'}</p>
           </div>
           <div className="absolute bottom-24 right-3 z-10 flex flex-col items-center gap-5">
             <button onClick={()=>toggleLike(reel)} aria-label="Like Reel" className={'flex flex-col items-center gap-1 '+(reel.likes.some(x=>x.user_id===user.id)?'text-pink-400':'text-white')}><Heart size={28} fill={reel.likes.some(x=>x.user_id===user.id)?'currentColor':'none'}/><span className="text-[11px]">{reel.likes.length}</span></button>
