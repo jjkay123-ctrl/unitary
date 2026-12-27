@@ -441,7 +441,7 @@ export default function HomeFeed({ user, view = 'home' }) {
         <button type="button" onClick={()=>setMessageMode('direct')} className={'rounded-lg px-3 py-2 text-xs font-semibold '+(messageMode==='direct'?'bg-violet-600 text-white':'text-purple-100/60')}>Direct messages</button>
         <button type="button" onClick={()=>setMessageMode('groups')} className={'rounded-lg px-3 py-2 text-xs font-semibold '+(messageMode==='groups'?'bg-violet-600 text-white':'text-purple-100/60')}>Group chats</button>
       </div>
-      {messageMode==='direct'?<DirectMessages user={user}/>:<GroupMessages user={user}/ >}
+      {messageMode==='direct'?<DirectMessages user={user}/>:<GroupMessages user={user}/>}
     </section>
     </section>}
     {view === 'home' && <>
