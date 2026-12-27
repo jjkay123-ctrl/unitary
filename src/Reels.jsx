@@ -44,6 +44,7 @@ export default function Reels({ user }) {
   const [following, setFollowing] = useState([]);
   const [muted, setMuted] = useState(false);
   const [activeId, setActiveId] = useState(null);
+  const [bufferingId, setBufferingId] = useState(null);
   const [menuReel, setMenuReel] = useState(null);
   const [savedOnly, setSavedOnly] = useState(false);
   const [savedIds, setSavedIds] = useState([]);
@@ -114,7 +115,7 @@ export default function Reels({ user }) {
       if (!visible) return;
       const id = visible.target.dataset.reelId;
       setActiveId(id);
-    },{threshold:[0.35,0.6,0.85]});
+    },{root:scrollRef.current,threshold:[0.35,0.6,0.85]});
     nodes.forEach(([,node])=>node&&observer.observe(node));
     return ()=>observer.disconnect();
   },[reels]);
@@ -124,8 +125,9 @@ export default function Reels({ user }) {
       if (!video) continue;
       if (id===activeId) {
         video.muted = muted;
+        if (video.readyState < 2) setBufferingId(id);
         const promise = video.play();
-        if (promise?.catch) promise.catch(()=>{ video.muted=true; setMuted(true); });
+        if (promise?.catch) promise.catch(()=>{ video.muted=true; setMuted(true); setBufferingId(null); });
       } else {
         video.pause();
         try { video.currentTime = 0; } catch {}
@@ -364,11 +366,16 @@ export default function Reels({ user }) {
             playsInline
             loop
             muted={muted}
-            preload="metadata"
+            preload={activeId===reel.id?'auto':'none'}
             className="absolute inset-0 h-full w-full object-cover"
             onClick={()=>setMuted(v=>!v)}
-            onError={()=>setError('This Reel could not play. MP4 (H.264/AAC) is the most compatible format.')}
+            onLoadStart={()=>{if(activeId===reel.id)setBufferingId(reel.id);}}
+            onWaiting={()=>{if(activeId===reel.id)setBufferingId(reel.id);}}
+            onPlaying={()=>setBufferingId(current=>current===reel.id?null:current)}
+            onCanPlay={()=>setBufferingId(current=>current===reel.id?null:current)}
+            onError={()=>{setBufferingId(null);setError('This Reel could not play. Try an MP4 video encoded with H.264 video and AAC audio.');}}
           />
+          {bufferingId===reel.id&&activeId===reel.id&&<div className="pointer-events-none absolute inset-0 z-[5] flex items-center justify-center"><div className="rounded-full bg-black/55 p-3"><LoaderCircle size={30} className="animate-spin"/></div></div>}
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/30"/>
           <div className="pointer-events-none absolute bottom-4 left-4 z-10 rounded-md bg-black/50 px-2 py-1 text-[10px] font-black tracking-widest text-white/80">UNITARY</div>
           <div className="absolute bottom-5 left-4 right-[76px] z-10">
