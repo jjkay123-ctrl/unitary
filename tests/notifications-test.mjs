@@ -18,9 +18,9 @@ try{
   await page.getByRole('button',{name:'Message '+USER_A,exact:true}).waitFor({state:'visible',timeout:15000}).catch(async()=>{
     await page.getByRole('button',{name:new RegExp(USER_A.replace('@','\\@'))}).first().waitFor({state:'visible',timeout:10000});
   });
-  const contact=page.getByRole('button',{name:'Message '+USER_B,exact:true});
+  const contact=page.getByRole('button',{name:'Message '+USER_A,exact:true});
   if(await contact.count())await contact.click();
-  else await page.getByRole('button',{name:new RegExp(USER_B.replace('@','\\@'))}).first().click();
+  else await page.getByRole('button',{name:new RegExp(USER_A.replace('@','\\@'))}).first().click();
   await page.getByPlaceholder('Write a message…').waitFor({state:'visible'});
   await context.grantPermissions(['microphone','camera','notifications'],{origin:BASE_URL});
   await page.getByRole('button',{name:'Enable call notifications'}).click();
