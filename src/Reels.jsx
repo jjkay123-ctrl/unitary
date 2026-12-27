@@ -211,7 +211,7 @@ export default function Reels({ user }) {
       const sharedId = new URLSearchParams(window.location.search).get('reel');
       if (sharedId) setActiveId(sharedId);
     } catch (e) {
-      setError(e?.message || 'Could not load Reels.');
+      setError(e?.message || 'Could not load Clips.');
     } finally { setLoading(false); }
   },[user?.id]);
 
@@ -393,9 +393,9 @@ export default function Reels({ user }) {
     try {
       if (!file.type.startsWith('video/')) throw new Error('Choose a video file.');
       if (!['video/mp4','video/webm','video/quicktime'].includes(file.type)) throw new Error('Use an MP4, WebM or MOV video.');
-      if (file.size > MAX_BYTES) throw new Error('Reels must be 25 MB or smaller.');
+      if (file.size > MAX_BYTES) throw new Error('Clips must be 25 MB or smaller.');
       const duration = await getVideoDuration(file);
-      if (!Number.isFinite(duration) || duration <= 0 || duration > MAX_SECONDS) throw new Error('Reels must be 90 seconds or shorter.');
+      if (!Number.isFinite(duration) || duration <= 0 || duration > MAX_SECONDS) throw new Error('Clips must be 90 seconds or shorter.');
       const {data:created,error:createError} = await supabase.from('unitary_reel_containers')
         .insert({user_id:user.id,caption:caption.trim(),status:'AWAITING_UPLOAD'})
         .select('id').single();
@@ -420,7 +420,7 @@ export default function Reels({ user }) {
       if (updateError) throw updateError;
       setComposerOpen(false); setCaption(''); setFile(null); setSelectedFilter('original'); setFilterIntensity(100); setComposerStep('select'); setExportProgress(null);
       if (uploadInput.current) uploadInput.current.value='';
-      setNotice('Your Reel is published.');
+      setNotice('Your Clip is published.');
       await loadReels();
     } catch(e) {
       if (path) await supabase.storage.from(BUCKET).remove([path]);
@@ -528,7 +528,7 @@ export default function Reels({ user }) {
       if (signedError) throw signedError;
       if (!data?.signedUrl) throw new Error('Could not prepare the Reel download.');
       setDownloadLink({ url: data.signedUrl, filename });
-      setNotice('Your Reel is ready. Tap Download now to save the video.');
+      setNotice('Your Clip is ready. Tap Download now to save the video.');
     } catch (e) {
       setError(e?.message || 'Could not prepare this Reel download. Please try again.');
     } finally {
@@ -547,7 +547,7 @@ export default function Reels({ user }) {
   return <div className="fixed inset-x-0 top-0 bottom-[66px] lg:bottom-0 z-[25] flex justify-center bg-black text-white">
     <div className="relative flex h-full w-full max-w-[520px] flex-col overflow-hidden border-x border-white/10 bg-black">
       <header className="absolute left-0 right-0 top-0 z-20 flex items-center justify-between bg-gradient-to-b from-black/70 to-transparent px-4 pb-7 pt-4">
-        <div className="flex items-center gap-2"><Clapperboard size={19}/><h1 className="text-lg font-bold">Reels</h1></div>
+        <div className="flex items-center gap-2"><Clapperboard size={19}/><div><h1 className="text-lg font-bold">Clips</h1><p className="text-xs text-white/55">Short videos, filters, editing and entertainment.</p></div></div>
         <div className="flex items-center gap-2">
           <button onClick={()=>setSavedOnly(v=>!v)} className={'rounded-full px-3 py-1.5 text-xs font-semibold '+(savedOnly?'bg-violet-600':'bg-black/40')}>{savedOnly?'Saved':'For you'}</button>
           <button onClick={()=>setComposerOpen(true)} aria-label="Create Reel" className="rounded-full bg-violet-600 p-2"><Plus size={19}/></button>
@@ -555,8 +555,8 @@ export default function Reels({ user }) {
       </header>
       {(error||notice||downloadLink)&&<div className="absolute left-3 right-3 top-16 z-30 rounded-xl border border-white/15 bg-[#160d27]/95 px-3 py-2 text-xs shadow-xl">{error||notice}{downloadLink&&<a href={downloadLink.url} className="ml-2 inline-flex rounded-lg bg-violet-600 px-3 py-2 font-semibold text-white" onClick={()=>{setNotice('');setDownloadLink(null);}}>{'Download now'}</a>}<button onClick={()=>{setError('');setNotice('');setDownloadLink(null);}} className="float-right ml-2">×</button></div>}
       <div ref={scrollRef} className="h-full snap-y snap-mandatory overflow-y-auto overscroll-contain">
-        {loading?<div className="flex h-full items-center justify-center gap-2 text-sm text-white/70"><LoaderCircle className="animate-spin"/> Loading Reels…</div>
-        :filteredReels.length===0?<div className="flex h-full flex-col items-center justify-center px-8 text-center"><div className="mb-4 rounded-3xl bg-violet-600/20 p-5"><Clapperboard size={34}/></div><h2 className="text-xl font-bold">{savedOnly?'No saved Reels yet':'Your Reels feed is ready'}</h2><p className="mt-2 text-sm leading-6 text-white/60">{savedOnly?'Save Reels to find them here.':'Be the first to share a short video with your community.'}</p>{!savedOnly&&<button onClick={()=>setComposerOpen(true)} className="mt-5 rounded-full bg-violet-600 px-5 py-3 text-sm font-semibold">Create your first Reel</button>}</div>
+        {loading?<div className="flex h-full items-center justify-center gap-2 text-sm text-white/70"><LoaderCircle className="animate-spin"/> Loading Clips…</div>
+        :filteredReels.length===0?<div className="flex h-full flex-col items-center justify-center px-8 text-center"><div className="mb-4 rounded-3xl bg-violet-600/20 p-5"><Clapperboard size={34}/></div><h2 className="text-xl font-bold">{savedOnly?'No saved Clips yet':'Your Clips feed is ready'}</h2><p className="mt-2 text-sm leading-6 text-white/60">{savedOnly?'Save Clips to find them here.':'Be the first to share a short video with your community.'}</p>{!savedOnly&&<button onClick={()=>setComposerOpen(true)} className="mt-5 rounded-full bg-violet-600 px-5 py-3 text-sm font-semibold">Create your first Clip</button>}</div>
         :filteredReels.map(reel=><article key={reel.id} className="relative h-full min-h-full snap-start snap-always overflow-hidden bg-black" data-reel-id={reel.id}>
           <video
             ref={node=>{if(node)videoRefs.current.set(reel.id,node);else videoRefs.current.delete(reel.id);}}
@@ -602,7 +602,7 @@ export default function Reels({ user }) {
       </div>
       {composerOpen&&<div className="absolute inset-0 z-40 flex items-end justify-center bg-black/85 p-3 sm:items-center">
         <div className="max-h-[92%] w-full max-w-md overflow-y-auto rounded-3xl border border-white/10 bg-[#120a24] p-5 shadow-2xl">
-          <div className="mb-4 flex items-center justify-between"><div><h2 className="text-lg font-bold">Create a Reel</h2><p className="text-[11px] text-white/50">Edit your video before sharing</p></div><button onClick={()=>{if(uploading)return;setComposerOpen(false);setFile(null);setCaption('');setSelectedFilter('original');setComposerStep('select');}} aria-label="Close"><X/></button></div>
+          <div className="mb-4 flex items-center justify-between"><div><h2 className="text-lg font-bold">Create a Clip</h2><p className="text-[11px] text-white/50">Edit your video before sharing</p></div><button onClick={()=>{if(uploading)return;setComposerOpen(false);setFile(null);setCaption('');setSelectedFilter('original');setComposerStep('select');}} aria-label="Close"><X/></button></div>
           {!file&&<><p className="mb-3 text-xs text-white/60">Choose a vertical video. MP4, WebM or MOV · up to 25 MB · maximum 90 seconds.</p><input ref={uploadInput} type="file" accept="video/mp4,video/webm,video/quicktime" className="block w-full text-sm file:mr-3 file:rounded-xl file:border-0 file:bg-violet-600 file:px-4 file:py-2 file:text-white" onChange={e=>{setFile(e.target.files?.[0]||null);setComposerStep('edit');}}/></>}
           {file&&<><div className="relative mt-2 overflow-hidden rounded-2xl bg-black"><video key={file.name+file.size} src={previewUrl} controls playsInline className="max-h-[42vh] w-full object-contain" style={{filter:filterAtIntensity(REEL_FILTERS.find(item=>item.id===selectedFilter),filterIntensity)}}/><div className="absolute left-3 top-3 rounded-full bg-black/60 px-2 py-1 text-[10px] font-semibold">PREVIEW</div></div>
             <div className="mt-4 flex items-center justify-between"><h3 className="text-sm font-bold">Filters</h3><span className="text-[11px] text-white/50">{REEL_FILTERS.find(item=>item.id===selectedFilter)?.name||'Original'}</span></div>
