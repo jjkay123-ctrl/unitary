@@ -226,9 +226,9 @@ export default function Memos({ user, active = true }) {
       if(duration>60) setNotice('Video will be posted as '+Math.ceil(duration/60)+' statuses.');
       setMediaKind('video');
     } else setMediaKind('photo');
-    setFile(f);
+    setFile(f);setGalleryFiles([]);setGalleryOpen(false);
     const p = URL.createObjectURL(f); setPreview(p);
-    setStep('edit'); setScreen('compose'); setGalleryOpen(false); stopCamera();
+    setStep('edit'); setScreen('compose'); stopCamera();
   };
   const chooseGallery = e => {
     const fs = Array.from(e.target.files||[]).filter(f=>f.type.startsWith('image/')||f.type.startsWith('video/'));
@@ -453,11 +453,13 @@ export default function Memos({ user, active = true }) {
   const deleteStatus = async status => {
     if(!window.confirm('Delete this Memo?'))return;
     const paths=[status.media_url,status.thumbnail_url].filter(Boolean);
+    if(paths.length){const {error:storageError}=await supabase.storage.from(BUCKET).remove(paths);if(storageError){setError(storageError.message);return;}}
     const {error:e}=await supabase.from('statuses').delete().eq('id',status.id).eq('user_id',user.id);
     if(e){setError(e.message);return;}
-    if(paths.length){const {error:storageError}=await supabase.storage.from(BUCKET).remove(paths);if(storageError)setNotice('Memo deleted. Media cleanup will retry later.');}
+    const remaining=(currentGroup?.items||[]).filter(item=>item.id!==status.id);
+    setSelectedContact(remaining.length?{...currentGroup,items:remaining}:null);
+    if(!remaining.length){setScreen('list');setPartIndex(0);}else setPartIndex(Math.min(partIndex,remaining.length-1));
     setNotice('Memo deleted.');setViewerListOpen(false);await load();
-    if(currentGroup?.items?.length===1)setScreen('list');
   };
 
   const saveAudience = value => {setAudience(value);try{localStorage.setItem('unitary-memos-audience',JSON.stringify({type:value,ids:audienceIds}));}catch{}};
@@ -476,8 +478,8 @@ export default function Memos({ user, active = true }) {
       {notice&&<p className="mb-3 rounded-xl bg-emerald-500/10 p-3 text-sm text-emerald-200">{notice}</p>}
       <div className="overflow-hidden rounded-3xl border border-white/10 bg-[#10091f]/75">
         <div className="flex items-center gap-3 p-4">
-          <button onClick={()=>mine.length?openViewer({user_id:user.id,profile:{display_name:'My status'},items:mine},true):(setScreen('compose'),setStep('capture'),openCamera())} className="relative shrink-0">
-            <div className="rounded-full border-2 border-dashed border-purple-300 p-1"><Avatar profile={{display_name:'You',avatar_url:user.user_metadata?.avatar_url}} size="h-14 w-14"/></div>
+          <button onClick={()=>mine.length?openViewer({user_id:user.id,profile:mine[0]?.profile || {display_name:'My status'},items:mine},true):(setScreen('compose'),setStep('capture'),openCamera())} className="relative shrink-0">
+            <div className="rounded-full border-2 border-dashed border-purple-300 p-1"><Avatar profile={mine[0]?.profile || {display_name:'You',avatar_url:user.user_metadata?.avatar_url}} size="h-14 w-14"/></div>
             <span className="absolute -bottom-0.5 -right-0.5 flex h-6 w-6 items-center justify-center rounded-full border-2 border-[#10091f] bg-emerald-500"><Plus size={15}/></span>
           </button>
           <button onClick={()=>mine.length?openViewer({user_id:user.id,profile:{display_name:'My status'},items:mine},true):(setScreen('compose'),setStep('capture'),openCamera())} className="min-w-0 flex-1 text-left">
