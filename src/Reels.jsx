@@ -151,13 +151,21 @@ export default function Reels({ user }) {
     setBufferingId(id);
     const existing = retryTimers.current.get(id);
     if (existing) clearTimeout(existing);
-    const timer = setTimeout(() => {
+    const timer = setTimeout(async () => {
       const video = videoRefs.current.get(id);
       const attempts = retryCounts.current.get(id) || 0;
-      if (!video || id !== activeId || video.readyState >= 3 || attempts >= 2) return;
+      const row = reels.find(item => item.id === id);
+      if (!video || !row || id !== activeId || video.readyState >= 3 || attempts >= 2) return;
       retryCounts.current.set(id, attempts + 1);
       video.dataset.resumeAt = String(video.currentTime || 0);
-      video.load();
+      try {
+        const { data, error: refreshError } = await mediaUrl(row.media_path);
+        if (refreshError) throw refreshError;
+        updateReel(id, current => ({ ...current, url: data.signedUrl }));
+      } catch (refreshError) {
+        setBufferingId(null);
+        setError(refreshError?.message || 'Could not refresh this Reel stream. Please try again.');
+      }
     }, 5000);
     retryTimers.current.set(id, timer);
   };
