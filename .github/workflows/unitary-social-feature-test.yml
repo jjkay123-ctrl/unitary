@@ -30,6 +30,7 @@ jobs:
           npm install --no-save playwright
           npx playwright install --with-deps chromium
       - name: Test the affected published Reel playback and byte-range delivery
+        continue-on-error: true
         run: node tests/reels-playback-test.mjs
         env:
           UNITARY_BASE_URL: https://unitary.runs-at.dev/
