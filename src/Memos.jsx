@@ -375,16 +375,26 @@ export default function Memos({ user, active = true }) {
       const {data:people}=ids.length?await supabase.from('profiles').select('id,username,display_name,full_name,avatar_url').in('id',ids):{data:[]};
       const map=new Map((people||[]).map(p=>[p.id,p]));
       setViewers((data||[]).map(v=>({...v,profile:map.get(v.viewer_id)})));
-    } else {
-      for(const item of group.items) {
-        if(!viewed.has(item.id)) await supabase.from('status_views').upsert({status_id:item.id,viewer_id:user.id,viewed_at:new Date().toISOString()},{onConflict:'status_id,viewer_id',ignoreDuplicates:true});
-      }
-      setViewed(old=>new Set([...old,...group.items.map(x=>x.id)]));
     }
   };
 
   const currentGroup=selectedContact;
   const currentStatus=currentGroup?.items?.[partIndex]||currentGroup?.items?.[0];
+  useEffect(()=>{
+    if(screen!=='viewer'||!currentStatus)return;
+    if(!myStatus){
+      supabase.from('status_views').upsert({status_id:currentStatus.id,viewer_id:user.id,viewed_at:new Date().toISOString()},{onConflict:'status_id,viewer_id',ignoreDuplicates:true})
+        .then(({error:e})=>{if(!e)setViewed(old=>new Set([...old,currentStatus.id]));});
+    }else{
+      (async()=>{
+        const {data}=await supabase.from('status_views').select('viewer_id,viewed_at').eq('status_id',currentStatus.id).order('viewed_at',{ascending:false});
+        const ids=[...new Set((data||[]).map(x=>x.viewer_id))];
+        const {data:people}=ids.length?await supabase.from('profiles').select('id,username,display_name,full_name,avatar_url').in('id',ids):{data:[]};
+        const map=new Map((people||[]).map(p=>[p.id,p]));
+        setViewers((data||[]).map(v=>({...v,profile:map.get(v.viewer_id)})));
+      })();
+    }
+  },[screen,currentStatus?.id,myStatus,user.id]);
   const advance=useCallback((direction=1)=>{
     if(!currentGroup?.items?.length)return;
     const next=partIndex+direction;
@@ -397,15 +407,15 @@ export default function Memos({ user, active = true }) {
   },[currentGroup,partIndex,myStatus,grouped,user.id]);
   useEffect(()=>{
     if(screen!=='viewer'||!currentStatus||paused||viewerListOpen)return;
-    const duration=currentStatus.media_type==='video'?Math.max(5,currentStatus.duration_seconds||5):5;
-    startAtRef.current=Date.now();
+    if(currentStatus.media_type==='video') return undefined;
+    let last=Date.now();
     timerRef.current=window.setInterval(()=>{
-      const p=Math.min(100,((Date.now()-startAtRef.current)/1000/duration)*100);
-      setProgress(p);
-      if(p>=100){clearInterval(timerRef.current);advance(1);}
+      const now=Date.now(); const elapsed=now-last; last=now;
+      setProgress(p=>Math.min(100,p+(elapsed/5000)*100));
     },80);
     return()=>clearInterval(timerRef.current);
-  },[screen,currentStatus?.id,paused,viewerListOpen,advance]);
+  },[screen,currentStatus?.id,currentStatus?.media_type,paused,viewerListOpen]);
+  useEffect(()=>{if(screen==='viewer'&&progress>=100)advance(1);},[screen,progress,advance]);
 
   const sendReply = async () => {
     if(!reply.trim()||!currentStatus||myStatus)return;
