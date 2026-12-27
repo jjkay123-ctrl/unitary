@@ -49,6 +49,7 @@ export default function Reels({ user }) {
   const [savedOnly, setSavedOnly] = useState(false);
   const [savedIds, setSavedIds] = useState([]);
   const [pendingLikeIds, setPendingLikeIds] = useState([]);
+  const [downloadLink, setDownloadLink] = useState(null);
   const videoRefs = useRef(new Map());
   const retryTimers = useRef(new Map());
   const retryCounts = useRef(new Map());
@@ -341,23 +342,18 @@ export default function Reels({ user }) {
   const downloadReel = async reel => {
     try {
       const filename = 'Unitary-Reel-' + reel.id + '.mp4';
-      // Ask Supabase Storage to serve this signed URL as an attachment.
-      // This avoids MediaRecorder/canvas support requirements on mobile browsers.
+      // Prepare the attachment URL first. Mobile browsers can discard the
+      // original tap's user activation after an async request, so do not
+      // simulate a second click with JavaScript. Render a real link instead.
       const { data, error: signedError } = await supabase.storage
         .from(BUCKET)
         .createSignedUrl(reel.media_path, 60 * 60, { download: filename });
       if (signedError) throw signedError;
       if (!data?.signedUrl) throw new Error('Could not prepare the Reel download.');
-      const link = document.createElement('a');
-      link.href = data.signedUrl;
-      link.download = filename;
-      link.rel = 'noopener';
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setNotice('Your Reel download has started.');
+      setDownloadLink({ url: data.signedUrl, filename });
+      setNotice('Your Reel is ready. Tap Download now to save the video.');
     } catch (e) {
-      setError(e?.message || 'Could not download this Reel. Please try again.');
+      setError(e?.message || 'Could not prepare this Reel download. Please try again.');
     } finally {
       setMenuReel(null);
     }
@@ -380,7 +376,7 @@ export default function Reels({ user }) {
           <button onClick={()=>setComposerOpen(true)} aria-label="Create Reel" className="rounded-full bg-violet-600 p-2"><Plus size={19}/></button>
         </div>
       </header>
-      {(error||notice)&&<div className="absolute left-3 right-3 top-16 z-30 rounded-xl border border-white/15 bg-[#160d27]/95 px-3 py-2 text-xs shadow-xl">{error||notice}<button onClick={()=>{setError('');setNotice('');}} className="float-right ml-2">×</button></div>}
+      {(error||notice||downloadLink)&&<div className="absolute left-3 right-3 top-16 z-30 rounded-xl border border-white/15 bg-[#160d27]/95 px-3 py-2 text-xs shadow-xl">{error||notice}{downloadLink&&<a href={downloadLink.url} className="ml-2 inline-flex rounded-lg bg-violet-600 px-3 py-2 font-semibold text-white" onClick={()=>{setNotice('');setDownloadLink(null);}}>{'Download now'}</a>}<button onClick={()=>{setError('');setNotice('');setDownloadLink(null);}} className="float-right ml-2">×</button></div>}
       <div ref={scrollRef} className="h-full snap-y snap-mandatory overflow-y-auto overscroll-contain">
         {loading?<div className="flex h-full items-center justify-center gap-2 text-sm text-white/70"><LoaderCircle className="animate-spin"/> Loading Reels…</div>
         :filteredReels.length===0?<div className="flex h-full flex-col items-center justify-center px-8 text-center"><div className="mb-4 rounded-3xl bg-violet-600/20 p-5"><Clapperboard size={34}/></div><h2 className="text-xl font-bold">{savedOnly?'No saved Reels yet':'Your Reels feed is ready'}</h2><p className="mt-2 text-sm leading-6 text-white/60">{savedOnly?'Save Reels to find them here.':'Be the first to share a short video with your community.'}</p>{!savedOnly&&<button onClick={()=>setComposerOpen(true)} className="mt-5 rounded-full bg-violet-600 px-5 py-3 text-sm font-semibold">Create your first Reel</button>}</div>
