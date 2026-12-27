@@ -144,7 +144,7 @@ export default function DirectMessages({ user }) {
     setError('');
     const [peopleResult, messageResult] = await Promise.all([
       supabase.from('profiles').select('id,username,display_name,full_name,avatar_url').neq('id', user.id).order('username').limit(100),
-      supabase.from('unitary_messages').select('id,sender_id,recipient_id,body,created_at,read_at').or('sender_id.eq.' + user.id + ',recipient_id.eq.' + user.id).order('created_at', { ascending: true }).limit(500)
+      supabase.from('unitary_messages').select('id,sender_id,recipient_id,body,created_at,read_at,status_reply').or('sender_id.eq.' + user.id + ',recipient_id.eq.' + user.id).order('created_at', { ascending: true }).limit(500)
     ]);
     if (peopleResult.error || messageResult.error) {
       setError(peopleResult.error?.message || messageResult.error?.message || 'Could not load messages.');
@@ -567,7 +567,7 @@ export default function DirectMessages({ user }) {
           {!conversation.length&&<div className="py-14 text-center"><MessageCircle size={28} className="mx-auto mb-2 text-purple-200/50"/><p className="text-sm font-medium">Start the conversation</p><p className="mt-1 text-xs text-purple-100/45">Send your first message below.</p></div>}
           {conversation.map(message=><div key={message.id} className={'flex '+(message.sender_id===user.id?'justify-end':'justify-start')}>
             <div className={'max-w-[86%] min-w-0 rounded-2xl px-3 py-2 '+(message.sender_id===user.id?'rounded-br-sm bg-violet-600':'rounded-bl-sm border border-white/10 bg-white/5')}>
-              {message.body && !['[Attachment]','[GIF]'].includes(message.body) && <p className="whitespace-pre-wrap break-words text-sm">{message.body}</p>}
+              {message.status_reply&&<div className="mb-2 overflow-hidden rounded-xl border border-white/15 bg-black/20">{message.status_reply.thumbnail_url&&<img src={message.status_reply.thumbnail_url} alt="Quoted Memo" loading="lazy" className="max-h-36 w-full object-cover"/>}<div className="p-2"><p className="text-[10px] font-semibold text-purple-100/65">Memo reply</p><p className="mt-1 whitespace-pre-wrap break-words text-xs text-white/80">{message.status_reply.caption||'Status update'}</p></div></div>}{message.body && !['[Attachment]','[GIF]'].includes(message.body) && <p className="whitespace-pre-wrap break-words text-sm">{message.body}</p>}
               {(message.attachments||[]).map(item=><AttachmentView key={item.id} item={item}/>)}
               <p className="mt-1 flex items-center justify-end gap-1 text-[10px] text-white/55">{new Date(message.created_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}{message.sender_id===user.id&&(message.read_at?<CheckCheck size={13}/>:<Check size={13}/>)}</p>
             </div>
