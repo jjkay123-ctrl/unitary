@@ -420,7 +420,7 @@ export default function DirectMessages({ user }) {
     let message = null;
     try {
       const { data, error: sendError } = await supabase.from('unitary_messages')
-        .insert({ sender_id: user.id, recipient_id: selectedId, body })
+        .insert({ sender_id: user.id, recipient_id: selectedId, body: body || '[Attachment]' })
         .select('id,sender_id,recipient_id,body,created_at,read_at').single();
       if (sendError) throw sendError;
       message = data;
@@ -472,7 +472,7 @@ export default function DirectMessages({ user }) {
     setSending(true); setError(''); setNotice('');
     try {
       const { data: message, error: sendError } = await supabase.from('unitary_messages')
-        .insert({ sender_id: user.id, recipient_id: selectedId, body: '' })
+        .insert({ sender_id: user.id, recipient_id: selectedId, body: '[GIF]' })
         .select('id,sender_id,recipient_id,body,created_at,read_at').single();
       if (sendError) throw sendError;
       const { data: attachment, error: attachmentError } = await supabase.from('unitary_message_attachments').insert({
@@ -509,7 +509,7 @@ export default function DirectMessages({ user }) {
       <div className="max-h-[430px] overflow-y-auto">
         {filtered.map(contact => <button key={contact.id} aria-label={'Message '+(contact.username ? '@'+contact.username : displayName(contact))} onClick={()=>{setSelectedId(contact.id);setNotice('');}} className={'flex w-full items-center gap-3 border-b border-white/5 p-3 text-left hover:bg-white/5 '+(selectedId===contact.id?'bg-purple-500/15':'')}>
           <Avatar profile={contact}/>
-          <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{displayName(contact)}</span>{contact.username&&<span className="block truncate text-[10px] text-purple-200/50">@{contact.username}</span>}<span className="mt-1 block truncate text-xs text-purple-100/50">{contact.lastMessage ? (contact.lastMessage.sender_id===user.id?'You: ':'')+(contact.lastMessage.body || (contact.lastMessage.attachments?.length ? 'Attachment' : 'GIF')) : 'Start a conversation'}</span></span>
+          <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{displayName(contact)}</span>{contact.username&&<span className="block truncate text-[10px] text-purple-200/50">@{contact.username}</span>}<span className="mt-1 block truncate text-xs text-purple-100/50">{contact.lastMessage ? (contact.lastMessage.sender_id===user.id?'You: ':'')+(contact.lastMessage.body && !['[Attachment]','[GIF]'].includes(contact.lastMessage.body) ? contact.lastMessage.body : (contact.lastMessage.attachments?.length ? 'Attachment' : 'GIF')) : 'Start a conversation'}</span></span>
           {contact.unread>0&&<span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-violet-600 px-1 text-[10px] font-bold">{contact.unread}</span>}
         </button>)}
         {!filtered.length&&<p className="p-4 text-center text-xs text-purple-100/45">No people found.</p>}
@@ -531,7 +531,7 @@ export default function DirectMessages({ user }) {
           {!conversation.length&&<div className="py-14 text-center"><MessageCircle size={28} className="mx-auto mb-2 text-purple-200/50"/><p className="text-sm font-medium">Start the conversation</p><p className="mt-1 text-xs text-purple-100/45">Send your first message below.</p></div>}
           {conversation.map(message=><div key={message.id} className={'flex '+(message.sender_id===user.id?'justify-end':'justify-start')}>
             <div className={'max-w-[86%] min-w-0 rounded-2xl px-3 py-2 '+(message.sender_id===user.id?'rounded-br-sm bg-violet-600':'rounded-bl-sm border border-white/10 bg-white/5')}>
-              {message.body&&<p className="whitespace-pre-wrap break-words text-sm">{message.body}</p>}
+              {message.body && !['[Attachment]','[GIF]'].includes(message.body) && <p className="whitespace-pre-wrap break-words text-sm">{message.body}</p>}
               {(message.attachments||[]).map(item=><AttachmentView key={item.id} item={item}/>)}
               <p className="mt-1 flex items-center justify-end gap-1 text-[10px] text-white/55">{new Date(message.created_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}{message.sender_id===user.id&&(message.read_at?<CheckCheck size={13}/>:<Check size={13}/>)}</p>
             </div>
