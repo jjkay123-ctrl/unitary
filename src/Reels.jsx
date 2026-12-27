@@ -4,7 +4,6 @@ import { Heart, MessageCircle, Bookmark, Share2, MoreHorizontal, Plus, X, Volume
 
 const BUCKET = 'post-media';
 const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
-const MAX_RECOVERY_BLOB_BYTES = 25 * 1024 * 1024;
 const MAX_SECONDS = 600;
 
 const REEL_FILTERS = [
@@ -214,11 +213,8 @@ export default function Reels({ user }) {
   const videoRefs = useRef(new Map());
   const retryTimers = useRef(new Map());
   const spinnerTimers = useRef(new Map());
-  const retryCounts = useRef(new Map());
-  const recoveryLocks = useRef(new Set());
   const signedUrlCache = useRef(new Map());
   const posterUrlCache = useRef(new Map());
-  const loadedClipIds = useRef(new Set());
   const stallStartedAt = useRef(new Map());
   const scrollRef = useRef(null);
   const uploadInput = useRef(null);
@@ -316,7 +312,6 @@ export default function Reels({ user }) {
         const desiredUrl = video.dataset.sourceUrl || '';
         if (desiredUrl && !video.getAttribute('src')) {
           video.setAttribute('src', desiredUrl);
-          loadedClipIds.current.add(id);
         }
         if (video.readyState < 2) setBufferingId(id);
         video.play().catch(()=>setBufferingId(value=>value===id?null:value));
@@ -440,12 +435,16 @@ export default function Reels({ user }) {
         contentType:mime,cacheControl:'31536000',upsert:false
       });
       if (uploadError) throw uploadError;
-      const posterBlob = await createVideoPoster(file);
-      const posterPath = path + '.poster.jpg';
-      const {error:posterUploadError} = await supabase.storage.from(BUCKET).upload(posterPath,posterBlob,{
-        contentType:'image/jpeg',cacheControl:'31536000',upsert:false
-      });
-      if (posterUploadError) console.warn('Clip poster upload failed:', posterUploadError.message);
+      try {
+        const posterBlob = await createVideoPoster(file);
+        const posterPath = path + '.poster.jpg';
+        const {error:posterUploadError} = await supabase.storage.from(BUCKET).upload(posterPath,posterBlob,{
+          contentType:'image/jpeg',cacheControl:'31536000',upsert:false
+        });
+        if (posterUploadError) console.warn('Clip poster upload failed:', posterUploadError.message);
+      } catch (posterError) {
+        console.warn('Clip thumbnail could not be generated; using the built-in poster:', posterError?.message);
+      }
       const {error:updateError} = await supabase.from('unitary_reel_containers')
         .update({media_path:path,status:'PUBLISHED',published_at:new Date().toISOString()})
         .eq('id',reelId).eq('user_id',user.id);
@@ -591,7 +590,6 @@ export default function Reels({ user }) {
     const nextUrl = nextVideo.dataset.sourceUrl || next.url || '';
     if (nextUrl && !nextVideo.getAttribute('src')) {
       nextVideo.setAttribute('src', nextUrl);
-      loadedClipIds.current.add(next.id);
     }
   },[activeId,filteredReels]);
 
