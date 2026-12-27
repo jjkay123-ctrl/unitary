@@ -97,6 +97,7 @@ export default function Memos({ user, active = true }) {
   const [recording,setRecording] = useState(false);
   const [galleryOpen,setGalleryOpen] = useState(false);
   const [galleryFiles,setGalleryFiles] = useState([]);
+  const [galleryDurations,setGalleryDurations] = useState({});
   const [trimStart,setTrimStart] = useState(0);
   const [trimEnd,setTrimEnd] = useState(60);
   const [videoDuration,setVideoDuration] = useState(60);
@@ -172,6 +173,9 @@ export default function Memos({ user, active = true }) {
     return () => supabase.removeChannel(ch);
   },[active,load,user?.id]);
 
+  const galleryPreviews = useMemo(() => galleryFiles.map((file,index)=>({file,index,key:file.name+'-'+file.size+'-'+index,url:URL.createObjectURL(file)})),[galleryFiles]);
+  useEffect(()=>()=>galleryPreviews.forEach(item=>URL.revokeObjectURL(item.url)),[galleryPreviews]);
+
   const grouped = useMemo(() => {
     const map = new Map();
     rows.forEach(r => {
@@ -227,9 +231,10 @@ export default function Memos({ user, active = true }) {
     setStep('edit'); setScreen('compose'); setGalleryOpen(false); stopCamera();
   };
   const chooseGallery = e => {
-    const fs = Array.from(e.target.files||[]);
-    setGalleryFiles(fs);
-    if (fs[0]) chooseFile(fs[0]);
+    const fs = Array.from(e.target.files||[]).filter(f=>f.type.startsWith('image/')||f.type.startsWith('video/'));
+    setGalleryFiles(fs);setGalleryDurations({});
+    if(fs.length>1) setGalleryOpen(true);
+    else if(fs[0]) chooseFile(fs[0]);
     e.target.value='';
   };
 
@@ -505,11 +510,12 @@ export default function Memos({ user, active = true }) {
           <div className="flex flex-1 flex-col items-center justify-center gap-4 bg-gradient-to-br from-[#17102c] to-black"><Camera size={44} className="text-purple-200"/><p className="text-sm text-purple-100/65">Camera preview</p><button onClick={openCamera} className="rounded-full bg-purple-600 px-5 py-3 text-sm font-semibold">Open camera</button></div>}
         <div className="absolute left-4 right-4 top-[max(env(safe-area-inset-top),1rem)] flex justify-between"><button onClick={()=>setCameraFacing(x=>x==='environment'?'user':'environment')} className="rounded-full bg-black/45 p-3"><RotateCw/></button><button onClick={async()=>{try{const track=streamRef.current?.getVideoTracks()[0];await track?.applyConstraints({advanced:[{torch:!flash}]});setFlash(!flash);}catch{setError('Flash is not supported by this camera.');}}} className="rounded-full bg-black/45 p-3"><Flashlight/></button></div>
         <div className="absolute bottom-[max(env(safe-area-inset-bottom),1.25rem)] left-0 right-0 flex items-center justify-around">
-          <label className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/20"><ImageIcon/><input type="file" accept="image/*,video/*" className="hidden" onChange={chooseGallery}/></label>
+          <label className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/20"><ImageIcon/><input type="file" accept="image/*,video/*" multiple className="hidden" onChange={chooseGallery}/></label>
           <button onPointerDown={()=>{recordingGestureRef.current=false;holdTimerRef.current=window.setTimeout(()=>{recordingGestureRef.current=true;startRecording();},250);}} onPointerUp={()=>{clearTimeout(holdTimerRef.current);if(recorderRef.current?.state==='recording')stopRecording();else if(!recordingGestureRef.current)capturePhoto();}} onPointerCancel={()=>{clearTimeout(holdTimerRef.current);if(recorderRef.current?.state==='recording')stopRecording();}} onPointerLeave={()=>{clearTimeout(holdTimerRef.current);if(recorderRef.current?.state==='recording')stopRecording();}} className={'h-[74px] w-[74px] rounded-full border-[6px] border-white '+(recording?'bg-rose-500':'bg-white/20')}>{recording?<span className="text-xs font-bold">REC</span>:null}</button>
           <button onClick={()=>{setText('');setMediaKind('text');setStep('edit');setScreen('compose');stopCamera();}} className="rounded-xl bg-white/20 px-3 py-3 text-sm font-semibold">Text</button>
         </div>
         {recording&&<p className="absolute bottom-28 left-0 right-0 text-center text-xs font-semibold">Recording · up to 60 seconds</p>}
+        {galleryOpen&&<div className="absolute inset-0 z-40 overflow-y-auto bg-[#0b0715] p-3"><div className="mb-3 flex items-center justify-between"><p className="font-semibold">Choose media</p><button onClick={()=>setGalleryOpen(false)} className="rounded-full bg-white/10 p-2"><X/></button></div><div className="grid grid-cols-3 gap-2">{galleryPreviews.map(item=><button key={item.key} onClick={()=>chooseFile(item.file)} className="relative aspect-square overflow-hidden rounded-xl bg-white/10">{item.file.type.startsWith('video/')?<video src={item.url} muted playsInline preload="metadata" onLoadedMetadata={e=>setGalleryDurations(old=>({...old,[item.key]:e.currentTarget.duration}))} className="h-full w-full object-cover"/>:<img src={item.url} alt="Gallery item" className="h-full w-full object-cover"/>}{item.file.type.startsWith('video/')&&<span className="absolute bottom-1 right-1 rounded bg-black/70 px-1.5 py-0.5 text-[10px]">{galleryDurations[item.key]?Math.floor(galleryDurations[item.key]/60)+':'+String(Math.floor(galleryDurations[item.key]%60)).padStart(2,'0'):'Video'}</span>}</button>)}</div></div>}
       </div>}
       {step==='edit'&&<div className="mx-auto max-w-sm">
         <div className="relative aspect-[9/16] max-h-[58vh] overflow-hidden rounded-3xl border border-white/10 bg-black" onPointerMove={e=>{if(drawingRef.current){const r=e.currentTarget.getBoundingClientRect();const point={x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height,color:penColor};drawPathsRef.current.push(point);}}} onPointerUp={()=>{drawingRef.current=false;setDrawPaths([...drawPathsRef.current]);}}>
@@ -560,6 +566,6 @@ export default function Memos({ user, active = true }) {
       </div>
     </div>}
     {screen==='compose'&&uploading&&<div className="fixed bottom-4 left-4 right-4 z-[90] mx-auto flex max-w-sm items-center gap-3 rounded-2xl border border-white/15 bg-[#10091f]/95 p-3 shadow-xl"><LoaderCircle className="animate-spin"/><div className="min-w-0 flex-1"><p className="text-sm font-semibold">Posting your Memo… {uploadProgress}%</p><div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full bg-emerald-400" style={{width:uploadProgress+'%'}}/></div></div><button onClick={()=>setScreen('list')} className="rounded-lg bg-white/10 px-3 py-2 text-xs">Continue</button></div>}
-    <input id="memo-gallery" type="file" accept="image/*,video/*" className="hidden" onChange={chooseGallery}/>
+    <input id="memo-gallery" type="file" accept="image/*,video/*" multiple className="hidden" onChange={chooseGallery}/>
   </div>;
 }
