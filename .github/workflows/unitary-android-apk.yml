@@ -57,7 +57,20 @@ jobs:
 
       - name: Configure Bubblewrap toolchain
         run: |
-          bubblewrap updateConfig --jdkPath="$JAVA_HOME" --androidSdkPath="$ANDROID_HOME"
+          cat > /tmp/unitary-bubblewrap-config.exp <<'EXPECT'
+          #!/usr/bin/expect -f
+          set timeout 120
+          spawn bubblewrap updateConfig --jdkPath=$env(JAVA_HOME) --androidSdkPath=$env(ANDROID_HOME)
+          expect {
+            -re {Do you want Bubblewrap to install the JDK.*} {
+              send "n\\r"
+              exp_continue
+            }
+            eof
+          }
+          EXPECT
+          chmod +x /tmp/unitary-bubblewrap-config.exp
+          /tmp/unitary-bubblewrap-config.exp
 
       - name: Restore or create the development signing key
         env:
