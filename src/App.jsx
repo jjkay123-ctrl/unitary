@@ -7,10 +7,12 @@ import {
 import { supabase, supabaseConfigured } from './supabaseClient.js';
 const HomeFeed = lazy(() => import('./HomeFeed.jsx'));
 const Reels = lazy(() => import('./Reels.jsx'));
+const Memos = lazy(() => import('./Memos.jsx'));
 
 const navigation = [
   { id: 'home', label: 'Home', icon: Home },
   { id: 'reels', label: 'Clips', icon: Clapperboard },
+  { id: 'memos', label: 'Memos', icon: Camera },
   { id: 'search', label: 'Search', icon: Search },
   { id: 'messages', label: 'Messages', icon: MessageCircle },
   { id: 'profile', label: 'Profile', icon: UserRound },
@@ -254,6 +256,7 @@ export default function App() {
             {(activeTab === 'home' || activeTab === 'messages') && <Suspense fallback={<ComponentLoading />}><HomeFeed user={user} view={activeTab} /></Suspense>}
 
             {activeTab === 'reels' && <Suspense fallback={<ComponentLoading />}><Reels user={user} /></Suspense>}
+            <Suspense fallback={null}><Memos user={user} active={activeTab === 'memos'} /></Suspense>
             {activeTab === 'search' && <EmptyPanel icon={Compass} title="Discover" description="Find people and explore posts from the Unitary community. Discovery will appear here when the people and posts data are connected." />}
             {activeTab === 'profile' && (
               <div className="space-y-5">
