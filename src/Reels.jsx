@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from './supabaseClient.js';
 import ReelComposer from './ReelComposer.jsx';
-import { Heart, MessageCircle, Bookmark, Share2, MoreHorizontal, Plus, X, Volume2, VolumeX, Trash2, Send, UserPlus, Check, LoaderCircle, Download, Flag, Clapperboard, Play } from 'lucide-react';
+import { Heart, MessageCircle, Bookmark, Share2, MoreHorizontal, Plus, X, Volume2, VolumeX, Trash2, Send, UserPlus, Check, LoaderCircle, Download, Flag, Clapperboard, Play, Music2, MapPin } from 'lucide-react';
 
 const BUCKET = 'post-media';
 const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
