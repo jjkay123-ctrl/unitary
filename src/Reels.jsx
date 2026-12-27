@@ -250,25 +250,46 @@ export default function Reels({ user }) {
     }
   },[activeId,muted,reels]);
 
-  // Detect Android cases where audio/currentTime advances but the video
-  // decoder stops presenting new frames. timeupdate alone cannot detect this.
+  // Detect audio continuing while decoded video frames stop advancing.
+  // Use requestVideoFrameCallback when available and decoded-frame counters
+  // as a fallback for mobile browsers that do not implement that API.
   useEffect(() => {
     const video = videoRefs.current.get(activeId);
-    if (!video || typeof video.requestVideoFrameCallback !== 'function') return;
+    if (!video) return;
     let stopped = false;
     let frameId = null;
     let lastFrameAt = performance.now();
     let lastFrameMediaTime = Number(video.currentTime) || 0;
+    const readFrameCount = () => {
+      try {
+        if (typeof video.getVideoPlaybackQuality === 'function') {
+          const count = Number(video.getVideoPlaybackQuality().totalVideoFrames);
+          if (Number.isFinite(count)) return count;
+        }
+      } catch {}
+      const webkitCount = Number(video.webkitDecodedFrameCount);
+      return Number.isFinite(webkitCount) ? webkitCount : null;
+    };
+    let lastFrameCount = readFrameCount();
     const onFrame = (_now, metadata) => {
       if (stopped) return;
       lastFrameAt = performance.now();
       lastFrameMediaTime = Number(metadata?.mediaTime ?? video.currentTime) || 0;
+      lastFrameCount = readFrameCount();
       frameId = video.requestVideoFrameCallback(onFrame);
     };
-    frameId = video.requestVideoFrameCallback(onFrame);
+    if (typeof video.requestVideoFrameCallback === 'function') {
+      frameId = video.requestVideoFrameCallback(onFrame);
+    }
     const watchdog = setInterval(() => {
       if (stopped || document.visibilityState !== 'visible' || video.paused || video.ended) return;
       const currentTime = Number(video.currentTime) || 0;
+      const frameCount = readFrameCount();
+      if (frameCount !== null && lastFrameCount !== null && frameCount > lastFrameCount) {
+        lastFrameCount = frameCount;
+        lastFrameAt = performance.now();
+        lastFrameMediaTime = currentTime;
+      }
       const timeAdvanced = currentTime > lastFrameMediaTime + 0.75;
       const framesStopped = performance.now() - lastFrameAt > 3500;
       if (!timeAdvanced || !framesStopped) return;
@@ -285,7 +306,7 @@ export default function Reels({ user }) {
       lastFrameMediaTime = currentTime;
       video.pause();
       video.load();
-    }, 1500);
+    }, 1200);
     frameWatchdogs.current.set(activeId, { watchdog, cancel: () => {
       stopped = true;
       clearInterval(watchdog);
