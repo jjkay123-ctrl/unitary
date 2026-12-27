@@ -35,7 +35,7 @@ function Avatar({ profile, fallback = 'U', size = 'h-10 w-10' }) {
     : <div className={size + ' flex shrink-0 items-center justify-center rounded-full border border-purple-200/20 bg-purple-500/20 font-semibold text-white'}>{String(name).slice(0,1).toUpperCase()}</div>;
 }
 
-export default function HomeFeed({ user, view = 'home' }) {
+export default function HomeFeed({ user, view = 'home', onOpenMemos = () => {} }) {
   const [messageMode,setMessageMode]=useState('direct');
   const [posts, setPosts] = useState([]);
   const [stories, setStories] = useState([]);
@@ -70,7 +70,7 @@ export default function HomeFeed({ user, view = 'home' }) {
       const [profileResult, postResult, storyResult] = await Promise.all([
         supabase.from('profiles').select('id,username,display_name,full_name,avatar_url,avatar_path').eq('id', user.id).maybeSingle(),
         supabase.from('posts').select('id,user_id,content,media_path,visibility,created_at').order('created_at', { ascending: false }).limit(40),
-        supabase.from('stories').select('id,user_id,caption,media_path,media_type,created_at,expires_at').eq('status','PUBLISHED').gt('expires_at',new Date().toISOString()).order('created_at',{ascending:false}).limit(50)
+        Promise.resolve({data:[],error:null})
       ]);
       // Load the post rows first so a failure in optional profile, media,
       // likes, saves, comments, or stories lookups cannot hide a published post.
@@ -411,19 +411,11 @@ export default function HomeFeed({ user, view = 'home' }) {
       <div className="flex items-center gap-3"><div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-purple-400/15 text-xl">✦</div><div><h2 className="font-semibold">Connect · Share · Belong</h2><p className="mt-1 text-xs leading-5 text-purple-100/65">Share a moment with your community.</p></div></div>
     </div>
     <section className="rounded-3xl border border-white/10 bg-[#10091f]/75 p-4 backdrop-blur-xl">
-      <div className="mb-3 flex items-center justify-between"><div><h2 className="font-semibold">Memos</h2><p className="mt-1 text-xs text-purple-200/50">Temporary photos, videos and daily updates.</p></div></div>
-      <div className="flex gap-4 overflow-x-auto pb-1">
-        <button onClick={()=>setStoryComposerOpen(true)} disabled={storyBusy} className="flex w-[68px] shrink-0 flex-col items-center gap-2 text-xs text-purple-100/80">
-          <span className="relative rounded-full bg-gradient-to-tr from-fuchsia-500 via-violet-500 to-amber-300 p-[2px]"><Avatar profile={profile} fallback={user.email} size="h-[52px] w-[52px]"/><span className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full border-2 border-[#10091f] bg-violet-600"><Plus size={15}/></span></span>
-          <span>Your memo</span>
-        </button>
-        {storyGroups.map(group=><button key={group.userId} onClick={()=>openStoryGroup(group)} className="flex w-[68px] shrink-0 flex-col items-center gap-2 text-xs text-purple-100/80">
-          <span className="rounded-full bg-gradient-to-tr from-fuchsia-500 via-violet-500 to-amber-300 p-[2px]"><Avatar profile={group.profile} size="h-[52px] w-[52px]"/></span>
-          <span className="w-full truncate">{group.profile?.username?'@'+group.profile.username:'Member'}</span>
-        </button>)}
-        {!storyGroups.length&&<p className="self-center text-xs text-purple-100/45">Memos from your community will appear here.</p>}
+      <div className="flex items-center gap-3">
+        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-purple-500/20"><Camera size={22}/></div>
+        <div className="min-w-0 flex-1"><h2 className="font-semibold">Memos</h2><p className="mt-1 text-xs text-purple-200/55">Share photos, videos and daily updates that disappear after 24 hours.</p></div>
+        <button type="button" onClick={onOpenMemos} className="shrink-0 rounded-full bg-violet-600 px-4 py-2 text-xs font-semibold">Open</button>
       </div>
-      <input ref={storyInput} type="file" accept="image/*,video/*" className="hidden" multiple onChange={e=>{setStoryFiles(old=>[...old,...Array.from(e.target.files||[])]);setStoryComposerOpen(true);e.target.value='';}}/>
     </section>
     </>}
     {view === 'messages' && <section className="space-y-4">
