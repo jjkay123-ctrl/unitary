@@ -114,7 +114,12 @@ async function createVideoFilmstrip(file, duration) {
     for (let i = 0; i < count; i += 1) {
       const time = Math.min(Math.max(0, duration - 0.08), duration * (i / (count - 1)));
       await new Promise(resolve => {
-        const done = () => { video.onseeked = null; video.onerror = null; resolve(); };
+        const done = () => { video.onseeked = null; video.onerror = null; video.onloadeddata = null; resolve(); };
+        if (i === 0 && video.readyState < 2) {
+          video.onloadeddata = done;
+          video.onerror = done;
+          return;
+        }
         if (Math.abs((video.currentTime || 0) - time) < 0.01 && video.readyState >= 2) return done();
         video.onseeked = done;
         video.onerror = done;
