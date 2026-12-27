@@ -16,7 +16,7 @@ permissions:
 
 concurrency:
   group: unitary-android-apk
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -101,49 +101,50 @@ jobs:
 
       - name: Generate the Android Trusted Web Activity project
         run: |
+          set -euo pipefail
           cat > /tmp/unitary-bubblewrap-init.exp <<'EXPECT'
           #!/usr/bin/expect -f
-          set timeout 1800
+          log_user 1
+          set timeout 120
           spawn bubblewrap init --manifest=https://unitary.runs-at.dev/manifest.webmanifest --directory=android
-          expect "Domain:"
+          expect -re {(?i)(domain|host)}
           send "\r"
-          expect "URL path:"
+          expect -re {(?i)(start.?url|start.?path)}
           send "\r"
-          expect "Application name:"
+          expect -re {(?i)application name}
           send "\r"
-          expect "Short name:"
+          expect -re {(?i)(short name|launcher name)}
           send "\r"
-          expect "Application ID:"
+          expect -re {(?i)(application id|package id)}
           send "com.unitary.app\r"
-          expect "Starting version code for the new app version:"
+          expect -re {(?i)(version code|version number)}
           send "\r"
-          expect "Display mode:"
+          expect -re {(?i)display mode}
           send "\r"
-          expect "Orientation:"
+          expect -re {(?i)orientation}
           send "\r"
-          expect "Status bar color:"
+          expect -re {(?i)theme color}
           send "\r"
-          expect "Splash screen color:"
+          expect -re {(?i)background color}
           send "\r"
-          expect "Icon URL:"
+          expect -re {(?i)icon url}
           send "\r"
-          expect "Maskable icon URL:"
+          expect -re {(?i)maskable icon url}
           send "\r"
-          expect "Monochrome icon URL:"
+          expect -re {(?i)monochrome icon url}
           send "\r"
-          expect "Include support for Play Billing?"
+          expect -re {(?i)play billing}
           send "n\r"
-          expect "Request geolocation permission?"
+          expect -re {(?i)(location delegation|geolocation)}
           send "n\r"
-          expect "Key store location:"
+          expect -re {(?i)(key.?store path|key.?store location)}
           send "android/unitary-debug.keystore\r"
-          expect "Key name:"
+          expect -re {(?i)(key name|key alias)}
           send "unitarydebug\r"
           expect eof
           EXPECT
           chmod +x /tmp/unitary-bubblewrap-init.exp
           /tmp/unitary-bubblewrap-init.exp
-
       - name: Build signed APK
         working-directory: android
         env:
