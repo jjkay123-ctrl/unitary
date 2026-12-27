@@ -201,6 +201,18 @@ export default function Reels({ user }) {
     setBufferingId(current => current === id ? null : current);
   };
 
+  // Some mobile browsers emit waiting/stalled while frames are still advancing.
+  // Actual playback progress is the reliable signal for hiding the spinner.
+  const handleVideoProgress = id => {
+    const video = videoRefs.current.get(id);
+    if (!video || id !== activeId || video.paused || video.readyState < 2) return;
+    const timer = retryTimers.current.get(id);
+    if (timer) clearTimeout(timer);
+    retryTimers.current.delete(id);
+    setBufferingId(current => current === id ? null : current);
+    setError(current => current.startsWith('This Reel is taking longer to load.') ? '' : current);
+  };
+
   const updateReel = (id, updater) => setReels(old=>old.map(r=>r.id===id?updater(r):r));
 
   const publishReel = async () => {
@@ -428,8 +440,9 @@ export default function Reels({ user }) {
             onLoadStart={()=>{if(activeId===reel.id)setBufferingId(reel.id);}}
             onLoadedMetadata={()=>handleVideoMetadata(reel.id)}
             onWaiting={()=>{if(activeId===reel.id)handleVideoWaiting(reel.id);}}
-            onStalled={()=>{if(activeId===reel.id)setBufferingId(reel.id);}}
+            onStalled={()=>{if(activeId===reel.id)handleVideoWaiting(reel.id);}}
             onPlaying={()=>handleVideoPlaying(reel.id)}
+            onTimeUpdate={()=>handleVideoProgress(reel.id)}
             onCanPlay={()=>setBufferingId(current=>current===reel.id?null:current)}
             onError={event=>{const code=event.currentTarget.error?.code;if(code===2){handleVideoWaiting(reel.id);}else{setBufferingId(null);setError(code===3||code===4?'This video format cannot be decoded by this browser. Use an MP4 with H.264 video and AAC audio.':'This Reel could not play. Tap the video to retry.');}}}
           />
