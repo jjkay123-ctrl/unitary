@@ -154,6 +154,7 @@ export default function Reels({ user }) {
   const [downloadLink, setDownloadLink] = useState(null);
   const videoRefs = useRef(new Map());
   const retryTimers = useRef(new Map());
+  const spinnerTimers = useRef(new Map());
   const retryCounts = useRef(new Map());
   const fallbackBlobUrls = useRef(new Map());
   const scrollRef = useRef(null);
@@ -161,6 +162,7 @@ export default function Reels({ user }) {
 
   useEffect(() => () => { if (previewUrl) URL.revokeObjectURL(previewUrl); }, [previewUrl]);
   useEffect(() => () => { for (const url of fallbackBlobUrls.current.values()) URL.revokeObjectURL(url); fallbackBlobUrls.current.clear(); }, []);
+  useEffect(() => () => { for (const timer of retryTimers.current.values()) clearTimeout(timer); for (const timer of spinnerTimers.current.values()) clearTimeout(timer); retryTimers.current.clear(); spinnerTimers.current.clear(); }, []);
 
   const loadReels = useCallback(async () => {
     if (!supabase || !user?.id) return;
@@ -258,12 +260,19 @@ export default function Reels({ user }) {
   const handleVideoWaiting = id => {
     const video = videoRefs.current.get(id);
     if (!video || id !== activeId) return;
-    setBufferingId(id);
+    // Delay the spinner slightly to avoid flashing during brief buffer gaps.
+    if (!spinnerTimers.current.has(id)) {
+      const spinnerTimer = setTimeout(() => {
+        spinnerTimers.current.delete(id);
+        const current = videoRefs.current.get(id);
+        if (current && id === activeId && !current.paused && current.readyState < 3) setBufferingId(id);
+      }, 450);
+      spinnerTimers.current.set(id, spinnerTimer);
+    }
+    // Keep one recovery timer: repeated waiting/stalled events must not reset
+    // the clock and prevent recovery from ever running.
+    if (retryTimers.current.has(id)) return;
     const stalledAtTime = Number(video.currentTime) || 0;
-    const existing = retryTimers.current.get(id);
-    if (existing) clearTimeout(existing);
-    // Give the browser time to finish its current range request. Only refresh
-    // the signed URL when the playhead has genuinely stopped advancing.
     const timer = setTimeout(async () => {
       const current = videoRefs.current.get(id);
       if (!current || id !== activeId) return;
@@ -368,6 +377,9 @@ export default function Reels({ user }) {
     const timer = retryTimers.current.get(id);
     if (timer) clearTimeout(timer);
     retryTimers.current.delete(id);
+    const spinnerTimer = spinnerTimers.current.get(id);
+    if (spinnerTimer) clearTimeout(spinnerTimer);
+    spinnerTimers.current.delete(id);
     setBufferingId(current => current === id ? null : current);
   };
 
@@ -379,7 +391,10 @@ export default function Reels({ user }) {
     const timer = retryTimers.current.get(id);
     if (timer) clearTimeout(timer);
     retryTimers.current.delete(id);
-    if (video.currentTime >= 20) retryCounts.current.set(id, 0);
+    const spinnerTimer = spinnerTimers.current.get(id);
+    if (spinnerTimer) clearTimeout(spinnerTimer);
+    spinnerTimers.current.delete(id);
+    if (video.currentTime >= 3) retryCounts.current.set(id, 0);
     setBufferingId(current => current === id ? null : current);
     setError(current => current.startsWith('This Reel is taking longer to load.') || current.startsWith('This Reel keeps losing its video stream.') ? '' : current);
   };
@@ -575,10 +590,10 @@ export default function Reels({ user }) {
             onStalled={()=>{if(activeId===reel.id)handleVideoWaiting(reel.id);}}
             onPlaying={()=>handleVideoPlaying(reel.id)}
             onTimeUpdate={()=>handleVideoProgress(reel.id)}
-            onCanPlay={()=>setBufferingId(current=>current===reel.id?null:current)}
+            onCanPlay={()=>{ if (videoRefs.current.get(reel.id)?.paused) return; }}
             onError={event=>{const code=event.currentTarget.error?.code;if(code===2){handleVideoWaiting(reel.id);}else{setBufferingId(null);setError(code===3||code===4?'This video format cannot be decoded by this browser. Use an MP4 with H.264 video and AAC audio.':'This Reel could not play. Tap the video to retry.');}}}
           />
-          {bufferingId===reel.id&&activeId===reel.id&&<div className="pointer-events-none absolute inset-0 z-[5] flex items-center justify-center"><div className="rounded-full bg-black/55 p-3"><LoaderCircle size={30} className="animate-spin"/></div></div>}
+          {bufferingId===reel.id&&activeId===reel.id&&<div data-buffering-spinner="true" className="pointer-events-none absolute inset-0 z-[5] flex items-center justify-center"><div className="rounded-full bg-black/55 p-3"><LoaderCircle size={30} className="animate-spin"/></div></div>}
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/30"/>
           <div className="pointer-events-none absolute bottom-4 left-4 z-10 rounded-md bg-black/50 px-2 py-1 text-[10px] font-black tracking-widest text-white/80">UNITARY</div>
           <div className="absolute bottom-5 left-4 right-[76px] z-10">
