@@ -257,22 +257,47 @@ export default function Reels({ user }) {
     const video = videoRefs.current.get(id);
     if (!video || id !== activeId) return;
     setBufferingId(id);
+    const stalledAtTime = Number(video.currentTime) || 0;
     const existing = retryTimers.current.get(id);
     if (existing) clearTimeout(existing);
-    // Let the browser continue its existing stream request. Replacing the
-    // signed URL during ordinary mobile buffering resets the video element
-    // and can cause the same short-play / spinner cycle again.
-    const timer = setTimeout(() => {
+    // Give the browser time to finish its current range request. Only refresh
+    // the signed URL when the playhead has genuinely stopped advancing.
+    const timer = setTimeout(async () => {
       const current = videoRefs.current.get(id);
       if (!current || id !== activeId) return;
       retryTimers.current.delete(id);
-      if (!current.paused && current.readyState >= 2) {
+      const advanced = Number(current.currentTime) > stalledAtTime + 0.35;
+      if (!current.paused && current.readyState >= 2 && advanced) {
         setBufferingId(value => value === id ? null : value);
-      } else {
+        return;
+      }
+
+      const attempts = retryCounts.current.get(id) || 0;
+      if (attempts >= 2) {
         setBufferingId(value => value === id ? null : value);
-        setError(current.paused
-          ? 'This Reel playback paused unexpectedly. Tap the video to retry.'
-          : 'This Reel is still buffering. Tap the video to retry playback.');
+        setError('This Reel keeps losing its video stream. Tap to retry, or reopen the Reel.');
+        return;
+      }
+
+      const reel = reels.find(item => item.id === id);
+      if (!reel?.media_path) {
+        setBufferingId(value => value === id ? null : value);
+        setError('This Reel is still buffering. Tap the video to retry playback.');
+        return;
+      }
+
+      retryCounts.current.set(id, attempts + 1);
+      const resumeAt = Number(current.currentTime) || stalledAtTime;
+      current.dataset.resumeAt = String(resumeAt);
+      try {
+        const { data, error: signedUrlError } = await mediaUrl(reel.media_path);
+        if (signedUrlError || !data?.signedUrl) throw signedUrlError || new Error('A fresh video link could not be created.');
+        if (id !== activeId || videoRefs.current.get(id) !== current) return;
+        updateReel(id, item => ({ ...item, url: data.signedUrl }));
+        setError('');
+      } catch (recoveryError) {
+        setBufferingId(value => value === id ? null : value);
+        setError(recoveryError?.message || 'Could not reconnect this Reel. Tap to retry.');
       }
     }, 12000);
     retryTimers.current.set(id, timer);
@@ -325,7 +350,6 @@ export default function Reels({ user }) {
     const timer = retryTimers.current.get(id);
     if (timer) clearTimeout(timer);
     retryTimers.current.delete(id);
-    retryCounts.current.set(id, 0);
     setBufferingId(current => current === id ? null : current);
   };
 
@@ -337,8 +361,9 @@ export default function Reels({ user }) {
     const timer = retryTimers.current.get(id);
     if (timer) clearTimeout(timer);
     retryTimers.current.delete(id);
+    if (video.currentTime >= 20) retryCounts.current.set(id, 0);
     setBufferingId(current => current === id ? null : current);
-    setError(current => current.startsWith('This Reel is taking longer to load.') ? '' : current);
+    setError(current => current.startsWith('This Reel is taking longer to load.') || current.startsWith('This Reel keeps losing its video stream.') ? '' : current);
   };
 
   const updateReel = (id, updater) => setReels(old=>old.map(r=>r.id===id?updater(r):r));
