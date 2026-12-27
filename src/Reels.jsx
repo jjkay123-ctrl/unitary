@@ -148,42 +148,24 @@ export default function Reels({ user }) {
   },[activeId,user?.id]);
 
   const handleVideoWaiting = id => {
-    const videoAtStart = videoRefs.current.get(id);
-    if (!videoAtStart || id !== activeId) return;
+    const video = videoRefs.current.get(id);
+    if (!video || id !== activeId) return;
     setBufferingId(id);
-    const startedAt = videoAtStart.currentTime || 0;
     const existing = retryTimers.current.get(id);
     if (existing) clearTimeout(existing);
-    const timer = setTimeout(async () => {
-      const video = videoRefs.current.get(id);
-      const row = reels.find(item => item.id === id);
-      const attempts = retryCounts.current.get(id) || 0;
-      if (!video || !row || id !== activeId) return;
-      // A stalled event may fire while readyState still reports future data.
-      // Confirm playback time advanced before deciding that recovery is unnecessary.
-      const advanced = video.currentTime > startedAt + 0.35;
-      if (advanced && !video.paused && video.readyState >= 2) {
-        retryCounts.current.set(id, 0);
-        setBufferingId(current => current === id ? null : current);
-        return;
+    // Let the browser continue its existing stream request. Replacing the
+    // signed URL during ordinary mobile buffering resets the video element
+    // and can cause the same short-play / spinner cycle again.
+    const timer = setTimeout(() => {
+      const current = videoRefs.current.get(id);
+      if (!current || id !== activeId) return;
+      if (!current.paused && current.readyState >= 2) {
+        setBufferingId(value => value === id ? null : value);
+      } else if (current.readyState < 2) {
+        setError('This Reel is taking longer to load. Keep the connection steady; playback will resume when more video data arrives.');
       }
-      if (attempts >= 3) {
-        setBufferingId(null);
-        setError('This Reel stream is still not responding. Tap the video to try again.');
-        return;
-      }
-      retryCounts.current.set(id, attempts + 1);
-      video.dataset.resumeAt = String(video.currentTime || startedAt);
-      try {
-        const { data, error: refreshError } = await mediaUrl(row.media_path);
-        if (refreshError) throw refreshError;
-        if (!data?.signedUrl) throw new Error('The video address could not be refreshed.');
-        updateReel(id, current => ({ ...current, url: data.signedUrl }));
-      } catch (refreshError) {
-        setBufferingId(null);
-        setError(refreshError?.message || 'Could not refresh this Reel stream. Please try again.');
-      }
-    }, 3500);
+      retryTimers.current.delete(id);
+    }, 12000);
     retryTimers.current.set(id, timer);
   };
 
@@ -446,7 +428,7 @@ export default function Reels({ user }) {
             onLoadStart={()=>{if(activeId===reel.id)setBufferingId(reel.id);}}
             onLoadedMetadata={()=>handleVideoMetadata(reel.id)}
             onWaiting={()=>{if(activeId===reel.id)handleVideoWaiting(reel.id);}}
-            onStalled={()=>{if(activeId===reel.id)handleVideoWaiting(reel.id);}}
+            onStalled={()=>{if(activeId===reel.id)setBufferingId(reel.id);}}
             onPlaying={()=>handleVideoPlaying(reel.id)}
             onCanPlay={()=>setBufferingId(current=>current===reel.id?null:current)}
             onError={event=>{const code=event.currentTarget.error?.code;if(code===2){handleVideoWaiting(reel.id);}else{setBufferingId(null);setError(code===3||code===4?'This video format cannot be decoded by this browser. Use an MP4 with H.264 video and AAC audio.':'This Reel could not play. Tap the video to retry.');}}}
