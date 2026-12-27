@@ -148,25 +148,42 @@ export default function Reels({ user }) {
   },[activeId,user?.id]);
 
   const handleVideoWaiting = id => {
+    const videoAtStart = videoRefs.current.get(id);
+    if (!videoAtStart || id !== activeId) return;
     setBufferingId(id);
+    const startedAt = videoAtStart.currentTime || 0;
     const existing = retryTimers.current.get(id);
     if (existing) clearTimeout(existing);
     const timer = setTimeout(async () => {
       const video = videoRefs.current.get(id);
-      const attempts = retryCounts.current.get(id) || 0;
       const row = reels.find(item => item.id === id);
-      if (!video || !row || id !== activeId || video.readyState >= 3 || attempts >= 2) return;
+      const attempts = retryCounts.current.get(id) || 0;
+      if (!video || !row || id !== activeId) return;
+      // A stalled event may fire while readyState still reports future data.
+      // Confirm playback time advanced before deciding that recovery is unnecessary.
+      const advanced = video.currentTime > startedAt + 0.35;
+      if (advanced && !video.paused && video.readyState >= 2) {
+        retryCounts.current.set(id, 0);
+        setBufferingId(current => current === id ? null : current);
+        return;
+      }
+      if (attempts >= 3) {
+        setBufferingId(null);
+        setError('This Reel stream is still not responding. Tap the video to try again.');
+        return;
+      }
       retryCounts.current.set(id, attempts + 1);
-      video.dataset.resumeAt = String(video.currentTime || 0);
+      video.dataset.resumeAt = String(video.currentTime || startedAt);
       try {
         const { data, error: refreshError } = await mediaUrl(row.media_path);
         if (refreshError) throw refreshError;
+        if (!data?.signedUrl) throw new Error('The video address could not be refreshed.');
         updateReel(id, current => ({ ...current, url: data.signedUrl }));
       } catch (refreshError) {
         setBufferingId(null);
         setError(refreshError?.message || 'Could not refresh this Reel stream. Please try again.');
       }
-    }, 5000);
+    }, 3500);
     retryTimers.current.set(id, timer);
   };
 
@@ -174,13 +191,23 @@ export default function Reels({ user }) {
     const video = videoRefs.current.get(id);
     if (!video) return;
     const resumeAt = Number(video.dataset.resumeAt || 0);
-    if (resumeAt > 0 && Number.isFinite(resumeAt) && resumeAt < (video.duration || Infinity)) {
-      try { video.currentTime = resumeAt; } catch {}
-    }
     delete video.dataset.resumeAt;
-    if (id === activeId) {
+    const resumePlayback = () => {
+      if (id !== activeId) return;
       video.muted = muted;
-      video.play().catch(() => { video.muted = true; setMuted(true); });
+      video.play().catch(() => {
+        video.muted = true;
+        setMuted(true);
+        video.play().catch(() => setBufferingId(null));
+      });
+    };
+    if (resumeAt > 0 && Number.isFinite(resumeAt) && resumeAt < (video.duration || Infinity)) {
+      const onSeeked = () => resumePlayback();
+      video.addEventListener('seeked', onSeeked, { once: true });
+      try { video.currentTime = resumeAt; }
+      catch { video.removeEventListener('seeked', onSeeked); resumePlayback(); }
+    } else {
+      resumePlayback();
     }
   };
 
@@ -422,7 +449,7 @@ export default function Reels({ user }) {
             onStalled={()=>{if(activeId===reel.id)handleVideoWaiting(reel.id);}}
             onPlaying={()=>handleVideoPlaying(reel.id)}
             onCanPlay={()=>setBufferingId(current=>current===reel.id?null:current)}
-            onError={()=>{setBufferingId(null);setError('This Reel could not play. Try an MP4 video encoded with H.264 video and AAC audio.');}}
+            onError={event=>{const code=event.currentTarget.error?.code;if(code===2){handleVideoWaiting(reel.id);}else{setBufferingId(null);setError(code===3||code===4?'This video format cannot be decoded by this browser. Use an MP4 with H.264 video and AAC audio.':'This Reel could not play. Tap the video to retry.');}}}
           />
           {bufferingId===reel.id&&activeId===reel.id&&<div className="pointer-events-none absolute inset-0 z-[5] flex items-center justify-center"><div className="rounded-full bg-black/55 p-3"><LoaderCircle size={30} className="animate-spin"/></div></div>}
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/30"/>
