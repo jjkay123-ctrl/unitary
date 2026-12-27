@@ -44,7 +44,9 @@ export default function CallOverlay({ call, peer, onEnd }) {
     const connect = async () => {
       try {
         const { data, error: tokenError } = await supabase.functions.invoke('unitary-calls-supabase', {
-          body: { action: 'token', callId: call.id }
+          body: call.group_id
+            ? { action: 'group-token', groupCallId: call.id }
+            : { action: 'token', callId: call.id }
         });
         if (tokenError || data?.error || !data?.token || !data?.serverUrl) {
           throw new Error(data?.error || tokenError?.message || 'Could not connect to this call.');
@@ -109,7 +111,7 @@ export default function CallOverlay({ call, peer, onEnd }) {
     await onEnd();
   };
 
-  const remoteVideo = remoteTracks.find(item => item.kind === 'video')?.track;
+  const remoteVideos = remoteTracks.filter(item => item.kind === 'video');
   const remoteAudio = remoteTracks.filter(item => item.kind === 'audio').map(item => item.track);
   return <div className="fixed inset-0 z-[100] flex h-[100dvh] w-screen items-stretch justify-stretch overflow-hidden bg-black p-0" role="dialog" aria-modal="true" aria-label={call.call_type === 'video' ? 'Video call' : 'Voice call'}>
     <div className="flex h-[100dvh] w-full max-w-none flex-col overflow-hidden bg-[#10091f] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
@@ -119,9 +121,9 @@ export default function CallOverlay({ call, peer, onEnd }) {
       </header>
       <div className="relative min-h-0 flex-1 overflow-hidden bg-black">
         {call.call_type === 'video' ? <>
-          {remoteVideo
-            ? <div className="absolute inset-0"><VideoTile track={remoteVideo} label={peer?.display_name || 'Participant'}/></div>
-            : <div className="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-br from-violet-950 to-black text-center text-sm text-purple-100/60"><div className="mb-4 flex h-24 w-24 items-center justify-center rounded-full border border-purple-200/20 bg-purple-500/20 text-3xl font-bold">{String(peer?.display_name || peer?.username || 'U').slice(0,1).toUpperCase()}</div><p>{peer?.display_name || peer?.username || 'Unitary member'}</p><p className="mt-2">{connecting ? 'Connecting video…' : 'Waiting for their camera…'}</p></div>}
+          {remoteVideos.length
+            ? <div className="absolute inset-0 grid grid-cols-1 gap-1 p-1 sm:grid-cols-2">{remoteVideos.map((item,index)=><VideoTile key={item.key} track={item.track} label={call.group_id ? 'Participant '+(index+1) : (peer?.display_name || 'Participant')}/>)}</div>
+            : <div className="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-br from-violet-950 to-black text-center text-sm text-purple-100/60"><div className="mb-4 flex h-24 w-24 items-center justify-center rounded-full border border-purple-200/20 bg-purple-500/20 text-3xl font-bold">{String(peer?.display_name || peer?.username || 'U').slice(0,1).toUpperCase()}</div><p>{peer?.display_name || peer?.username || 'Unitary member'}</p><p className="mt-2">{connecting ? 'Connecting video…' : 'Waiting for participants…'}</p></div>}
           <div className="absolute bottom-5 right-4 z-10 h-36 w-28 overflow-hidden rounded-2xl border border-white/30 bg-black shadow-xl sm:bottom-6 sm:right-6 sm:h-48 sm:w-36">
             {localVideo && cameraOn ? <VideoTile track={localVideo} muted label="You"/> : <div className="flex h-full items-center justify-center text-center text-xs text-white/65">Camera off</div>}
           </div>
