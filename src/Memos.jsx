@@ -127,7 +127,7 @@ export default function Memos({ user, active = true }) {
       const now = new Date().toISOString();
       const [statusResult, followResult, viewResult] = await Promise.all([
         supabase.from('statuses').select('*').gt('expires_at',now).order('created_at',{ascending:true}).limit(250),
-        supabase.from('follows').select('follower_id').eq('following_id',user.id),
+        supabase.from('follows').select('following_id').eq('follower_id',user.id),
         supabase.from('status_views').select('status_id').eq('viewer_id',user.id)
       ]);
       if (statusResult.error) throw statusResult.error;
@@ -135,8 +135,8 @@ export default function Memos({ user, active = true }) {
       if (viewResult.error) throw viewResult.error;
       const statusRows = statusResult.data || [];
       const ids = [...new Set(statusRows.map(r=>r.user_id))];
-      const followerIds = [...new Set((followResult.data||[]).map(r=>r.follower_id))];
-      const profileIds = [...new Set([...ids,...followerIds,user.id])];
+      const contactIds = [...new Set((followResult.data||[]).map(r=>r.following_id))];
+      const profileIds = [...new Set([...ids,...contactIds,user.id])];
       const [profileResult] = await Promise.all([
         profileIds.length ? supabase.from('profiles').select('id,username,display_name,full_name,avatar_url').in('id',profileIds) : Promise.resolve({data:[],error:null})
       ]);
@@ -144,12 +144,12 @@ export default function Memos({ user, active = true }) {
       const profiles = new Map((profileResult.data||[]).map(p=>[p.id,p]));
       const signed = await Promise.all(statusRows.map(async r => ({
         ...r,
-        profile: r.user_id === user.id ? {id:user.id,username:user.user_metadata?.username,display_name:user.user_metadata?.display_name || user.email?.split('@')[0]} : profiles.get(r.user_id),
+        profile: profiles.get(r.user_id) || (r.user_id === user.id ? {id:user.id,username:user.user_metadata?.username,display_name:user.user_metadata?.display_name || user.email?.split('@')[0]} : null),
         mediaSigned: await urlFor(r.media_url),
         posterSigned: await urlFor(r.thumbnail_url)
       })));
       setRows(signed);
-      setContacts(followerIds.map(id=>profiles.get(id)).filter(Boolean));
+      setContacts(contactIds.map(id=>profiles.get(id)).filter(Boolean));
       setViewed(new Set((viewResult.data||[]).map(v=>v.status_id)));
     } catch (e) {
       setError(e?.message || 'Could not load Memos.');
@@ -157,6 +157,12 @@ export default function Memos({ user, active = true }) {
   },[user?.id]);
 
   useEffect(() => { if (active) load(); },[active,load]);
+  useEffect(() => {
+    if(!cameraOn || !streamRef.current || !cameraRef.current) return;
+    cameraRef.current.srcObject=streamRef.current;
+    cameraRef.current.play().catch(()=>{});
+  },[cameraOn,screen,step]);
+  useEffect(() => { if(cameraOn) openCamera(); },[cameraFacing]);
   useEffect(() => {
     if (!user?.id) return undefined;
     const ch = supabase.channel('unitary-memos-'+user.id)
@@ -426,12 +432,13 @@ export default function Memos({ user, active = true }) {
     return()=>clearInterval(timerRef.current);
   },[screen,currentStatus?.id,currentStatus?.media_type,paused,viewerListOpen]);
 
-  const sendReply = async () => {
-    if(!reply.trim()||!currentStatus||myStatus)return;
+  const sendReply = async (override) => {
+    const messageText=(override??reply).trim();
+    if(!messageText||!currentStatus||myStatus)return;
     try{
       const {error:e}=await supabase.from('unitary_messages').insert({
         sender_id:user.id,recipient_id:currentStatus.user_id,
-        body:reply.trim(),status_reply:{status_id:currentStatus.id,caption:currentStatus.caption||currentStatus.text_content||'',thumbnail_url:currentStatus.posterSigned||currentStatus.mediaSigned||null}
+        body:messageText,status_reply:{status_id:currentStatus.id,caption:currentStatus.caption||currentStatus.text_content||'',thumbnail_url:currentStatus.posterSigned||currentStatus.mediaSigned||null}
       });
       if(e)throw e;
       setReply('');setNotice('Reply sent in Messages.');
@@ -441,15 +448,16 @@ export default function Memos({ user, active = true }) {
   const deleteStatus = async status => {
     if(!window.confirm('Delete this Memo?'))return;
     const paths=[status.media_url,status.thumbnail_url].filter(Boolean);
-    if(paths.length){const {error:e}=await supabase.storage.from(BUCKET).remove(paths);if(e){setError(e.message);return;}}
     const {error:e}=await supabase.from('statuses').delete().eq('id',status.id).eq('user_id',user.id);
     if(e){setError(e.message);return;}
+    if(paths.length){const {error:storageError}=await supabase.storage.from(BUCKET).remove(paths);if(storageError)setNotice('Memo deleted. Media cleanup will retry later.');}
     setNotice('Memo deleted.');setViewerListOpen(false);await load();
     if(currentGroup?.items?.length===1)setScreen('list');
   };
 
-  const saveAudience = value => {setAudience(value);try{localStorage.setItem('unitary-memos-audience',value);}catch{}};
-  useEffect(()=>{try{const v=localStorage.getItem('unitary-memos-audience');if(['contacts','except','only'].includes(v))setAudience(v);}catch{}},[]);
+  const saveAudience = value => {setAudience(value);try{localStorage.setItem('unitary-memos-audience',JSON.stringify({type:value,ids:audienceIds}));}catch{}};
+  useEffect(()=>{try{const raw=localStorage.getItem('unitary-memos-audience');if(raw){const v=JSON.parse(raw);if(['contacts','except','only'].includes(v.type))setAudience(v.type);if(Array.isArray(v.ids))setAudienceIds(v.ids);}}catch{}},[]);
+  useEffect(()=>{try{localStorage.setItem('unitary-memos-audience',JSON.stringify({type:audience,ids:audienceIds}));}catch{}},[audience,audienceIds]);
 
   if(!active) return <div className="hidden"><span>{uploading?'Uploading Memos':''}</span></div>;
 
@@ -529,7 +537,7 @@ export default function Memos({ user, active = true }) {
         <h2 className="text-lg font-semibold">Share your Memo</h2><p className="mt-1 text-sm text-purple-100/60">Choose who can see this update.</p>
         <button onClick={()=>setAudienceOpen(x=>!x)} className="mt-4 flex w-full items-center justify-between rounded-xl bg-white/5 p-4 text-left"><span>{audience==='contacts'?'My contacts':audience==='except'?'My contacts except…':'Only share with…'}</span><Users size={18}/></button>
         {audienceOpen&&<div className="mt-2 space-y-2">{[['contacts','My contacts'],['except','My contacts except…'],['only','Only share with…']].map(([v,label])=><button key={v} onClick={()=>{saveAudience(v);setAudienceOpen(false);}} className="flex w-full justify-between rounded-lg p-3 text-sm hover:bg-white/10">{label}{audience===v&&<Check size={16}/>}</button>)}</div>}
-        {audience!=='contacts'&&<div className="mt-3 max-h-56 space-y-2 overflow-y-auto">{contacts.map(p=><label key={p.id} className="flex items-center gap-3 rounded-xl p-2"><Avatar profile={p} size="h-9 w-9"/><span className="min-w-0 flex-1 truncate text-sm">{displayName(p)}</span><input type="checkbox" checked={audienceIds.includes(p.id)} onChange={e=>setAudienceIds(old=>e.target.checked?[...old,p.id]:old.filter(id=>id!==p.id))}/></label>)}{contacts.length===0&&<p className="text-xs text-purple-100/50">No followers are available to select yet.</p>}</div>}
+        {audience!=='contacts'&&<div className="mt-3 max-h-56 space-y-2 overflow-y-auto">{contacts.map(p=><label key={p.id} className="flex items-center gap-3 rounded-xl p-2"><Avatar profile={p} size="h-9 w-9"/><span className="min-w-0 flex-1 truncate text-sm">{displayName(p)}</span><input type="checkbox" checked={audienceIds.includes(p.id)} onChange={e=>setAudienceIds(old=>e.target.checked?[...old,p.id]:old.filter(id=>id!==p.id))}/></label>)}{contacts.length===0&&<p className="text-xs text-purple-100/50">No people you follow are available to select yet.</p>}</div>}
         <div className="mt-6 flex items-center justify-between"><button onClick={()=>setStep('edit')} className="rounded-xl bg-white/10 px-4 py-3">Back</button><button onClick={()=>publish({file,mediaKind,text,caption,background,font,overlays,drawPaths,audience,audienceIds})} disabled={uploading} className="flex h-14 w-14 items-center justify-center rounded-full bg-emerald-500 text-white disabled:opacity-50">{uploading?<LoaderCircle className="animate-spin"/>:<Send size={23}/>}</button></div>
         {uploading&&<div className="mt-3 h-2 overflow-hidden rounded-full bg-white/10"><div className="h-full bg-emerald-400 transition-all" style={{width:uploadProgress+'%'}}/></div>}
         {draftError&&<p className="mt-3 text-sm text-rose-200">{draftError}</p>}
@@ -546,12 +554,12 @@ export default function Memos({ user, active = true }) {
         {Array.isArray(currentStatus.overlays)&&currentStatus.overlays.filter(o=>o.kind!=='drawing').map(o=><div key={o.id} className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 font-semibold" style={{left:o.x+'%',top:o.y+'%',fontSize:o.size,color:o.color}}>{o.text}</div>)}
         {Array.isArray(currentStatus.overlays)&&currentStatus.overlays.filter(o=>o.kind==='drawing').map(o=><svg key={o.id} className="pointer-events-none absolute inset-0 h-full w-full">{(o.points||[]).map((p,i)=>i>0?<line key={i} x1={(o.points[i-1].x*100)+'%'} y1={(o.points[i-1].y*100)+'%'} x2={(p.x*100)+'%'} y2={(p.y*100)+'%'} stroke={p.color||'#fff'} strokeWidth="4" strokeLinecap="round"/>:null)}</svg>)}
         {currentStatus.caption&&<p className="absolute bottom-24 left-5 right-5 z-20 text-center text-sm text-white drop-shadow">{currentStatus.caption}</p>}
-        {!myStatus&&<div className="absolute bottom-5 left-4 right-4 z-30 flex items-center gap-2" onPointerDown={e=>e.stopPropagation()}><input value={reply} onChange={e=>setReply(e.target.value)} placeholder={'Reply to '+displayName(currentGroup.profile)+'…'} className="min-w-0 flex-1 rounded-full border border-white/40 bg-black/35 px-4 py-3 text-sm text-white outline-none placeholder:text-white/70"/><button onClick={sendReply} className="rounded-full bg-white/15 p-3"><Send size={18}/></button><button onClick={()=>{setReply('❤️');}} className="rounded-full bg-white/15 p-3"><Heart size={19}/></button></div>}
+        {!myStatus&&<div className="absolute bottom-5 left-4 right-4 z-30 flex items-center gap-2" onPointerDown={e=>e.stopPropagation()}><input value={reply} onChange={e=>setReply(e.target.value)} placeholder={'Reply to '+displayName(currentGroup.profile)+'…'} className="min-w-0 flex-1 rounded-full border border-white/40 bg-black/35 px-4 py-3 text-sm text-white outline-none placeholder:text-white/70"/><button onClick={sendReply} className="rounded-full bg-white/15 p-3"><Send size={18}/></button><button onClick={()=>sendReply('❤️')} className="rounded-full bg-white/15 p-3"><Heart size={19}/></button></div>}
         {myStatus&&<div className="absolute bottom-5 left-4 right-4 z-30 flex items-center justify-between rounded-full bg-black/45 px-4 py-3"><button onClick={()=>setViewerListOpen(x=>!x)} className="flex items-center gap-2 text-sm"><Eye size={18}/>{viewers.length} views</button><button onClick={()=>deleteStatus(currentStatus)} className="flex items-center gap-2 text-sm text-rose-200"><Trash2 size={17}/>Delete</button><button onClick={()=>{setScreen('compose');setStep('capture');openCamera();}} className="flex items-center gap-2 text-sm"><Plus size={17}/>Add</button></div>}
         {viewerListOpen&&<div className="absolute inset-x-0 bottom-0 z-40 max-h-[65%] overflow-y-auto rounded-t-3xl bg-[#10091f] p-4" onPointerDown={e=>e.stopPropagation()}><div className="mb-3 flex justify-between"><p className="font-semibold">Viewed by</p><button onClick={()=>setViewerListOpen(false)}><X/></button></div>{viewers.map(v=><div key={v.viewer_id} className="flex items-center gap-3 border-b border-white/5 py-3"><Avatar profile={v.profile} size="h-9 w-9"/><div className="min-w-0 flex-1"><p className="text-sm">{displayName(v.profile)}</p><p className="text-xs text-white/50">{ago(v.viewed_at)}</p></div></div>)}</div>}
       </div>
     </div>}
-    {screen==='compose'&&uploading&&<div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/60"><div className="rounded-2xl bg-[#10091f] p-5 text-center"><LoaderCircle className="mx-auto animate-spin"/><p className="mt-2 text-sm">Posting your Memo… {uploadProgress}%</p></div></div>}
+    {screen==='compose'&&uploading&&<div className="fixed bottom-4 left-4 right-4 z-[90] mx-auto flex max-w-sm items-center gap-3 rounded-2xl border border-white/15 bg-[#10091f]/95 p-3 shadow-xl"><LoaderCircle className="animate-spin"/><div className="min-w-0 flex-1"><p className="text-sm font-semibold">Posting your Memo… {uploadProgress}%</p><div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full bg-emerald-400" style={{width:uploadProgress+'%'}}/></div></div><button onClick={()=>setScreen('list')} className="rounded-lg bg-white/10 px-3 py-2 text-xs">Continue</button></div>}
     <input id="memo-gallery" type="file" accept="image/*,video/*" className="hidden" onChange={chooseGallery}/>
   </div>;
 }
