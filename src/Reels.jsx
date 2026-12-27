@@ -293,11 +293,15 @@ export default function Reels({ user }) {
 
   useEffect(()=>{
     if (!reels.length) return;
+    const ratios = new Map();
     const observer = new IntersectionObserver(entries=>{
-      const visible = entries
-        .filter(entry=>entry.isIntersecting && entry.intersectionRatio >= 0.6)
-        .sort((a,b)=>b.intersectionRatio-a.intersectionRatio)[0];
-      if (visible) setActiveId(visible.target.dataset.reelId);
+      entries.forEach(entry=>{
+        ratios.set(entry.target.dataset.reelId, entry.isIntersecting ? entry.intersectionRatio : 0);
+      });
+      const visible = [...ratios.entries()]
+        .filter(([,ratio])=>ratio >= 0.6)
+        .sort((a,b)=>b[1]-a[1])[0];
+      setActiveId(visible?.[0] || null);
     },{root:scrollRef.current,threshold:0.6});
     videoRefs.current.forEach(video=>video&&observer.observe(video));
     return ()=>observer.disconnect();
