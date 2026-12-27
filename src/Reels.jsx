@@ -260,23 +260,11 @@ export default function Reels({ user }) {
     let frameId = null;
     let lastFrameAt = performance.now();
     let lastFrameMediaTime = Number(video.currentTime) || 0;
-    const readFrameCount = () => {
-      try {
-        if (typeof video.getVideoPlaybackQuality === 'function') {
-          const count = Number(video.getVideoPlaybackQuality().totalVideoFrames);
-          if (Number.isFinite(count)) return count;
-        }
-      } catch {}
-      const webkitCount = Number(video.webkitDecodedFrameCount);
-      return Number.isFinite(webkitCount) ? webkitCount : null;
-    };
-    let lastFrameCount = readFrameCount();
     let recovering = false;
     const onFrame = (_now, metadata) => {
       if (stopped) return;
       lastFrameAt = performance.now();
       lastFrameMediaTime = Number(metadata?.mediaTime ?? video.currentTime) || 0;
-      lastFrameCount = readFrameCount();
       frameId = video.requestVideoFrameCallback(onFrame);
     };
     if (typeof video.requestVideoFrameCallback === 'function') {
@@ -285,12 +273,6 @@ export default function Reels({ user }) {
     const watchdog = setInterval(async () => {
       if (stopped || recovering || document.visibilityState !== 'visible' || video.paused || video.ended) return;
       const currentTime = Number(video.currentTime) || 0;
-      const frameCount = readFrameCount();
-      if (frameCount !== null && lastFrameCount !== null && frameCount > lastFrameCount) {
-        lastFrameCount = frameCount;
-        lastFrameAt = performance.now();
-        lastFrameMediaTime = currentTime;
-      }
       const timeAdvanced = currentTime > lastFrameMediaTime + 0.75;
       const framesStopped = performance.now() - lastFrameAt > 3500;
       if (!timeAdvanced || !framesStopped) return;
@@ -316,7 +298,7 @@ export default function Reels({ user }) {
           const { data, error: signedUrlError } = await mediaUrl(reel.media_path);
           if (signedUrlError || !data?.signedUrl) throw signedUrlError || new Error('A fresh video link could not be created.');
           if (!stopped && videoRefs.current.get(activeId) === video) {
-            updateReel(activeId, item => ({ ...item, url: data.signedUrl }));
+            updateReel(activeId, item => ({ ...item, url: data.signedUrl, resumeAt: currentTime }));
           }
         } else {
           // If a refreshed range stream still freezes, use a bounded local
@@ -332,7 +314,7 @@ export default function Reels({ user }) {
             const previousBlobUrl = fallbackBlobUrls.current.get(activeId);
             if (previousBlobUrl) URL.revokeObjectURL(previousBlobUrl);
             fallbackBlobUrls.current.set(activeId, blobUrl);
-            updateReel(activeId, item => ({ ...item, url: blobUrl }));
+            updateReel(activeId, item => ({ ...item, url: blobUrl, resumeAt: currentTime }));
           }
         }
         setError('');
@@ -691,7 +673,8 @@ export default function Reels({ user }) {
         :filteredReels.length===0?<div className="flex h-full flex-col items-center justify-center px-8 text-center"><div className="mb-4 rounded-3xl bg-violet-600/20 p-5"><Clapperboard size={34}/></div><h2 className="text-xl font-bold">{savedOnly?'No saved Clips yet':'Your Clips feed is ready'}</h2><p className="mt-2 text-sm leading-6 text-white/60">{savedOnly?'Save Clips to find them here.':'Be the first to share a short video with your community.'}</p>{!savedOnly&&<button onClick={()=>setComposerOpen(true)} className="mt-5 rounded-full bg-violet-600 px-5 py-3 text-sm font-semibold">Create your first Clip</button>}</div>
         :filteredReels.map(reel=><article key={reel.id} className="relative h-full min-h-full snap-start snap-always overflow-hidden bg-black" data-reel-id={reel.id}>
           <video
-            ref={node=>{if(node)videoRefs.current.set(reel.id,node);else videoRefs.current.delete(reel.id);}}
+            key={reel.id+':'+reel.url}
+            ref={node=>{if(node){videoRefs.current.set(reel.id,node);if(reel.resumeAt>0)node.dataset.resumeAt=String(reel.resumeAt);}else videoRefs.current.delete(reel.id);}}
             data-reel-id={reel.id}
             src={reel.url}
             poster=""
