@@ -155,10 +155,12 @@ export default function Reels({ user }) {
   const videoRefs = useRef(new Map());
   const retryTimers = useRef(new Map());
   const retryCounts = useRef(new Map());
+  const fallbackBlobUrls = useRef(new Map());
   const scrollRef = useRef(null);
   const uploadInput = useRef(null);
 
   useEffect(() => () => { if (previewUrl) URL.revokeObjectURL(previewUrl); }, [previewUrl]);
+  useEffect(() => () => { for (const url of fallbackBlobUrls.current.values()) URL.revokeObjectURL(url); fallbackBlobUrls.current.clear(); }, []);
 
   const loadReels = useCallback(async () => {
     if (!supabase || !user?.id) return;
@@ -275,7 +277,7 @@ export default function Reels({ user }) {
       const attempts = retryCounts.current.get(id) || 0;
       if (attempts >= 2) {
         setBufferingId(value => value === id ? null : value);
-        setError('This Reel keeps losing its video stream. Tap to retry, or reopen the Reel.');
+        setError('This Reel could not keep a stable stream. Tap the video to retry.');
         return;
       }
 
@@ -290,10 +292,26 @@ export default function Reels({ user }) {
       const resumeAt = Number(current.currentTime) || stalledAtTime;
       current.dataset.resumeAt = String(resumeAt);
       try {
-        const { data, error: signedUrlError } = await mediaUrl(reel.media_path);
-        if (signedUrlError || !data?.signedUrl) throw signedUrlError || new Error('A fresh video link could not be created.');
-        if (id !== activeId || videoRefs.current.get(id) !== current) return;
-        updateReel(id, item => ({ ...item, url: data.signedUrl }));
+        if (attempts === 0) {
+          // First recovery: renew the signed URL without downloading the video.
+          const { data, error: signedUrlError } = await mediaUrl(reel.media_path);
+          if (signedUrlError || !data?.signedUrl) throw signedUrlError || new Error('A fresh video link could not be created.');
+          if (id !== activeId || videoRefs.current.get(id) !== current) return;
+          updateReel(id, item => ({ ...item, url: data.signedUrl }));
+        } else {
+          // Second recovery: bypass repeated HTTP range-stream stalls by loading
+          // the bounded Reel file as a Blob (uploads are limited to 25 MB).
+          const response = await fetch(current.currentSrc || current.src, { cache: 'no-store' });
+          if (!response.ok) throw new Error(`Video recovery failed (HTTP ${response.status}).`);
+          const videoBlob = await response.blob();
+          if (!videoBlob.size || videoBlob.size > MAX_BYTES) throw new Error('The video could not be recovered safely.');
+          if (id !== activeId || videoRefs.current.get(id) !== current) return;
+          const blobUrl = URL.createObjectURL(videoBlob);
+          const previousBlobUrl = fallbackBlobUrls.current.get(id);
+          if (previousBlobUrl) URL.revokeObjectURL(previousBlobUrl);
+          fallbackBlobUrls.current.set(id, blobUrl);
+          updateReel(id, item => ({ ...item, url: blobUrl }));
+        }
         setError('');
       } catch (recoveryError) {
         setBufferingId(value => value === id ? null : value);
