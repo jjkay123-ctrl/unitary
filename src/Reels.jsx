@@ -245,7 +245,7 @@ export default function Reels({ user }) {
       }
       const list = [...clipRows, ...legacyRows].sort((a,b)=>new Date(b.published_at||b.created_at)-new Date(a.published_at||a.created_at));
       if (!list.length) { setReels([]); setLoading(false); return; }
-      const ids = [...new Set(list.map(r=>r.user_id))];
+      const ids = [...new Set(list.flatMap(r=>[r.user_id,...(r.tagged_user_ids||[])]))];
       const reelIds = list.map(r=>r.id);
       let localSaved = [];
       try { const parsed = JSON.parse(window.localStorage.getItem('unitary_saved_reels:'+user.id) || '[]'); if (Array.isArray(parsed)) localSaved = parsed.filter(x=>typeof x==='string'); } catch {}
@@ -264,7 +264,9 @@ export default function Reels({ user }) {
       const profileMap = new Map((profilesRes.data||[]).map(p=>[p.id,p]));
       const commentProfileMap = new Map((commentProfilesRes.data||[]).map(p=>[p.id,p]));
       const hydrated = await Promise.all(list.map(async r=>{
-        let clipUrl = r.is_new_clip ? (r.video_url_high || r.url) : signedUrlCache.current.get(r.id);
+        const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+        const preferLow = Boolean(connection && (connection.saveData || ['slow-2g','2g','3g'].includes(connection.effectiveType) || (connection.downlink && connection.downlink < 1.5)));
+        let clipUrl = r.is_new_clip ? ((preferLow && r.video_url_low) ? r.video_url_low : (r.video_url_high || r.url)) : signedUrlCache.current.get(r.id);
         if (!r.is_new_clip && !clipUrl) {
           const signed = await mediaUrl(r.media_path);
           if (signed.error) throw signed.error;
@@ -284,6 +286,7 @@ export default function Reels({ user }) {
           url:clipUrl,
           poster:posterUrl || FALLBACK_POSTER,
           profile:profileMap.get(r.user_id),
+          taggedProfiles:(r.tagged_user_ids||[]).map(id=>profileMap.get(id)).filter(Boolean),
           likes:(likesRes.data||[]).filter(x=>x.reel_id===r.id),
           comments:(commentsRes.data||[]).filter(x=>x.reel_id===r.id).map(c=>({...c,profile:commentProfileMap.get(c.user_id)})),
           saved:localSaved.includes(r.id)
@@ -535,8 +538,9 @@ export default function Reels({ user }) {
   const editReel = async reel => {
     const next = window.prompt('Edit Reel caption', reel.caption || '');
     if (next === null) return;
-    const {error:editError} = await supabase.from('unitary_reel_containers')
-      .update({caption:next.trim()}).eq('id',reel.id).eq('user_id',user.id);
+    const {error:editError} = reel.is_new_clip
+      ? await supabase.from('clips').update({caption:next.trim()}).eq('id',reel.id).eq('user_id',user.id)
+      : await supabase.from('unitary_reel_containers').update({caption:next.trim()}).eq('id',reel.id).eq('user_id',user.id);
     if (editError) setError(editError.message);
     else { updateReel(reel.id,r=>({...r,caption:next.trim()})); setNotice('Reel caption updated.'); }
     setMenuReel(null);
@@ -545,9 +549,12 @@ export default function Reels({ user }) {
   const deleteReel = async reel => {
     if (reel.user_id!==user.id) return;
     if (!window.confirm('Delete this Reel?')) return;
-    const {error:deleteError} = await supabase.from('unitary_reel_containers').delete().eq('id',reel.id).eq('user_id',user.id);
+    const {error:deleteError} = reel.is_new_clip
+      ? await supabase.from('clips').delete().eq('id',reel.id).eq('user_id',user.id)
+      : await supabase.from('unitary_reel_containers').delete().eq('id',reel.id).eq('user_id',user.id);
     if (deleteError) { setError(deleteError.message); return; }
-    if (reel.media_path) await supabase.storage.from(BUCKET).remove([reel.media_path, reel.poster_path].filter(Boolean));
+    if (reel.is_new_clip) await supabase.storage.from('clips').remove([user.id+'/'+reel.id+'/high.mp4',user.id+'/'+reel.id+'/low.mp4',user.id+'/'+reel.id+'/poster.jpg']);
+    else if (reel.media_path) await supabase.storage.from(BUCKET).remove([reel.media_path, reel.poster_path].filter(Boolean));
     setReels(old=>old.filter(x=>x.id!==reel.id));
     setMenuReel(null);
     setNotice('Reel deleted.');
@@ -568,12 +575,14 @@ export default function Reels({ user }) {
       // Prepare the attachment URL first. Mobile browsers can discard the
       // original tap's user activation after an async request, so do not
       // simulate a second click with JavaScript. Render a real link instead.
-      const { data, error: signedError } = await supabase.storage
-        .from(BUCKET)
-        .createSignedUrl(reel.media_path, 60 * 60, { download: filename });
-      if (signedError) throw signedError;
-      if (!data?.signedUrl) throw new Error('Could not prepare the Reel download.');
-      setDownloadLink({ url: data.signedUrl, filename });
+      if (reel.is_new_clip && reel.video_url_high) {
+        setDownloadLink({url:reel.video_url_high+'?download='+encodeURIComponent(filename),filename});
+      } else {
+        const { data, error: signedError } = await supabase.storage.from(BUCKET).createSignedUrl(reel.media_path,60*60,{download:filename});
+        if (signedError) throw signedError;
+        if (!data?.signedUrl) throw new Error('Could not prepare the Reel download.');
+        setDownloadLink({url:data.signedUrl,filename});
+      }
       setNotice('Your Clip is ready. Tap Download now to save the video.');
     } catch (e) {
       setError(e?.message || 'Could not prepare this Reel download. Please try again.');
