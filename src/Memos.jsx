@@ -405,6 +405,7 @@ export default function Memos({ user, active = true }) {
     if(nextGroup&&nextGroup.user_id!==user.id){openViewer(nextGroup,false);}
     else setScreen('list');
   },[currentGroup,partIndex,myStatus,grouped,user.id]);
+  useEffect(()=>{if(screen==='viewer'&&progress>=100)advance(1);},[screen,progress,advance]);
   useEffect(()=>{
     if(screen!=='viewer'||!currentStatus||paused||viewerListOpen)return;
     if(currentStatus.media_type==='video') return undefined;
@@ -415,7 +416,6 @@ export default function Memos({ user, active = true }) {
     },80);
     return()=>clearInterval(timerRef.current);
   },[screen,currentStatus?.id,currentStatus?.media_type,paused,viewerListOpen]);
-  useEffect(()=>{if(screen==='viewer'&&progress>=100)advance(1);},[screen,progress,advance]);
 
   const sendReply = async () => {
     if(!reply.trim()||!currentStatus||myStatus)return;
