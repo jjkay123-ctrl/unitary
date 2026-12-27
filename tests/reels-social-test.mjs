@@ -80,7 +80,7 @@ try {
   await page.locator(`article[data-reel-id="${REEL_ID}"]`).waitFor({ state: 'visible', timeout: 15000 });
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.getByRole('heading', { name: 'Welcome to Unitary' }).waitFor({ timeout: 30000 });
-  await page.getByRole('button', { name: 'Reels', exact: true }).click();
+  await page.getByRole('button', { name: 'Clips', exact: true }).click();
   await page.getByRole('button', { name: 'For you', exact: true }).click();
   await page.getByRole('button', { name: 'Saved', exact: true }).click();
   reel = page.locator(`article[data-reel-id="${REEL_ID}"]`);
