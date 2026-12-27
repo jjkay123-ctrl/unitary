@@ -256,18 +256,82 @@ export default function Reels({ user }) {
   };
 
   const downloadReel = async reel => {
+    let source = null;
     try {
-      const response = await fetch(reel.url);
-      if (!response.ok) throw new Error('Download failed.');
-      const blob = await response.blob();
-      const objectUrl = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = objectUrl; a.download = 'Unitary-Reel-'+reel.id+'.'+(blob.type.includes('webm')?'webm':blob.type.includes('quicktime')?'mov':'mp4');
-      document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(()=>URL.revokeObjectURL(objectUrl),30000);
-      setNotice('Reel downloaded. The Unitary watermark is shown on the player.');
-    } catch(e) { setError(e?.message||'Could not download this Reel.'); }
-    setMenuReel(null);
+      if (typeof MediaRecorder !== 'undefined' && HTMLCanvasElement.prototype.captureStream) {
+        source = document.createElement('video');
+        source.crossOrigin = 'anonymous';
+        source.src = reel.url;
+        source.playsInline = true;
+        source.preload = 'auto';
+        await new Promise((resolve,reject)=>{
+          source.onloadedmetadata=resolve;
+          source.onerror=()=>reject(new Error('Could not prepare this video for watermarking.'));
+          source.load();
+        });
+        const canvas=document.createElement('canvas');
+        canvas.width=source.videoWidth||720;
+        canvas.height=source.videoHeight||1280;
+        const context=canvas.getContext('2d');
+        const stream=canvas.captureStream(24);
+        const audioStream=source.captureStream?.()||source.mozCaptureStream?.();
+        audioStream?.getAudioTracks().forEach(track=>stream.addTrack(track));
+        const mimeType=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(type=>MediaRecorder.isTypeSupported(type));
+        if(mimeType){
+          const recorder=new MediaRecorder(stream,{mimeType});
+          const chunks=[];
+          const stopped=new Promise(resolve=>{
+            recorder.ondataavailable=event=>{if(event.data?.size)chunks.push(event.data);};
+            recorder.onstop=()=>resolve();
+          });
+          const draw=()=>{
+            if(!source||source.ended)return;
+            context.drawImage(source,0,0,canvas.width,canvas.height);
+            const fontSize=Math.max(18,Math.round(canvas.width*0.045));
+            context.font='900 '+fontSize+'px Arial';
+            context.textAlign='left';
+            context.fillStyle='rgba(0,0,0,0.45)';
+            context.fillText('UNITARY',canvas.width*0.045+2,canvas.height*0.94+2);
+            context.fillStyle='rgba(255,255,255,0.9)';
+            context.fillText('UNITARY',canvas.width*0.045,canvas.height*0.94);
+            requestAnimationFrame(draw);
+          };
+          recorder.start(250);
+          await source.play();
+          draw();
+          await new Promise(resolve=>{source.onended=resolve;source.onerror=resolve;});
+          if(recorder.state!=='inactive')recorder.stop();
+          await stopped;
+          const watermarked=new Blob(chunks,{type:mimeType});
+          if(watermarked.size){
+            const url=URL.createObjectURL(watermarked);
+            const a=document.createElement('a');a.href=url;a.download='Unitary-Reel-'+reel.id+'.webm';
+            document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+            setNotice('Downloaded with the Unitary watermark.');
+            return;
+          }
+        }
+      }
+      const response=await fetch(reel.url);
+      if(!response.ok)throw new Error('Download failed.');
+      const blob=await response.blob();
+      const url=URL.createObjectURL(blob);
+      const a=document.createElement('a');a.href=url;a.download='Unitary-Reel-'+reel.id+'.'+(blob.type.includes('webm')?'webm':blob.type.includes('quicktime')?'mov':'mp4');
+      document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+      setNotice('Downloaded the original video. This browser could not embed the Unitary watermark.');
+    } catch(e) {
+      try {
+        const response=await fetch(reel.url);
+        if(!response.ok)throw e;
+        const blob=await response.blob();const url=URL.createObjectURL(blob);
+        const a=document.createElement('a');a.href=url;a.download='Unitary-Reel-'+reel.id+'.mp4';
+        document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+        setNotice('Downloaded the original video; watermarking was not supported on this device.');
+      } catch { setError(e?.message||'Could not download this Reel.'); }
+    } finally {
+      if(source){source.pause();source.removeAttribute('src');source.load();}
+      setMenuReel(null);
+    }
   };
 
   const filteredReels = useMemo(()=>savedOnly?reels.filter(r=>savedIds.includes(r.id)):reels,[reels,savedIds,savedOnly]);
