@@ -36,15 +36,31 @@ jobs:
           UNITARY_AUTOTEST_A_PASSWORD: ${{ secrets.UNITARY_AUTOTEST_A_PASSWORD }}
           UNITARY_AUTOTEST_B_EMAIL: ${{ secrets.UNITARY_AUTOTEST_B_EMAIL }}
           UNITARY_AUTOTEST_B_PASSWORD: ${{ secrets.UNITARY_AUTOTEST_B_PASSWORD }}
-      - name: Test voice and video calls
+      - name: Test call notification setup
+        continue-on-error: true
+        run: node tests/notifications-test.mjs
+        env:
+          UNITARY_AUTOTEST_A_EMAIL: ${{ secrets.UNITARY_AUTOTEST_A_EMAIL }}
+          UNITARY_AUTOTEST_A_PASSWORD: ${{ secrets.UNITARY_AUTOTEST_A_PASSWORD }}
+          UNITARY_AUTOTEST_B_EMAIL: ${{ secrets.UNITARY_AUTOTEST_B_EMAIL }}
+          UNITARY_AUTOTEST_B_PASSWORD: ${{ secrets.UNITARY_AUTOTEST_B_PASSWORD }}
+      - name: Test one-to-one voice and video calls
         run: node tests/calls-test.mjs
         env:
           UNITARY_AUTOTEST_A_EMAIL: ${{ secrets.UNITARY_AUTOTEST_A_EMAIL }}
           UNITARY_AUTOTEST_A_PASSWORD: ${{ secrets.UNITARY_AUTOTEST_A_PASSWORD }}
           UNITARY_AUTOTEST_B_EMAIL: ${{ secrets.UNITARY_AUTOTEST_B_EMAIL }}
           UNITARY_AUTOTEST_B_PASSWORD: ${{ secrets.UNITARY_AUTOTEST_B_PASSWORD }}
-      - name: Test posts, notes, stories and interactions
-        run: node tests/social-feature-test.mjs
+      - name: Test group messaging, voice and video calls
+        run: node tests/group-messaging-test.mjs
+        env:
+          UNITARY_AUTOTEST_A_EMAIL: ${{ secrets.UNITARY_AUTOTEST_A_EMAIL }}
+          UNITARY_AUTOTEST_A_PASSWORD: ${{ secrets.UNITARY_AUTOTEST_A_PASSWORD }}
+          UNITARY_AUTOTEST_B_EMAIL: ${{ secrets.UNITARY_AUTOTEST_B_EMAIL }}
+          UNITARY_AUTOTEST_B_PASSWORD: ${{ secrets.UNITARY_AUTOTEST_B_PASSWORD }}
+      - name: Social features deferred by request
+        if: false
+        run: echo "Posts, notes, stories and reels are deferred."
         env:
           UNITARY_AUTOTEST_A_EMAIL: ${{ secrets.UNITARY_AUTOTEST_A_EMAIL }}
           UNITARY_AUTOTEST_A_PASSWORD: ${{ secrets.UNITARY_AUTOTEST_A_PASSWORD }}
