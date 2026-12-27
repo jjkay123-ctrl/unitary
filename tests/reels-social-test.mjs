@@ -41,6 +41,10 @@ try {
     const button = document.querySelector(`article[data-reel-id="${id}"] button[aria-label="Like Reel"]`);
     return Number(button?.querySelector('span')?.textContent) === expected;
   }, { id: REEL_ID, expected: beforeLike + 1 }, { timeout: 15000 });
+  await page.waitForFunction(id => {
+    const button = document.querySelector(`article[data-reel-id="${id}"] button[aria-label="Like Reel"]`);
+    return button && !button.disabled;
+  }, REEL_ID, { timeout: 15000 });
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.getByRole('heading', { name: 'Welcome to Unitary' }).waitFor({ timeout: 30000 });
   reel = await openReel();
@@ -51,6 +55,10 @@ try {
     const button = document.querySelector(`article[data-reel-id="${id}"] button[aria-label="Like Reel"]`);
     return Number(button?.querySelector('span')?.textContent) === expected;
   }, { id: REEL_ID, expected: beforeLike }, { timeout: 15000 });
+  await page.waitForFunction(id => {
+    const button = document.querySelector(`article[data-reel-id="${id}"] button[aria-label="Like Reel"]`);
+    return button && !button.disabled;
+  }, REEL_ID, { timeout: 15000 });
   console.log('PASS: like persists after reload and can be removed.');
 
   const commentText = 'Unitary Reel test comment ' + new Date().toISOString();
