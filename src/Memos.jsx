@@ -403,6 +403,7 @@ export default function Memos({ user, active = true }) {
       })();
     }
   },[screen,currentStatus?.id,myStatus,user.id]);
+  useEffect(()=>{const v=viewerVideoRef.current;if(!v)return;if(paused)v.pause();else v.play().catch(()=>{});},[paused,currentStatus?.id]);
   const advance=useCallback((direction=1)=>{
     if(!currentGroup?.items?.length)return;
     const next=partIndex+direction;
