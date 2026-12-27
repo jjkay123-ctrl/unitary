@@ -25,7 +25,7 @@ page.on('response', response => {
   }
 });
 page.on('requestfailed', request => {
-  if (request.url().includes('/storage/v1/object/sign/post-media/')) {
+  if (request.url().includes(`/reels/${REEL_ID}.mp4`) && request.failure()?.errorText !== 'net::ERR_ABORTED') {
     mediaFailures.push({ url: request.url().split('?')[0], error: request.failure()?.errorText || 'unknown' });
   }
 });
