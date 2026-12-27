@@ -31,7 +31,7 @@ async function signIn(page, account) {
   await page.getByRole('button', { name: 'Messages' }).click();
 }
 async function openChat(page, username) {
-  await page.getByRole('button', { name: new RegExp(username.replace('@', '\\@')) }).click();
+  await page.getByRole('button', { name: `Message ${username}`, exact: true }).click();
   await page.getByPlaceholder('Write a message…').waitFor({ state: 'visible' });
 }
 async function verifyCall(type, label) {
