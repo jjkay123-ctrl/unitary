@@ -266,7 +266,7 @@ export default function Reels({ user }) {
     if (node) node.scrollIntoView({block:'start'});
   },[activeId]);
 
-  return <div className="fixed inset-x-0 top-0 bottom-[66px] z-[25] flex justify-center bg-black text-white">
+  return <div className="fixed inset-x-0 top-0 bottom-[66px] lg:bottom-0 z-[25] flex justify-center bg-black text-white">
     <div className="relative flex h-full w-full max-w-[520px] flex-col overflow-hidden border-x border-white/10 bg-black">
       <header className="absolute left-0 right-0 top-0 z-20 flex items-center justify-between bg-gradient-to-b from-black/70 to-transparent px-4 pb-7 pt-4">
         <div className="flex items-center gap-2"><Clapperboard size={19}/><h1 className="text-lg font-bold">Reels</h1></div>
@@ -289,7 +289,7 @@ export default function Reels({ user }) {
             loop
             muted={muted}
             preload="metadata"
-            className="absolute inset-0 h-full w-full object-contain"
+            className="absolute inset-0 h-full w-full object-cover"
             onClick={()=>setMuted(v=>!v)}
             onError={()=>setError('This Reel could not play. MP4 (H.264/AAC) is the most compatible format.')}
           />
@@ -336,7 +336,7 @@ export default function Reels({ user }) {
           <div className="mb-3 flex items-center justify-between"><h2 className="font-bold">Reel options</h2><button onClick={()=>setMenuReel(null)}><X/></button></div>
           <button onClick={()=>downloadReel(menuReel)} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm hover:bg-white/5"><Download size={18}/> Download Reel</button>
           {menuReel.user_id===user.id&&<button onClick={()=>deleteReel(menuReel)} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-rose-300 hover:bg-white/5"><Trash2 size={18}/> Delete Reel</button>}
-          {menuReel.user_id!==user.id&&<button onClick={()=>{setMenuReel(null);setNotice('Thanks. Reel reporting will be available after moderation tools are enabled.');}} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm hover:bg-white/5"><Flag size={18}/> Report Reel</button>}
+          {menuReel.user_id!==user.id&&<button onClick={async()=>{const choice=window.prompt('Report reason: spam, bullying, inappropriate, misinformation, or other','inappropriate');if(!choice){setMenuReel(null);return;}const reason=choice.trim().toLowerCase();if(!['spam','bullying','inappropriate','misinformation','other'].includes(reason)){setError('Choose one of the listed report reasons.');return;}const result=await supabase.from('unitary_reel_reports').insert({reel_id:menuReel.id,reporter_id:user.id,reason});if(result.error)setError(result.error.code==='23505'?'You have already reported this Reel.':result.error.message);else setNotice('Report submitted. Thank you for helping keep Unitary safe.');setMenuReel(null);}} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm hover:bg-white/5"><Flag size={18}/> Report Reel</button>}
         </div>
       </div>}
     </div>
