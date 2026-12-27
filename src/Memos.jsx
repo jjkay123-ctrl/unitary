@@ -99,6 +99,7 @@ export default function Memos({ user, active = true }) {
   const [galleryFiles,setGalleryFiles] = useState([]);
   const [trimStart,setTrimStart] = useState(0);
   const [trimEnd,setTrimEnd] = useState(60);
+  const [videoDuration,setVideoDuration] = useState(60);
   const [penColor,setPenColor] = useState('#ffffff');
   const [cropMode,setCropMode] = useState(false);
   const streamRef = useRef(null);
@@ -113,6 +114,7 @@ export default function Memos({ user, active = true }) {
   const progressFrameRef = useRef(null);
   const canvasRef = useRef(null);
   const drawingRef = useRef(false);
+  const recordingGestureRef = useRef(false);
   const drawPathsRef = useRef([]);
   const [drawPaths,setDrawPaths] = useState([]);
   const [draftError,setDraftError] = useState('');
@@ -133,7 +135,7 @@ export default function Memos({ user, active = true }) {
       const statusRows = statusResult.data || [];
       const ids = [...new Set(statusRows.map(r=>r.user_id))];
       const followerIds = [...new Set((followResult.data||[]).map(r=>r.follower_id))];
-      const profileIds = [...new Set([...ids,...followerIds])].filter(id=>id!==user.id);
+      const profileIds = [...new Set([...ids,...followerIds,user.id])];
       const [profileResult] = await Promise.all([
         profileIds.length ? supabase.from('profiles').select('id,username,display_name,full_name,avatar_url').in('id',profileIds) : Promise.resolve({data:[],error:null})
       ]);
@@ -209,7 +211,8 @@ export default function Memos({ user, active = true }) {
       await new Promise(resolve=>{v.onloadedmetadata=resolve;v.onerror=resolve;});
       const duration = Number.isFinite(v.duration) ? v.duration : 0;
       URL.revokeObjectURL(objectUrl);
-      setTrimStart(0); setTrimEnd(Math.min(60,Math.max(1,duration)));
+      setVideoDuration(Math.max(1,duration)); setTrimStart(0); setTrimEnd(Math.min(60,Math.max(1,duration)));
+      if(duration>60) setNotice('Video will be posted as '+Math.ceil(duration/60)+' statuses.');
       setMediaKind('video');
     } else setMediaKind('photo');
     setFile(f);
@@ -318,7 +321,7 @@ export default function Memos({ user, active = true }) {
   const publish = async draft => {
     if(uploading) return;
     setUploading(true);setUploadProgress(3);setDraftError('');setError('');setNotice('');
-    const uploaded=[];
+    const uploaded=[]; const insertedIds=[];
     try{
       const items=await makeUploadItems(draft);
       if(items.length>1) setNotice('Video will be posted as '+items.length+' statuses.');
@@ -327,7 +330,7 @@ export default function Memos({ user, active = true }) {
         let mediaPath=null,posterPath=null;
         try{
           if(item.file){
-            const ext=item.kind==='photo'?'jpg':'mp4';
+            const ext=item.kind==='photo'?'jpg':(item.file.type==='video/webm'?'webm':item.file.type==='video/quicktime'?'mov':'mp4');
             mediaPath=user.id+'/'+id+'/media.'+ext;
             if(item.file.size>MAX_BYTES) throw new Error('The processed file is over 16 MB. Choose a smaller file.');
             const {error:upError}=await supabase.storage.from(BUCKET).upload(mediaPath,item.file,{contentType:item.file.type,cacheControl:'86400',upsert:false});
@@ -349,6 +352,7 @@ export default function Memos({ user, active = true }) {
             created_at:new Date().toISOString(),expires_at:new Date(Date.now()+86400000).toISOString()
           });
           if(insertError) throw insertError;
+          insertedIds.push(id);
         }catch(e){throw e;}
       }
       setUploadProgress(100);setNotice('Your Memo has been posted.');
@@ -356,6 +360,7 @@ export default function Memos({ user, active = true }) {
       setScreen('list');setStep('capture');setRetryData(null);
       await load();
     }catch(e){
+      if(insertedIds.length) await supabase.from('statuses').delete().in('id',insertedIds).eq('user_id',user.id).catch(()=>{});
       if(uploaded.length) await supabase.storage.from(BUCKET).remove(uploaded).catch(()=>{});
       setRetryData(draft);setDraftError(e?.message||'Upload failed. Your edits are saved; tap Retry to try again.');
     }finally{setUploading(false);setUploadProgress(0);}
@@ -474,7 +479,7 @@ export default function Memos({ user, active = true }) {
         <div className="absolute left-4 right-4 top-4 flex justify-between"><button onClick={()=>setCameraFacing(x=>x==='environment'?'user':'environment')} className="rounded-full bg-black/45 p-3"><RotateCw/></button><button onClick={async()=>{try{const track=streamRef.current?.getVideoTracks()[0];await track?.applyConstraints({advanced:[{torch:!flash}]});setFlash(!flash);}catch{setError('Flash is not supported by this camera.');}}} className="rounded-full bg-black/45 p-3"><Flashlight/></button></div>
         <div className="absolute bottom-5 left-0 right-0 flex items-center justify-around">
           <label className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/20"><ImageIcon/><input type="file" accept="image/*,video/*" className="hidden" onChange={chooseGallery}/></label>
-          <button onClick={capturePhoto} onPointerDown={()=>{holdTimerRef.current=window.setTimeout(startRecording,250);}} onPointerUp={()=>{if(recording)stopRecording();else clearTimeout(holdTimerRef.current);}} onPointerLeave={()=>{if(recording)stopRecording();else clearTimeout(holdTimerRef.current);}} className={'h-[74px] w-[74px] rounded-full border-[6px] border-white '+(recording?'bg-rose-500':'bg-white/20')}>{recording?<span className="text-xs font-bold">REC</span>:null}</button>
+          <button onPointerDown={()=>{recordingGestureRef.current=false;holdTimerRef.current=window.setTimeout(()=>{recordingGestureRef.current=true;startRecording();},250);}} onPointerUp={()=>{clearTimeout(holdTimerRef.current);if(recorderRef.current?.state==='recording')stopRecording();else if(!recordingGestureRef.current)capturePhoto();}} onPointerCancel={()=>{clearTimeout(holdTimerRef.current);if(recorderRef.current?.state==='recording')stopRecording();}} onPointerLeave={()=>{clearTimeout(holdTimerRef.current);if(recorderRef.current?.state==='recording')stopRecording();}} className={'h-[74px] w-[74px] rounded-full border-[6px] border-white '+(recording?'bg-rose-500':'bg-white/20')}>{recording?<span className="text-xs font-bold">REC</span>:null}</button>
           <button onClick={()=>{setText('');setMediaKind('text');setStep('edit');setScreen('compose');stopCamera();}} className="rounded-xl bg-white/20 px-3 py-3 text-sm font-semibold">Text</button>
         </div>
         {recording&&<p className="absolute bottom-28 left-0 right-0 text-center text-xs font-semibold">Recording · up to 60 seconds</p>}
@@ -488,6 +493,7 @@ export default function Memos({ user, active = true }) {
         </div>
         <div className="my-3 flex flex-wrap items-center justify-center gap-2">
           <button onClick={()=>setCropMode(x=>!x)} className="rounded-xl bg-white/10 p-2" title="Crop"><Crop size={18}/></button>
+          {mediaKind==='text'&&<select value={font} onChange={e=>setFont(e.target.value)} className="rounded-lg bg-[#211735] p-2 text-xs"><option value="sans">Sans</option><option value="serif">Serif</option><option value="cursive">Cursive</option></select>}
           <button onClick={()=>addOverlay('emoji')} className="rounded-xl bg-white/10 p-2" title="Sticker"><Smile size={18}/></button>
           <button onClick={()=>addOverlay('text')} className="rounded-xl bg-white/10 p-2" title="Text"><Type size={18}/></button>
           <button onClick={()=>{drawingRef.current=true;}} className="rounded-xl bg-white/10 p-2" title="Draw"><PenLine size={18}/></button>
@@ -496,7 +502,7 @@ export default function Memos({ user, active = true }) {
           {mediaKind==='text'&&<div className="flex gap-1">{COLORS.slice(0,5).map(c=><button key={c} onClick={()=>setBackground(c)} className="h-7 w-7 rounded-full border border-white/40" style={{background:c}}/>)}</div>}
         </div>
         {overlays.length>0&&<div className="mb-2 flex flex-wrap gap-2">{overlays.map(o=><button key={o.id} onClick={()=>setOverlays(old=>old.filter(x=>x.id!==o.id))} className="rounded-full bg-white/10 px-3 py-1 text-xs">Remove {o.text} ×</button>)}</div>}
-        {mediaKind==='video'&&<div className="mb-3 rounded-xl bg-white/5 p-3"><p className="mb-2 text-xs text-purple-100/60">Trim · maximum 60 seconds</p><label className="block text-xs">Start: {trimStart.toFixed(1)}s<input type="range" min="0" max="59" step=".5" value={trimStart} onChange={e=>{setTrimStart(Number(e.target.value));setTrimEnd(x=>Math.max(x,Number(e.target.value)+1));}} className="w-full"/></label><label className="mt-2 block text-xs">End: {trimEnd.toFixed(1)}s<input type="range" min="1" max="60" step=".5" value={trimEnd} onChange={e=>setTrimEnd(Math.max(trimStart+1,Number(e.target.value)))} className="w-full"/></label></div>}
+        {mediaKind==='video'&&<div className="mb-3 rounded-xl bg-white/5 p-3"><p className="mb-2 text-xs text-purple-100/60">Trim · maximum 60 seconds</p><label className="block text-xs">Start: {trimStart.toFixed(1)}s<input type="range" min="0" max="59" step=".5" value={trimStart} onChange={e=>{setTrimStart(Number(e.target.value));setTrimEnd(x=>Math.max(x,Number(e.target.value)+1));}} className="w-full"/></label><label className="mt-2 block text-xs">End: {trimEnd.toFixed(1)}s<input type="range" min="1" max={Math.min(60,videoDuration)} step=".5" value={trimEnd} onChange={e=>setTrimEnd(Math.max(trimStart+1,Number(e.target.value)))} className="w-full"/></label></div>}
         <input value={caption} onChange={e=>setCaption(e.target.value)} placeholder="Add a caption..." className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm outline-none"/>
         <button onClick={()=>setStep('audience')} disabled={mediaKind==='text'&&!text.trim()} className="mt-3 w-full rounded-xl bg-purple-600 py-3 font-semibold disabled:opacity-50">Next</button>
       </div>}
