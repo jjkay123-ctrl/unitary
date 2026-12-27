@@ -275,8 +275,13 @@ export default function Reels({ user }) {
     const stalledAtTime = Number(video.currentTime) || 0;
     const timer = setTimeout(async () => {
       const current = videoRefs.current.get(id);
-      if (!current || id !== activeId) return;
       retryTimers.current.delete(id);
+      if (!current || id !== activeId) {
+        const spinnerTimer = spinnerTimers.current.get(id);
+        if (spinnerTimer) clearTimeout(spinnerTimer);
+        spinnerTimers.current.delete(id);
+        return;
+      }
       const advanced = Number(current.currentTime) > stalledAtTime + 0.35;
       if (!current.paused && current.readyState >= 2 && advanced) {
         setBufferingId(value => value === id ? null : value);
@@ -394,7 +399,7 @@ export default function Reels({ user }) {
     const spinnerTimer = spinnerTimers.current.get(id);
     if (spinnerTimer) clearTimeout(spinnerTimer);
     spinnerTimers.current.delete(id);
-    if (video.currentTime >= 3) retryCounts.current.set(id, 0);
+    if (video.currentTime >= 20) retryCounts.current.set(id, 0);
     setBufferingId(current => current === id ? null : current);
     setError(current => current.startsWith('This Reel is taking longer to load.') || current.startsWith('This Reel keeps losing its video stream.') ? '' : current);
   };
@@ -590,7 +595,6 @@ export default function Reels({ user }) {
             onStalled={()=>{if(activeId===reel.id)handleVideoWaiting(reel.id);}}
             onPlaying={()=>handleVideoPlaying(reel.id)}
             onTimeUpdate={()=>handleVideoProgress(reel.id)}
-            onCanPlay={()=>{ if (videoRefs.current.get(reel.id)?.paused) return; }}
             onError={event=>{const code=event.currentTarget.error?.code;if(code===2){handleVideoWaiting(reel.id);}else{setBufferingId(null);setError(code===3||code===4?'This video format cannot be decoded by this browser. Use an MP4 with H.264 video and AAC audio.':'This Reel could not play. Tap the video to retry.');}}}
           />
           {bufferingId===reel.id&&activeId===reel.id&&<div data-buffering-spinner="true" className="pointer-events-none absolute inset-0 z-[5] flex items-center justify-center"><div className="rounded-full bg-black/55 p-3"><LoaderCircle size={30} className="animate-spin"/></div></div>}
