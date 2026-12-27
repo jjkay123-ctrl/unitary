@@ -1,12 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import {
   Home, Clapperboard, Search, MessageCircle, UserRound, Plus,
   Sparkles, Compass, Settings, LogOut, Bell, Image as ImageIcon,
   Users, Bookmark, Menu, Camera, LoaderCircle
 } from 'lucide-react';
 import { supabase, supabaseConfigured } from './supabaseClient.js';
-import HomeFeed from './HomeFeed.jsx';
-import Reels from './Reels.jsx';
+const HomeFeed = lazy(() => import('./HomeFeed.jsx'));
+const Reels = lazy(() => import('./Reels.jsx'));
 
 const navigation = [
   { id: 'home', label: 'Home', icon: Home },
@@ -15,6 +15,10 @@ const navigation = [
   { id: 'messages', label: 'Messages', icon: MessageCircle },
   { id: 'profile', label: 'Profile', icon: UserRound },
 ];
+
+function ComponentLoading() {
+  return <div className="flex min-h-[45vh] items-center justify-center text-sm text-purple-100"><div className="text-center"><div className="mx-auto mb-3 h-8 w-8 animate-spin rounded-full border-2 border-purple-200/20 border-t-purple-200" />Loading Unitary…</div></div>;
+}
 
 function EmptyPanel({ icon: Icon, title, description }) {
   return (
@@ -247,9 +251,9 @@ export default function App() {
           <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-7 sm:py-8">
             {error && <p role="alert" className="mb-4 rounded-xl border border-rose-300/20 bg-rose-400/10 px-4 py-3 text-sm text-rose-100">{error}</p>}
 
-            {(activeTab === 'home' || activeTab === 'messages') && <HomeFeed user={user} view={activeTab} />}
+            {(activeTab === 'home' || activeTab === 'messages') && <Suspense fallback={<ComponentLoading />}><HomeFeed user={user} view={activeTab} /></Suspense>}
 
-            {activeTab === 'reels' && <Reels user={user} />}
+            {activeTab === 'reels' && <Suspense fallback={<ComponentLoading />}><Reels user={user} /></Suspense>}
             {activeTab === 'search' && <EmptyPanel icon={Compass} title="Discover" description="Find people and explore posts from the Unitary community. Discovery will appear here when the people and posts data are connected." />}
             {activeTab === 'profile' && (
               <div className="space-y-5">
