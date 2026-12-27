@@ -271,6 +271,7 @@ export default function Reels({ user }) {
       return Number.isFinite(webkitCount) ? webkitCount : null;
     };
     let lastFrameCount = readFrameCount();
+    let recovering = false;
     const onFrame = (_now, metadata) => {
       if (stopped) return;
       lastFrameAt = performance.now();
@@ -281,8 +282,8 @@ export default function Reels({ user }) {
     if (typeof video.requestVideoFrameCallback === 'function') {
       frameId = video.requestVideoFrameCallback(onFrame);
     }
-    const watchdog = setInterval(() => {
-      if (stopped || document.visibilityState !== 'visible' || video.paused || video.ended) return;
+    const watchdog = setInterval(async () => {
+      if (stopped || recovering || document.visibilityState !== 'visible' || video.paused || video.ended) return;
       const currentTime = Number(video.currentTime) || 0;
       const frameCount = readFrameCount();
       if (frameCount !== null && lastFrameCount !== null && frameCount > lastFrameCount) {
@@ -299,13 +300,48 @@ export default function Reels({ user }) {
         setError('The video picture stopped updating on this device. Tap the Clip to try playback again.');
         return;
       }
+      const reel = reels.find(item => item.id === activeId);
+      if (!reel?.media_path) return;
+      recovering = true;
       retryCounts.current.set(activeId, attempts + 1);
       video.dataset.resumeAt = String(currentTime);
       setBufferingId(activeId);
       lastFrameAt = performance.now();
       lastFrameMediaTime = currentTime;
       video.pause();
-      video.load();
+      try {
+        if (attempts === 0) {
+          // Refresh the signed URL; simply calling load() on the same URL
+          // cannot repair an expired or unhealthy mobile media request.
+          const { data, error: signedUrlError } = await mediaUrl(reel.media_path);
+          if (signedUrlError || !data?.signedUrl) throw signedUrlError || new Error('A fresh video link could not be created.');
+          if (!stopped && videoRefs.current.get(activeId) === video) {
+            updateReel(activeId, item => ({ ...item, url: data.signedUrl }));
+          }
+        } else {
+          // If a refreshed range stream still freezes, use a bounded local
+          // copy so the mobile decoder no longer depends on range requests.
+          const response = await fetch(video.currentSrc || video.src, { cache: 'no-store' });
+          if (!response.ok) throw new Error(`Video recovery failed (HTTP ${response.status}).`);
+          const videoBlob = await response.blob();
+          if (!videoBlob.size || videoBlob.size > MAX_RECOVERY_BLOB_BYTES) {
+            throw new Error('This Clip is too large for automatic on-device recovery. Tap to retry playback.');
+          }
+          if (!stopped && videoRefs.current.get(activeId) === video) {
+            const blobUrl = URL.createObjectURL(videoBlob);
+            const previousBlobUrl = fallbackBlobUrls.current.get(activeId);
+            if (previousBlobUrl) URL.revokeObjectURL(previousBlobUrl);
+            fallbackBlobUrls.current.set(activeId, blobUrl);
+            updateReel(activeId, item => ({ ...item, url: blobUrl }));
+          }
+        }
+        setError('');
+      } catch (recoveryError) {
+        setBufferingId(value => value === activeId ? null : value);
+        setError(recoveryError?.message || 'Could not restart the video picture. Tap the Clip to retry.');
+      } finally {
+        recovering = false;
+      }
     }, 1200);
     frameWatchdogs.current.set(activeId, { watchdog, cancel: () => {
       stopped = true;
