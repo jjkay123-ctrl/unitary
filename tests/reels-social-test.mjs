@@ -23,7 +23,7 @@ async function signIn() {
   await page.getByRole('heading', { name: 'Welcome to Unitary' }).waitFor({ timeout: 30000 });
 }
 async function openReel() {
-  await page.getByRole('button', { name: 'Reels', exact: true }).click();
+  await page.getByRole('button', { name: 'Clips', exact: true }).click();
   const reel = page.locator(`article[data-reel-id="${REEL_ID}"]`);
   await reel.waitFor({ state: 'visible', timeout: 30000 });
   await reel.scrollIntoViewIfNeeded();
