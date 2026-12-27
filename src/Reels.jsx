@@ -132,6 +132,7 @@ export default function Reels({ user }) {
   const [composerOpen, setComposerOpen] = useState(false);
   const [caption, setCaption] = useState('');
   const [file, setFile] = useState(null);
+  const previewUrl = useMemo(() => file ? URL.createObjectURL(file) : '', [file]);
   const [selectedFilter, setSelectedFilter] = useState('original');
   const [filterIntensity, setFilterIntensity] = useState(100);
   const [composerStep, setComposerStep] = useState('select');
@@ -156,6 +157,8 @@ export default function Reels({ user }) {
   const retryCounts = useRef(new Map());
   const scrollRef = useRef(null);
   const uploadInput = useRef(null);
+
+  useEffect(() => () => { if (previewUrl) URL.revokeObjectURL(previewUrl); }, [previewUrl]);
 
   const loadReels = useCallback(async () => {
     if (!supabase || !user?.id) return;
@@ -536,7 +539,7 @@ export default function Reels({ user }) {
         <div className="max-h-[92%] w-full max-w-md overflow-y-auto rounded-3xl border border-white/10 bg-[#120a24] p-5 shadow-2xl">
           <div className="mb-4 flex items-center justify-between"><div><h2 className="text-lg font-bold">Create a Reel</h2><p className="text-[11px] text-white/50">Edit your video before sharing</p></div><button onClick={()=>{if(uploading)return;setComposerOpen(false);setFile(null);setCaption('');setSelectedFilter('original');setComposerStep('select');}} aria-label="Close"><X/></button></div>
           {!file&&<><p className="mb-3 text-xs text-white/60">Choose a vertical video. MP4, WebM or MOV · up to 25 MB · maximum 90 seconds.</p><input ref={uploadInput} type="file" accept="video/mp4,video/webm,video/quicktime" className="block w-full text-sm file:mr-3 file:rounded-xl file:border-0 file:bg-violet-600 file:px-4 file:py-2 file:text-white" onChange={e=>{setFile(e.target.files?.[0]||null);setComposerStep('edit');}}/></>}
-          {file&&<><div className="relative mt-2 overflow-hidden rounded-2xl bg-black"><video key={file.name+file.size} src={URL.createObjectURL(file)} controls playsInline className="max-h-[42vh] w-full object-contain" style={{filter:filterAtIntensity(REEL_FILTERS.find(item=>item.id===selectedFilter),filterIntensity)}}/><div className="absolute left-3 top-3 rounded-full bg-black/60 px-2 py-1 text-[10px] font-semibold">PREVIEW</div></div>
+          {file&&<><div className="relative mt-2 overflow-hidden rounded-2xl bg-black"><video key={file.name+file.size} src={previewUrl} controls playsInline className="max-h-[42vh] w-full object-contain" style={{filter:filterAtIntensity(REEL_FILTERS.find(item=>item.id===selectedFilter),filterIntensity)}}/><div className="absolute left-3 top-3 rounded-full bg-black/60 px-2 py-1 text-[10px] font-semibold">PREVIEW</div></div>
             <div className="mt-4 flex items-center justify-between"><h3 className="text-sm font-bold">Filters</h3><span className="text-[11px] text-white/50">{REEL_FILTERS.find(item=>item.id===selectedFilter)?.name||'Original'}</span></div>
             <div className="mt-3 flex gap-3 overflow-x-auto pb-2">{REEL_FILTERS.map(filter=><button key={filter.id} type="button" onClick={()=>setSelectedFilter(filter.id)} aria-pressed={selectedFilter===filter.id} className={'min-w-[68px] rounded-xl p-1 text-center '+(selectedFilter===filter.id?'bg-violet-600 ring-2 ring-violet-300':'bg-white/5')}><span className="mx-auto block h-16 w-16 overflow-hidden rounded-lg bg-gradient-to-br from-amber-300/70 via-fuchsia-500/40 to-sky-400/50"><video src={URL.createObjectURL(file)} muted playsInline preload="metadata" className="h-full w-full object-cover" style={{filter:filterAtIntensity(filter,100)}}/></span><span className="mt-1 block text-[10px] font-semibold">{filter.name}</span></button>)}</div>
             {selectedFilter!=='original'&&<label className="mt-3 block text-xs text-white/70">Filter intensity <span className="float-right font-semibold text-white">{filterIntensity}%</span><input type="range" min="0" max="100" value={filterIntensity} onChange={e=>setFilterIntensity(Number(e.target.value))} className="mt-2 w-full accent-violet-500"/></label>}
