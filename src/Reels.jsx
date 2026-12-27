@@ -66,14 +66,15 @@ export default function Reels({ user }) {
       if (!list.length) { setReels([]); setLoading(false); return; }
       const ids = [...new Set(list.map(r=>r.user_id))];
       const reelIds = list.map(r=>r.id);
-      const [profilesRes,likesRes,commentsRes,savedRes,followingRes] = await Promise.all([
+      let localSaved = [];
+      try { const parsed = JSON.parse(window.localStorage.getItem('unitary_saved_reels:'+user.id) || '[]'); if (Array.isArray(parsed)) localSaved = parsed.filter(x=>typeof x==='string'); } catch {}
+      const [profilesRes,likesRes,commentsRes,followingRes] = await Promise.all([
         supabase.from('profiles').select('id,username,display_name,full_name,avatar_url,avatar_path').in('id',ids),
         supabase.from('unitary_reel_likes').select('reel_id,user_id').in('reel_id',reelIds),
         supabase.from('unitary_reel_comments').select('id,reel_id,user_id,parent_id,content,created_at').in('reel_id',reelIds).order('created_at',{ascending:true}),
-        supabase.from('unitary_saved_reels').select('reel_id').eq('user_id',user.id).in('reel_id',reelIds),
         supabase.from('follows').select('following_id').eq('follower_id',user.id).in('following_id',ids)
       ]);
-      for (const result of [profilesRes,likesRes,commentsRes,savedRes,followingRes]) if (result.error) throw result.error;
+      for (const result of [profilesRes,likesRes,commentsRes,followingRes]) if (result.error) throw result.error;
       const commentUserIds = [...new Set((commentsRes.data||[]).map(c=>c.user_id))];
       const commentProfilesRes = commentUserIds.length
         ? await supabase.from('profiles').select('id,username,display_name,avatar_url,avatar_path').in('id',commentUserIds)
@@ -90,11 +91,11 @@ export default function Reels({ user }) {
           profile:profileMap.get(r.user_id),
           likes:(likesRes.data||[]).filter(x=>x.reel_id===r.id),
           comments:(commentsRes.data||[]).filter(x=>x.reel_id===r.id).map(c=>({...c,profile:commentProfileMap.get(c.user_id)})),
-          saved:(savedRes.data||[]).some(x=>x.reel_id===r.id)
+          saved:localSaved.includes(r.id)
         };
       }));
       setReels(hydrated);
-      setSavedIds((savedRes.data||[]).map(x=>x.reel_id));
+      setSavedIds(localSaved);
       setFollowing((followingRes.data||[]).map(x=>x.following_id));
       const sharedId = new URLSearchParams(window.location.search).get('reel');
       if (sharedId) setActiveId(sharedId);
@@ -189,14 +190,13 @@ export default function Reels({ user }) {
     if (result.error) { updateReel(reel.id,r=>({...r,likes:reel.likes})); setError(result.error.message); }
   };
 
-  const toggleSave = async reel => {
+  const toggleSave = reel => {
     const next = !reel.saved;
+    const updated = next ? [...new Set([...savedIds,reel.id])] : savedIds.filter(id=>id!==reel.id);
+    try { window.localStorage.setItem('unitary_saved_reels:'+user.id,JSON.stringify(updated)); }
+    catch { setError('This device could not save your Reels list. Check available browser storage.'); return; }
+    setSavedIds(updated);
     updateReel(reel.id,r=>({...r,saved:next}));
-    setSavedIds(old=>next?[...new Set([...old,reel.id])]:old.filter(id=>id!==reel.id));
-    const result = next
-      ? await supabase.from('unitary_saved_reels').insert({reel_id:reel.id,user_id:user.id})
-      : await supabase.from('unitary_saved_reels').delete().eq('reel_id',reel.id).eq('user_id',user.id);
-    if (result.error) { updateReel(reel.id,r=>({...r,saved:!next})); setError(result.error.message); }
   };
 
   const toggleFollow = async reel => {
