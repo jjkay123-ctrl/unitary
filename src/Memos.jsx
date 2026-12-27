@@ -39,18 +39,60 @@ async function loadFfmpeg() {
   });
   return ff;
 }
-async function compressPhoto(file) {
+async function compressPhoto(file, crop = null) {
   const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, 1080 / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement('canvas');
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  if (crop?.enabled) {
+    canvas.width = 1080; canvas.height = 1920;
+    const scale = Math.max(canvas.width / bitmap.width, canvas.height / bitmap.height) * Math.max(1, crop.zoom || 1);
+    const width = bitmap.width * scale, height = bitmap.height * scale;
+    const x = (canvas.width - width) * Math.max(0, Math.min(1, (crop.x ?? 50) / 100));
+    const y = (canvas.height - height) * Math.max(0, Math.min(1, (crop.y ?? 50) / 100));
+    canvas.getContext('2d').drawImage(bitmap, x, y, width, height);
+  } else {
+    const scale = Math.min(1, 1080 / Math.max(bitmap.width, bitmap.height));
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  }
   bitmap.close?.();
   return new Promise((resolve, reject) => canvas.toBlob(blob => {
     if (!blob) return reject(new Error('Could not process this photo.'));
     resolve(new File([blob], 'media.jpg', { type: 'image/jpeg' }));
-  }, 'image/jpeg', 0.8));
+  }, 'image/jpeg', 0.84));
+}
+
+async function createVideoFilmstrip(file, duration) {
+  const video = document.createElement('video');
+  const url = URL.createObjectURL(file);
+  video.muted = true; video.playsInline = true; video.preload = 'auto'; video.src = url;
+  try {
+    await new Promise((resolve, reject) => {
+      video.onloadedmetadata = resolve;
+      video.onerror = () => reject(new Error('Could not preview this video.'));
+    });
+    const frames = [];
+    const count = 7;
+    for (let i = 0; i < count; i += 1) {
+      const time = Math.min(Math.max(0, duration - 0.08), duration * (i / (count - 1)));
+      await new Promise(resolve => {
+        const done = () => resolve();
+        video.onseeked = done;
+        video.onerror = done;
+        try { video.currentTime = time; } catch { resolve(); }
+      });
+      if (!video.videoWidth || !video.videoHeight) continue;
+      const canvas = document.createElement('canvas');
+      canvas.width = 120; canvas.height = 120;
+      const scale = Math.max(120 / video.videoWidth, 120 / video.videoHeight);
+      const width = video.videoWidth * scale, height = video.videoHeight * scale;
+      canvas.getContext('2d').drawImage(video, (120-width)/2, (120-height)/2, width, height);
+      frames.push(canvas.toDataURL('image/jpeg', 0.58));
+    }
+    return frames;
+  } finally {
+    video.pause(); video.removeAttribute('src'); video.load(); URL.revokeObjectURL(url);
+  }
 }
 
 function Avatar({ profile, size = 'h-12 w-12' }) {
@@ -102,8 +144,12 @@ export default function Memos({ user, active = true }) {
   const [trimStart,setTrimStart] = useState(0);
   const [trimEnd,setTrimEnd] = useState(60);
   const [videoDuration,setVideoDuration] = useState(60);
+  const [filmstrip,setFilmstrip] = useState([]);
   const [penColor,setPenColor] = useState('#ffffff');
   const [cropMode,setCropMode] = useState(false);
+  const [cropZoom,setCropZoom] = useState(1);
+  const [cropX,setCropX] = useState(50);
+  const [cropY,setCropY] = useState(50);
   const streamRef = useRef(null);
   const recorderRef = useRef(null);
   const chunksRef = useRef([]);
@@ -225,9 +271,11 @@ export default function Memos({ user, active = true }) {
       const duration = Number.isFinite(v.duration) ? v.duration : 0;
       URL.revokeObjectURL(objectUrl);
       setVideoDuration(Math.max(1,duration)); setTrimStart(0); setTrimEnd(Math.min(60,Math.max(1,duration)));
+      setFilmstrip(await createVideoFilmstrip(f, duration).catch(() => []));
       if(duration>60) setNotice('Video will be posted as '+Math.ceil(duration/60)+' statuses.');
       setMediaKind('video');
-    } else setMediaKind('photo');
+    } else { setMediaKind('photo'); setFilmstrip([]); }
+    setCropMode(false); setCropZoom(1); setCropX(50); setCropY(50);
     setFile(f);setGalleryFiles([]);setGalleryOpen(false);
     const p = URL.createObjectURL(f); setPreview(p);
     setStep('edit'); setScreen('compose'); stopCamera();
@@ -302,7 +350,10 @@ export default function Memos({ user, active = true }) {
         const out='part-'+i+'.mp4';
         const start=mediaKind==='video' && count===1 ? trimStart : i*60;
         const length=count===1 ? Math.min(60,Math.max(1,trimEnd-trimStart)) : seconds;
-        await ff.exec(['-ss',String(start),'-i',input,'-t',String(length),'-vf','scale=720:1280:force_original_aspect_ratio=decrease,pad=720:1280:(ow-iw)/2:(oh-ih)/2','-c:v','libx264','-b:v','800k','-c:a','aac','-b:a','64k','-movflags','+faststart',out]);
+        const cropFilter = cropMode
+          ? `scale=${Math.round(720*cropZoom)}:${Math.round(1280*cropZoom)}:force_original_aspect_ratio=increase,crop=720:1280:(iw-ow)*${cropX/100}:(ih-oh)*${cropY/100}`
+          : 'scale=720:1280:force_original_aspect_ratio=decrease,pad=720:1280:(ow-iw)/2:(oh-ih)/2';
+        await ff.exec(['-ss',String(start),'-i',input,'-t',String(length),'-vf',cropFilter,'-c:v','libx264','-b:v','800k','-c:a','aac','-b:a','64k','-movflags','+faststart',out]);
         const data=await ff.readFile(out);
         const videoFile=new File([data],out,{type:'video/mp4'});
         const posterName='poster-'+i+'.jpg';
@@ -332,7 +383,7 @@ export default function Memos({ user, active = true }) {
   const makeUploadItems = async draft => {
     if(draft.mediaKind==='text') return [{kind:'text',text_content:draft.text,caption:draft.caption,background_color:draft.background,font_style:draft.font,overlays:[...(draft.overlays||[]),...(draft.drawPaths?.length?[{id:'drawing',kind:'drawing',points:draft.drawPaths}]:[])],duration:5}];
     if(draft.mediaKind==='photo') {
-      const photo=await compressPhoto(draft.file);
+      const photo=await compressPhoto(draft.file, {enabled:draft.cropMode,zoom:draft.cropZoom,x:draft.cropX,y:draft.cropY});
       return [{kind:'photo',file:photo,caption:draft.caption,overlays:[...(draft.overlays||[]),...(draft.drawPaths?.length?[{id:'drawing',kind:'drawing',points:draft.drawPaths}]:[])],duration:5}];
     }
     const parts=await getVideoParts(draft.file);
@@ -377,7 +428,7 @@ export default function Memos({ user, active = true }) {
         }catch(e){throw e;}
       }
       setUploadProgress(100);setNotice('Your Memo has been posted.');
-      setFile(null);setPreview('');setCaption('');setText('');setOverlays([]);setDrawPaths([]);
+      setFile(null);setPreview('');setCaption('');setText('');setOverlays([]);setDrawPaths([]);setFilmstrip([]);
       setScreen('list');setStep('capture');setRetryData(null);
       await load();
     }catch(e){
@@ -525,12 +576,12 @@ export default function Memos({ user, active = true }) {
       {step==='edit'&&<div className="mx-auto max-w-sm">
         <div className="relative aspect-[9/16] max-h-[58vh] overflow-hidden rounded-3xl border border-white/10 bg-black" onPointerMove={e=>{if(drawingRef.current){const r=e.currentTarget.getBoundingClientRect();const point={x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height,color:penColor};drawPathsRef.current.push(point);}}} onPointerUp={()=>{drawingRef.current=false;setDrawPaths([...drawPathsRef.current]);}}>
           {mediaKind==='text'?<div className="flex h-full items-center justify-center p-8 text-center" style={{background}}><textarea value={text} onChange={e=>setText(e.target.value)} placeholder="Type your Memo..." className="w-full resize-none bg-transparent text-center text-3xl font-bold text-white outline-none placeholder:text-white/50" style={{fontFamily:font}}/></div>:
-            mediaKind==='video'?<video ref={videoRef} src={preview} controls playsInline className={'h-full w-full '+(cropMode?'object-cover':'object-contain')}/>:<img src={preview} alt="Memo preview" className={'h-full w-full '+(cropMode?'object-cover':'object-contain')}/>}
+            mediaKind==='video'?<video ref={videoRef} src={preview} controls playsInline className={'h-full w-full '+(cropMode?'object-cover':'object-contain')} style={cropMode?{objectPosition:`${cropX}% ${cropY}%`,transform:`scale(${cropZoom})`}:undefined}/>:<img src={preview} alt="Memo preview" className={'h-full w-full '+(cropMode?'object-cover':'object-contain')} style={cropMode?{objectPosition:`${cropX}% ${cropY}%`,transform:`scale(${cropZoom})`}:undefined}/>}
           {overlays.map(o=><div key={o.id} onPointerDown={e=>e.currentTarget.setPointerCapture(e.pointerId)} onPointerMove={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))moveOverlay(o.id,e);}} className="absolute -translate-x-1/2 -translate-y-1/2 touch-none rounded-lg bg-black/20 px-2 py-1 font-semibold" style={{left:o.x+'%',top:o.y+'%',fontSize:o.size,color:o.color}}>{o.text}</div>)}
           <svg className="pointer-events-none absolute inset-0 h-full w-full">{drawPaths.map((p,i)=>i>0?<line key={i} x1={drawPaths[i-1].x*100+'%'} y1={drawPaths[i-1].y*100+'%'} x2={p.x*100+'%'} y2={p.y*100+'%'} stroke={p.color} strokeWidth="4" strokeLinecap="round"/>:null)}</svg>
         </div>
         <div className="my-3 flex flex-wrap items-center justify-center gap-2">
-          <button onClick={()=>setCropMode(x=>!x)} className="rounded-xl bg-white/10 p-2" title="Crop"><Crop size={18}/></button>
+          <button onClick={()=>setCropMode(x=>!x)} aria-label="Crop and position" className="rounded-xl bg-white/10 p-2" title="Crop"><Crop size={18}/></button>
           {mediaKind==='text'&&<select value={font} onChange={e=>setFont(e.target.value)} className="rounded-lg bg-[#211735] p-2 text-xs"><option value="sans">Sans</option><option value="serif">Serif</option><option value="cursive">Cursive</option></select>}
           <button onClick={()=>addOverlay('emoji')} className="rounded-xl bg-white/10 p-2" title="Sticker"><Smile size={18}/></button>
           <button onClick={()=>addOverlay('text')} className="rounded-xl bg-white/10 p-2" title="Text"><Type size={18}/></button>
@@ -539,8 +590,15 @@ export default function Memos({ user, active = true }) {
           <button onClick={undoEdit} className="rounded-xl bg-white/10 p-2" title="Undo"><Undo2 size={18}/></button>
           {mediaKind==='text'&&<div className="flex gap-1">{COLORS.slice(0,5).map(c=><button key={c} onClick={()=>setBackground(c)} className="h-7 w-7 rounded-full border border-white/40" style={{background:c}}/>)}</div>}
         </div>
+        {cropMode&&mediaKind!=='text'&&<div className="mb-3 space-y-3 rounded-xl bg-white/5 p-3" data-testid="memo-crop-editor">
+          <p className="text-xs font-semibold text-purple-100/80">Crop and position</p>
+          <label className="block text-xs">Zoom · {cropZoom.toFixed(1)}×<input aria-label="Crop zoom" type="range" min="1" max="2.5" step="0.1" value={cropZoom} onChange={e=>setCropZoom(Number(e.target.value))} className="w-full"/></label>
+          <label className="block text-xs">Horizontal · {cropX}%<input aria-label="Crop horizontal position" type="range" min="0" max="100" value={cropX} onChange={e=>setCropX(Number(e.target.value))} className="w-full"/></label>
+          <label className="block text-xs">Vertical · {cropY}%<input aria-label="Crop vertical position" type="range" min="0" max="100" value={cropY} onChange={e=>setCropY(Number(e.target.value))} className="w-full"/></label>
+        </div>}
         {overlays.length>0&&<div className="mb-2 space-y-2">{overlays.map(o=><div key={o.id} className="flex items-center gap-2 rounded-xl bg-white/5 p-2"><input value={o.text} onChange={e=>setOverlays(old=>old.map(x=>x.id===o.id?{...x,text:e.target.value}:x))} className="min-w-0 flex-1 bg-transparent text-xs outline-none"/><button onClick={()=>setOverlays(old=>old.map(x=>x.id===o.id?{...x,size:Math.max(12,x.size-3)}:x))} className="rounded bg-white/10 px-2 py-1 text-xs">−</button><button onClick={()=>setOverlays(old=>old.map(x=>x.id===o.id?{...x,size:Math.min(64,x.size+3)}:x))} className="rounded bg-white/10 px-2 py-1 text-xs">+</button><input type="color" value={o.color} onChange={e=>setOverlays(old=>old.map(x=>x.id===o.id?{...x,color:e.target.value}:x))} className="h-7 w-7 bg-transparent"/><button onClick={()=>setOverlays(old=>old.filter(x=>x.id!==o.id))} className="text-xs text-rose-200">Delete</button></div>)}</div>}
-        {mediaKind==='video'&&<div className="mb-3 rounded-xl bg-white/5 p-3"><p className="mb-2 text-xs text-purple-100/60">Trim · maximum 60 seconds</p><label className="block text-xs">Start: {trimStart.toFixed(1)}s<input type="range" min="0" max="59" step=".5" value={trimStart} onChange={e=>{setTrimStart(Number(e.target.value));setTrimEnd(x=>Math.max(x,Number(e.target.value)+1));}} className="w-full"/></label><label className="mt-2 block text-xs">End: {trimEnd.toFixed(1)}s<input type="range" min="1" max={Math.min(60,videoDuration)} step=".5" value={trimEnd} onChange={e=>setTrimEnd(Math.max(trimStart+1,Number(e.target.value)))} className="w-full"/></label></div>}
+        {mediaKind==='video'&&<div className="mb-3 rounded-xl bg-white/5 p-3" data-testid="memo-video-trimmer"><p className="mb-2 text-xs text-purple-100/60">Trim · maximum 60 seconds</p>
+          {filmstrip.length>0&&<div className="mb-3 grid grid-cols-7 gap-1" aria-label="Video filmstrip">{filmstrip.map((frame,index)=><img key={index} src={frame} alt={`Video frame ${index+1}`} className="h-12 min-w-0 w-full rounded object-cover"/>)}</div>}<label className="block text-xs">Start: {trimStart.toFixed(1)}s<input type="range" min="0" max="59" step=".5" value={trimStart} onChange={e=>{setTrimStart(Number(e.target.value));setTrimEnd(x=>Math.max(x,Number(e.target.value)+1));}} className="w-full"/></label><label className="mt-2 block text-xs">End: {trimEnd.toFixed(1)}s<input type="range" min="1" max={Math.min(60,videoDuration)} step=".5" value={trimEnd} onChange={e=>setTrimEnd(Math.max(trimStart+1,Number(e.target.value)))} className="w-full"/></label></div>}
         <input value={caption} onChange={e=>setCaption(e.target.value)} placeholder="Add a caption..." className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm outline-none"/>
         <button onClick={()=>setStep('audience')} disabled={mediaKind==='text'&&!text.trim()} className="mt-3 w-full rounded-xl bg-purple-600 py-3 font-semibold disabled:opacity-50">Next</button>
       </div>}
@@ -549,7 +607,7 @@ export default function Memos({ user, active = true }) {
         <button onClick={()=>setAudienceOpen(x=>!x)} className="mt-4 flex w-full items-center justify-between rounded-xl bg-white/5 p-4 text-left"><span>{audience==='contacts'?'My contacts':audience==='except'?'My contacts except…':'Only share with…'}</span><Users size={18}/></button>
         {audienceOpen&&<div className="mt-2 space-y-2">{[['contacts','My contacts'],['except','My contacts except…'],['only','Only share with…']].map(([v,label])=><button key={v} onClick={()=>{saveAudience(v);setAudienceOpen(false);}} className="flex w-full justify-between rounded-lg p-3 text-sm hover:bg-white/10">{label}{audience===v&&<Check size={16}/>}</button>)}</div>}
         {audience!=='contacts'&&<div className="mt-3 max-h-56 space-y-2 overflow-y-auto">{contacts.map(p=><label key={p.id} className="flex items-center gap-3 rounded-xl p-2"><Avatar profile={p} size="h-9 w-9"/><span className="min-w-0 flex-1 truncate text-sm">{displayName(p)}</span><input type="checkbox" checked={audienceIds.includes(p.id)} onChange={e=>setAudienceIds(old=>e.target.checked?[...old,p.id]:old.filter(id=>id!==p.id))}/></label>)}{contacts.length===0&&<p className="text-xs text-purple-100/50">No people you follow are available to select yet.</p>}</div>}
-        <div className="mt-6 flex items-center justify-between"><button onClick={()=>setStep('edit')} className="rounded-xl bg-white/10 px-4 py-3">Back</button><button onClick={()=>publish({file,mediaKind,text,caption,background,font,overlays,drawPaths,audience,audienceIds})} disabled={uploading} className="flex h-14 w-14 items-center justify-center rounded-full bg-emerald-500 text-white disabled:opacity-50">{uploading?<LoaderCircle className="animate-spin"/>:<Send size={23}/>}</button></div>
+        <div className="mt-6 flex items-center justify-between"><button onClick={()=>setStep('edit')} className="rounded-xl bg-white/10 px-4 py-3">Back</button><button onClick={()=>publish({file,mediaKind,text,caption,background,font,overlays,drawPaths,audience,audienceIds,cropMode,cropZoom,cropX,cropY})} disabled={uploading} className="flex h-14 w-14 items-center justify-center rounded-full bg-emerald-500 text-white disabled:opacity-50">{uploading?<LoaderCircle className="animate-spin"/>:<Send size={23}/>}</button></div>
         {uploading&&<div className="mt-3 h-2 overflow-hidden rounded-full bg-white/10"><div className="h-full bg-emerald-400 transition-all" style={{width:uploadProgress+'%'}}/></div>}
         {draftError&&<p className="mt-3 text-sm text-rose-200">{draftError}</p>}
       </div>}
