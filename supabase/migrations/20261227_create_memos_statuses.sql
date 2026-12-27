@@ -187,3 +187,55 @@ with check (
       )
   )
 );
+
+
+-- Expiry is enforced by RLS for both rows and private media, including the owner's view.
+drop policy if exists "Statuses visible to allowed followers" on public.statuses;
+create policy "Statuses visible to allowed followers" on public.statuses
+for select to authenticated
+using (
+  expires_at > now()
+  and (
+    user_id = (select auth.uid())
+    or (
+      exists (
+        select 1 from public.follows f
+        where f.follower_id = (select auth.uid())
+          and f.following_id = statuses.user_id
+      )
+      and (
+        audience_type = 'contacts'
+        or (audience_type = 'except' and not ((select auth.uid()) = any(coalesce(audience_user_ids, '{}'::uuid[]))))
+        or (audience_type = 'only' and (select auth.uid()) = any(coalesce(audience_user_ids, '{}'::uuid[])))
+      )
+    )
+  )
+);
+
+drop policy if exists "Status media visible to allowed viewers" on storage.objects;
+create policy "Status media visible to allowed viewers" on storage.objects
+for select to authenticated
+using (
+  bucket_id = 'status'
+  and exists (
+    select 1 from public.statuses s
+    where s.id::text = (storage.foldername(name))[2]
+      and s.user_id::text = (storage.foldername(name))[1]
+      and s.expires_at > now()
+      and (
+        s.user_id = (select auth.uid())
+        or (
+          exists (
+            select 1 from public.follows f
+            where f.follower_id = (select auth.uid())
+              and f.following_id = s.user_id
+          )
+          and (
+            s.audience_type = 'contacts'
+            or (s.audience_type = 'except' and not ((select auth.uid()) = any(coalesce(s.audience_user_ids, '{}'::uuid[]))))
+            or (s.audience_type = 'only' and (select auth.uid()) = any(coalesce(s.audience_user_ids, '{}'::uuid[])))
+          )
+        )
+      )
+  )
+);
