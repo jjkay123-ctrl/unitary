@@ -682,7 +682,8 @@ export default function Reels({ user }) {
             loop
             muted={muted}
             preload={activeId===reel.id?'auto':'none'}
-            className="absolute inset-0 h-full w-full object-cover"
+            className="unitary-clip-video absolute inset-0 h-full w-full object-cover"
+            style={{ transform: "translate3d(0,0,0)", WebkitTransform: "translate3d(0,0,0)", backfaceVisibility: "hidden", WebkitBackfaceVisibility: "hidden", willChange: "transform" }}
             onClick={()=>handleVideoTap(reel.id)}
             onLoadStart={()=>{if(activeId===reel.id)setBufferingId(reel.id);}}
             onLoadedMetadata={()=>handleVideoMetadata(reel.id)}
