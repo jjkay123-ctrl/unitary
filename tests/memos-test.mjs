@@ -20,6 +20,22 @@ try {
   await page.getByRole('button', { name: 'Memos' }).click();
   await page.getByRole('heading', { name: 'Memos' }).waitFor({ timeout: 15000 });
 
+  // Exercise the photo crop editor with a tiny in-memory image; no device gallery is needed.
+  await page.getByRole('button', { name: 'Add a Memo' }).click();
+  const tinyPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p9sAAAAASUVORK5CYII=', 'base64');
+  await page.locator('#memo-gallery').setInputFiles({ name: 'memos-crop-test.png', mimeType: 'image/png', buffer: tinyPng });
+  await page.getByRole('button', { name: 'Crop and position' }).click();
+  await page.getByTestId('memo-crop-editor').waitFor({ state: 'visible', timeout: 10000 });
+  await page.getByLabel('Crop zoom').waitFor({ state: 'visible' });
+  console.log('PASS: photo crop editor and adjustment controls open.');
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await page.getByRole('button', { name: 'Publish Memo' }).click();
+  await page.getByText('Your Memo has been posted.', { exact: true }).waitFor({ timeout: 30000 });
+  await page.getByRole('button').filter({ hasText: 'My status' }).first().click();
+  await page.getByRole('button', { name: 'Delete' }).click();
+  await page.getByRole('heading', { name: 'Memos' }).waitFor({ timeout: 15000 });
+  console.log('PASS: cropped photo Memo publishes and can be deleted.');
+
   await page.getByRole('button', { name: 'Add a Memo' }).click();
   await page.getByRole('button', { name: 'Text', exact: true }).click();
   await page.getByTestId('memo-text-editor').fill(memoText);
