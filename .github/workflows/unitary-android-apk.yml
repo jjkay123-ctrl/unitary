@@ -58,14 +58,16 @@ jobs:
       - name: Configure Bubblewrap toolchain
         run: |
           set -euo pipefail
-          # Bubblewrap's SDK validator expects the legacy tools/ directory.
-          # Modern Android SDKs place the same command-line tools under cmdline-tools/<version>.
           sdkmanager_path="$(command -v sdkmanager)"
           cmdline_tools_dir="$(dirname "$(dirname "$sdkmanager_path")")"
           test -x "$cmdline_tools_dir/bin/sdkmanager"
           ln -sfn "$cmdline_tools_dir" "$ANDROID_HOME/tools"
           test -d "$ANDROID_HOME/build-tools/35.0.0"
-          bubblewrap updateConfig --jdkPath="$JAVA_HOME" --androidSdkPath="$ANDROID_HOME"
+          mkdir -p "$HOME/.bubblewrap"
+          printf '{"jdkPath":"%s","androidSdkPath":"%s"}\n' "$JAVA_HOME" "$ANDROID_HOME" > "$HOME/.bubblewrap/config.json"
+          cat "$HOME/.bubblewrap/config.json"
+          test -d "$JAVA_HOME"
+          test -d "$ANDROID_HOME"
 
       - name: Restore or create the development signing key
         env:
