@@ -217,6 +217,7 @@ export default function Reels({ user }) {
   const signedUrlCache = useRef(new Map());
   const posterUrlCache = useRef(new Map());
   const stallStartedAt = useRef(new Map());
+  const qualityStalls = useRef(new Map());
   const scrollRef = useRef(null);
   const uploadInput = useRef(null);
 
@@ -352,6 +353,28 @@ export default function Reels({ user }) {
   const handleVideoWaiting = (id, immediate = false) => {
     const video = videoRefs.current.get(id);
     if (!video || id !== activeId) return;
+    if (!immediate) {
+      const row = reels.find(item => item.id === id);
+      if (row?.is_new_clip && row.video_url_high && row.video_url_low && row.url === row.video_url_high) {
+        const now = Date.now();
+        const recent = (qualityStalls.current.get(id) || []).filter(t => now - t <= 10000);
+        recent.push(now);
+        qualityStalls.current.set(id, recent);
+        if (recent.length >= 2) {
+          const resumeAt = video.currentTime || 0;
+          video.pause();
+          video.dataset.sourceUrl = row.video_url_low;
+          updateReel(id, item => ({...item, url:item.video_url_low, quality:'low'}));
+          video.src = row.video_url_low;
+          video.addEventListener('loadedmetadata', () => {
+            try { video.currentTime = Math.min(resumeAt, Math.max(0, video.duration - 0.1)); } catch {}
+            if (id === activeId) video.play().catch(() => {});
+          }, {once:true});
+          qualityStalls.current.set(id, []);
+          return;
+        }
+      }
+    }
     if (!stallStartedAt.current.has(id)) stallStartedAt.current.set(id, Date.now());
     if (!spinnerTimers.current.has(id)) {
       const spinnerTimer = setTimeout(() => {
