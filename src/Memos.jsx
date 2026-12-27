@@ -27,6 +27,44 @@ const urlFor = (path, seconds = 3600) => path
     })
   : Promise.resolve('');
 
+async function uploadStorageFile(path, file, onProgress = () => {}) {
+  const { data, error } = await supabase.auth.getSession();
+  if (error) throw error;
+  const token = data?.session?.access_token;
+  if (!token) throw new Error('Your session expired. Sign in again and retry the Memo.');
+  const baseUrl = supabase.supabaseUrl;
+  const apiKey = supabase.supabaseKey;
+  const encodedPath = path.split('/').map(encodeURIComponent).join('/');
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `${baseUrl}/storage/v1/object/${BUCKET}/${encodedPath}`);
+    xhr.setRequestHeader('apikey', apiKey);
+    xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+    xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
+    xhr.setRequestHeader('Cache-Control', 'max-age=86400');
+    xhr.setRequestHeader('x-upsert', 'false');
+    xhr.upload.onprogress = event => {
+      if (event.lengthComputable) onProgress(event.loaded, event.total);
+    };
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        onProgress(file.size, file.size);
+        resolve();
+        return;
+      }
+      let message = `Storage upload failed (${xhr.status}).`;
+      try {
+        const body = JSON.parse(xhr.responseText);
+        message = body.message || body.error || message;
+      } catch {}
+      reject(new Error(message));
+    };
+    xhr.onerror = () => reject(new Error('Network error while uploading your Memo. Retry when the connection is available.'));
+    xhr.onabort = () => reject(new Error('Memo upload was interrupted. You can retry it.'));
+    xhr.send(file);
+  });
+}
+
 async function loadFfmpeg() {
   const [{ FFmpeg }, { toBlobURL }] = await Promise.all([
     import('@ffmpeg/ffmpeg'), import('@ffmpeg/util')
@@ -398,6 +436,8 @@ export default function Memos({ user, active = true }) {
     try{
       const items=await makeUploadItems(draft);
       if(items.length>1) setNotice('Video will be posted as '+items.length+' statuses.');
+      const totalUploadBytes = items.reduce((sum,item)=>sum+(item.file?.size||0)+(item.poster?.size||0),0) || 1;
+      let completedUploadBytes = 0;
       for(let i=0;i<items.length;i++){
         const item=items[i]; const id=crypto.randomUUID();
         let mediaPath=null,posterPath=null;
@@ -406,17 +446,23 @@ export default function Memos({ user, active = true }) {
             const ext=item.kind==='photo'?'jpg':(item.file.type==='video/webm'?'webm':item.file.type==='video/quicktime'?'mov':'mp4');
             mediaPath=user.id+'/'+id+'/media.'+ext;
             if(item.file.size>MAX_BYTES) throw new Error('The processed file is over 16 MB. Choose a smaller file.');
-            const {error:upError}=await supabase.storage.from(BUCKET).upload(mediaPath,item.file,{contentType:item.file.type,cacheControl:'86400',upsert:false});
-            if(upError) throw upError;
+            await uploadStorageFile(mediaPath,item.file,(loaded,total)=>{
+              const liveBytes = completedUploadBytes + Math.min(loaded,total);
+              setUploadProgress(Math.min(96,Math.round(8+(liveBytes/totalUploadBytes)*84)));
+            });
+            completedUploadBytes += item.file.size;
             uploaded.push(mediaPath);
             if(item.poster){
               posterPath=user.id+'/'+id+'/poster.jpg';
-              const {error:posterError}=await supabase.storage.from(BUCKET).upload(posterPath,item.poster,{contentType:'image/jpeg',cacheControl:'86400',upsert:false});
-              if(posterError) throw posterError;
+              await uploadStorageFile(posterPath,item.poster,(loaded,total)=>{
+                const liveBytes = completedUploadBytes + Math.min(loaded,total);
+                setUploadProgress(Math.min(96,Math.round(8+(liveBytes/totalUploadBytes)*84)));
+              });
+              completedUploadBytes += item.poster.size;
               uploaded.push(posterPath);
             }
           }
-          setUploadProgress(Math.round(10+((i+1)/items.length)*70));
+          setUploadProgress(Math.min(98,Math.round(92+((i+1)/items.length)*6)));
           const {error:insertError}=await supabase.from('statuses').insert({
             id,user_id:user.id,media_url:mediaPath,thumbnail_url:posterPath,media_type:item.kind,
             caption:item.caption||'',text_content:item.text_content||null,background_color:item.background_color||null,
