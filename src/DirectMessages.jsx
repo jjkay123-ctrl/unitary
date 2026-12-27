@@ -205,7 +205,14 @@ export default function DirectMessages({ user }) {
       if (!config?.publicKey) throw new Error('Background ringing needs VAPID push keys configured in Supabase Edge Function Secrets. The LiveKit call keys are separate.');
       const permission = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
       if (permission !== 'granted') throw new Error('Allow notifications for Unitary in your browser settings to receive incoming call alerts.');
-      const registration = await navigator.serviceWorker.ready;
+      // Register on demand as well as from main.jsx so a delayed page-load
+      // event cannot leave the notification control waiting forever.
+      await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+      const registration = await Promise.race([
+        navigator.serviceWorker.ready,
+        new Promise((_, reject) => window.setTimeout(() => reject(new Error('Unitary notification service did not become ready. Reload the page and try again.')), 15000))
+      ]);
+      if (!registration.active) throw new Error('Unitary notification service is not active yet. Reload the page and try again.');
       let subscription = await registration.pushManager.getSubscription();
       if (!subscription) {
         subscription = await registration.pushManager.subscribe({
