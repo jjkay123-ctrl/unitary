@@ -646,6 +646,7 @@ export default function Reels({ user }) {
             onProgress={handleVideoProgress}
             onError={(id,code)=>{if(code===2){handleVideoWaiting(id);}else{setBufferingId(null);setError(code===3||code===4?'This video format cannot be decoded by this browser. Use an MP4 with H.264 video and AAC audio.':'This Clip could not play.');}}}
           />
+          {reel.is_new_clip&&(reel.overlays||[]).map((overlay,index)=><div key={overlay.id||index} className="pointer-events-none absolute z-[4] -translate-x-1/2 -translate-y-1/2 font-extrabold" style={{left:(overlay.x??50)+'%',top:(overlay.y??50)+'%',color:overlay.color||'#fff',fontSize:Math.min(54,Math.max(14,overlay.size||28)),textShadow:'0 2px 8px #000'}}>{overlay.value}</div>)}
           {bufferingId===reel.id&&activeId===reel.id&&<div data-buffering-spinner="true" className="pointer-events-none absolute right-4 top-1/2 z-[5] -translate-y-1/2"><div className="rounded-full bg-black/55 p-2"><LoaderCircle size={20} className="animate-spin"/></div></div>}
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/30"/>
           <div className="pointer-events-none absolute bottom-4 left-4 z-10 rounded-md bg-black/50 px-2 py-1 text-[10px] font-black tracking-widest text-white/80">UNITARY</div>
@@ -657,6 +658,9 @@ export default function Reels({ user }) {
               
             </div>
             {reel.caption&&<p className="max-h-20 overflow-y-auto whitespace-pre-wrap text-sm leading-5">{reel.caption}</p>}
+            {reel.is_new_clip&&reel.music_title&&<p className="mt-2 flex items-center gap-1 text-xs text-white/80"><Music2 size={12}/>{reel.music_title}</p>}
+            {reel.is_new_clip&&reel.location&&<p className="mt-1 flex items-center gap-1 text-xs text-white/75"><MapPin size={12}/>{reel.location}</p>}
+            {reel.is_new_clip&&reel.taggedProfiles?.length>0&&<p className="mt-1 text-xs text-white/75">With {reel.taggedProfiles.map(p=>'@'+p.username).join(', ')}</p>}
             <p className="mt-2 text-[10px] text-white/55">{muted?'Tap the video for sound':'Sound on · Tap video to mute'}</p>
           </div>
           <div className="absolute bottom-24 right-3 z-10 flex flex-col items-center gap-5">
