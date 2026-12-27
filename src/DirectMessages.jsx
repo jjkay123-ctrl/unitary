@@ -49,18 +49,25 @@ function classifyAttachment(mime) {
 function AttachmentView({ item }) {
   const name = item.file_name || (item.media_type === 'audio' ? 'Audio attachment' : item.media_type === 'image' ? 'Image attachment' : item.media_type === 'video' ? 'Video attachment' : 'Shared file');
   const hasUrl = Boolean(item.url);
+  const mime = (item.mime_type || '').toLowerCase();
+  const extension = (name.split('.').pop() || '').toLowerCase();
+  const isPdf = mime === 'application/pdf' || extension === 'pdf';
+  const isText = mime.startsWith('text/') || ['txt','csv','json','md','log','xml'].includes(extension);
+  const canInlinePreview = isPdf || isText;
   return <div className="mt-2 min-w-0 overflow-hidden rounded-xl border border-white/15 bg-black/20 p-2">
     <div className="mb-2 flex min-w-0 items-center gap-2 text-xs">
-      {item.media_type === 'image' ? <ImageIcon size={16}/> : item.media_type === 'video' ? <Film size={16}/> : item.media_type === 'audio' ? <Music size={16}/> : <FileText size={16}/>}
+      {item.media_type === 'image' || item.media_type === 'gif' ? <ImageIcon size={16}/> : item.media_type === 'video' ? <Film size={16}/> : item.media_type === 'audio' ? <Music size={16}/> : <FileText size={16}/>}
       <span className="min-w-0 flex-1 break-all font-medium">{name}</span>
-      {hasUrl && <a href={item.url} target="_blank" rel="noreferrer" download={item.file_name || undefined} className="shrink-0 underline">Open</a>}
+      {hasUrl && !['image','gif','video','audio'].includes(item.media_type) && !canInlinePreview && <a href={item.url} download={name} className="shrink-0 underline">Download</a>}
     </div>
     {!hasUrl ? <p className="text-xs text-rose-200/80">This attachment could not be loaded. Refresh the conversation and try again.</p> :
       item.media_type === 'gif' ? <iframe src={item.url} title={name} loading="lazy" allowFullScreen className="h-64 w-full rounded-xl border-0"/> :
-      item.media_type === 'image' ? <a href={item.url} target="_blank" rel="noreferrer"><img src={item.url} alt={name} loading="lazy" className="max-h-72 max-w-full object-contain"/></a> :
-      item.media_type === 'video' ? <video controls playsInline preload="metadata" src={item.url} className="max-h-72 w-full rounded-xl"/> :
+      item.media_type === 'image' ? <img src={item.url} alt={name} loading="lazy" className="max-h-80 max-w-full rounded-lg object-contain"/> :
+      item.media_type === 'video' ? <video controls playsInline preload="metadata" src={item.url} className="max-h-80 w-full rounded-xl"/> :
       item.media_type === 'audio' ? <audio controls preload="metadata" src={item.url} className="w-full"/> :
-      <a href={item.url} target="_blank" rel="noreferrer" className="flex items-center gap-2 rounded-lg bg-white/5 p-2 text-xs underline">Open or download {name}</a>}
+      isPdf ? <iframe src={item.url + '#toolbar=1&navpanes=0'} title={name} loading="lazy" className="h-[min(70vh,560px)] w-full rounded-lg border border-white/10 bg-white"/> :
+      isText ? <iframe src={item.url} title={name} loading="lazy" className="h-64 w-full rounded-lg border border-white/10 bg-white"/> :
+      <div className="rounded-lg bg-white/5 p-3 text-xs text-purple-100/75">This document format cannot be previewed by the browser yet. You can download it from this message.</div>}
   </div>;
 }
 
