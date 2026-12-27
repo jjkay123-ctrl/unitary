@@ -228,7 +228,7 @@ export default function Reels({ user }) {
     try {
       const { data: rows, error: reelsError } = await supabase
         .from('unitary_reel_containers')
-        .select('id,user_id,caption,media_path,status,created_at,published_at')
+        .select('id,user_id,caption,media_path,poster_path,status,created_at,published_at')
         .eq('status','PUBLISHED')
         .order('published_at',{ascending:false})
         .limit(60);
@@ -262,8 +262,8 @@ export default function Reels({ user }) {
           signedUrlCache.current.set(r.id, clipUrl);
         }
         let posterUrl = posterUrlCache.current.get(r.id) || '';
-        if (!posterUrl) {
-          const posterResult = await mediaUrl(r.media_path + '.poster.jpg');
+        if (!posterUrl && r.poster_path) {
+          const posterResult = await mediaUrl(r.poster_path);
           if (!posterResult.error && posterResult.data?.signedUrl) {
             posterUrl = posterResult.data.signedUrl;
             posterUrlCache.current.set(r.id, posterUrl);
@@ -414,7 +414,7 @@ export default function Reels({ user }) {
   const publishReel = async () => {
     if (!file || uploading) return;
     setUploading(true); setError(''); setNotice('');
-    let reelId = null; let path = null;
+    let reelId = null; let path = null; let posterPath = null;
     try {
       if (!file.type.startsWith('video/')) throw new Error('Choose a video file.');
       if (!['video/mp4','video/webm','video/quicktime'].includes(file.type)) throw new Error('Use an MP4, WebM or MOV video.');
@@ -441,16 +441,17 @@ export default function Reels({ user }) {
       if (uploadError) throw uploadError;
       try {
         const posterBlob = await createVideoPoster(file);
-        const posterPath = path + '.poster.jpg';
-        const {error:posterUploadError} = await supabase.storage.from(BUCKET).upload(posterPath,posterBlob,{
+        const candidatePosterPath = path + '.poster.jpg';
+        const {error:posterUploadError} = await supabase.storage.from(BUCKET).upload(candidatePosterPath,posterBlob,{
           contentType:'image/jpeg',cacheControl:'31536000',upsert:false
         });
         if (posterUploadError) console.warn('Clip poster upload failed:', posterUploadError.message);
+        else posterPath = candidatePosterPath;
       } catch (posterError) {
         console.warn('Clip thumbnail could not be generated; using the built-in poster:', posterError?.message);
       }
       const {error:updateError} = await supabase.from('unitary_reel_containers')
-        .update({media_path:path,status:'PUBLISHED',published_at:new Date().toISOString()})
+        .update({media_path:path,poster_path:posterPath,status:'PUBLISHED',published_at:new Date().toISOString()})
         .eq('id',reelId).eq('user_id',user.id);
       if (updateError) throw updateError;
       setComposerOpen(false); setCaption(''); setFile(null); setSelectedFilter('original'); setFilterIntensity(100); setComposerStep('select'); setExportProgress(null);
@@ -536,7 +537,7 @@ export default function Reels({ user }) {
     if (!window.confirm('Delete this Reel?')) return;
     const {error:deleteError} = await supabase.from('unitary_reel_containers').delete().eq('id',reel.id).eq('user_id',user.id);
     if (deleteError) { setError(deleteError.message); return; }
-    if (reel.media_path) await supabase.storage.from(BUCKET).remove([reel.media_path, reel.media_path + '.poster.jpg']);
+    if (reel.media_path) await supabase.storage.from(BUCKET).remove([reel.media_path, reel.poster_path].filter(Boolean));
     setReels(old=>old.filter(x=>x.id!==reel.id));
     setMenuReel(null);
     setNotice('Reel deleted.');
