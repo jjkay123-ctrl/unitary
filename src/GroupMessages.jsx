@@ -72,7 +72,7 @@ export default function GroupMessages({ user }) {
         .then(async({data})=>{if(data&&mounted){const {data:call}=await supabase.from('unitary_group_calls').select('*').eq('id',incomingId).eq('status','accepted').maybeSingle();if(call)setIncomingCall(call);}});
     }
     refresh();
-    const timer=window.setInterval(refresh,3000);
+    const timer=window.setInterval(()=>{refresh();loadGroups();},5000);
     const channel=supabase.channel('unitary-group-chat-'+user.id)
       .on('postgres_changes',{event:'*',schema:'public',table:'unitary_group_messages'},payload=>{if(payload.new?.group_id===selectedId||payload.old?.group_id===selectedId)loadMessages(selectedId);loadGroups();})
       .on('postgres_changes',{event:'*',schema:'public',table:'unitary_groups'},()=>loadGroups())
