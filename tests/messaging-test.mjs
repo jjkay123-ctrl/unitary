@@ -1,4 +1,4 @@
-// Verifies two-way direct messaging and live delivery between the dedicated test accounts.
+// Verifies two-way direct messaging, live delivery, and persistence after a reload.
 import { chromium } from 'playwright';
 
 const BASE_URL = 'https://unitary.runs-at.dev/';
@@ -27,18 +27,22 @@ async function signIn(page, account) {
   await page.getByRole('heading', { name: 'Welcome to Unitary' }).waitFor({ timeout: 30000 });
   await page.getByRole('button', { name: 'Messages' }).click();
 }
+async function openConversationAfterReload(page, contact, expectedMessages) {
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.getByRole('heading', { name: 'Welcome to Unitary' }).waitFor({ timeout: 30000 });
+  await page.getByRole('button', { name: 'Messages' }).click();
+  await page.getByRole('button', { name: `Message ${contact}`, exact: true }).click();
+  await page.getByPlaceholder('Write a message…').waitFor({ state: 'visible', timeout: 15000 });
+  for (const message of expectedMessages) {
+    await page.locator('p.whitespace-pre-wrap').filter({ hasText: message }).first().waitFor({ timeout: 20000 });
+  }
+}
 async function clearCallOverlays(page) {
-  // Call state is polled by the app. A stale ringing row can therefore reopen
-  // the full-screen dialog shortly after it is dismissed. Keep clearing until
-  // the UI has remained free of call dialogs across several polling intervals.
   const dialogs = [
     { name: 'Calling', button: 'Cancel call' },
     { name: 'Incoming call', button: 'Decline call' },
     { name: 'Voice call', button: 'End call' },
     { name: 'Video call', button: 'End call' },
-    // An old accepted call can finish and open the feedback dialog while the
-    // messaging test is starting. Skip feedback in the test only; keep the
-    // product's call-rating feature unchanged.
     { name: 'Rate your call', button: 'Skip' },
   ];
   let clearSince = 0;
@@ -50,23 +54,20 @@ async function clearCallOverlays(page) {
         found = true;
         clearSince = 0;
         const button = dialog.getByRole('button', { name: item.button });
-        if (await button.isVisible().catch(() => false)) {
-          await button.click({ timeout: 5000 }).catch(() => {});
-        }
+        if (await button.isVisible().catch(() => false)) await button.click({ timeout: 5000 }).catch(() => {});
         await dialog.waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
       }
     }
-    const anyCallDialog = page.getByRole('dialog', { name: /^(Calling|Incoming call|Voice call|Video call|Rate your call)$/ });
-    if (!found && !(await anyCallDialog.isVisible().catch(() => false))) {
+    const anyDialog = page.getByRole('dialog', { name: /^(Calling|Incoming call|Voice call|Video call|Rate your call)$/ });
+    if (!found && !(await anyDialog.isVisible().catch(() => false))) {
       if (!clearSince) clearSince = Date.now();
       if (Date.now() - clearSince >= 6000) return;
-    } else {
-      clearSince = 0;
-    }
+    } else clearSince = 0;
     await page.waitForTimeout(1000);
   }
-  const remaining = await page.getByRole('dialog', { name: /^(Calling|Incoming call|Voice call|Video call|Rate your call)$/ }).count();
-  if (remaining) throw new Error('A stale call overlay remained open and blocked the messaging test.');
+  if (await page.getByRole('dialog', { name: /^(Calling|Incoming call|Voice call|Video call|Rate your call)$/ }).count()) {
+    throw new Error('A stale call overlay remained open and blocked the messaging test.');
+  }
 }
 
 try {
@@ -91,11 +92,16 @@ try {
   await pageA.locator('p.whitespace-pre-wrap').filter({ hasText: reply }).first().waitFor({ timeout: 20000 });
   console.log('PASS: Account B replies and Account A receives it live.');
 
-  const sentState = await pageA.locator('p.whitespace-pre-wrap').filter({ hasText: first }).first().count();
-  const receivedState = await pageB.locator('p.whitespace-pre-wrap').filter({ hasText: reply }).first().count();
-  if (!sentState || !receivedState) throw new Error('Messages were not retained in both conversation views.');
+  // Verify durable persistence from a fresh page load on both accounts rather
+  // than doing an immediate count against a possibly refreshing React tree.
+  await Promise.all([
+    openConversationAfterReload(pageA, USER_B, [first, reply]),
+    openConversationAfterReload(pageB, USER_A, [first, reply]),
+  ]);
+  console.log('PASS: Both accounts reload the conversation and retain both messages.');
+
   if (errors.length) throw new Error('Browser errors: ' + errors.slice(0, 8).join(' | '));
-  console.log('PASS: Both accounts retain the conversation and no browser errors were recorded.');
+  console.log('PASS: Direct messaging persistence verified with no browser errors.');
 } finally {
   await contextA.close();
   await contextB.close();
