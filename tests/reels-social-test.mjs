@@ -72,6 +72,7 @@ try {
   await reel.getByRole('button', { name: 'Comments' }).click();
   await page.getByText(commentText, { exact: true }).waitFor({ timeout: 15000 });
   console.log('PASS: comment publishes and remains visible after reload.');
+  await page.getByRole('button', { name: 'Close comments' }).click();
 
   await reel.getByRole('button', { name: 'Save Reel' }).click();
   await page.getByRole('button', { name: 'For you', exact: true }).click();
