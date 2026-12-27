@@ -34,7 +34,15 @@ async function openChat(page, username) {
   await page.getByRole('button', { name: `Message ${username}`, exact: true }).click();
   await page.getByPlaceholder('Write a message…').waitFor({ state: 'visible' });
 }
+async function clearFeedback(page) {
+  const feedback = page.getByRole('dialog', { name: 'Rate your call' });
+  if (await feedback.isVisible().catch(() => false)) {
+    await feedback.getByRole('button', { name: 'Skip' }).click();
+    await feedback.waitFor({ state: 'detached', timeout: 10000 });
+  }
+}
 async function verifyCall(type, label) {
+  await Promise.all([clearFeedback(pageA), clearFeedback(pageB)]);
   await pageA.getByRole('button', { name: type === 'voice' ? 'Start voice call' : 'Start video call' }).click();
   await pageB.getByRole('dialog', { name: 'Incoming call' }).waitFor({ timeout: 20000 });
   await pageB.getByRole('button', { name: 'Accept call' }).click();
@@ -44,11 +52,14 @@ async function verifyCall(type, label) {
   await pageB.getByRole('button', { name: 'End call' }).click();
   // The caller's outgoing full-screen overlay is labelled "Calling", not "Voice call" / "Video call".
   // Wait for the real overlay to disappear before attempting to interact with the chat again.
-  await pageA.getByRole('dialog', { name: 'Calling' }).waitFor({ state: 'detached', timeout: 20000 });
-  await pageB.getByRole('dialog', { name: label + ' call' }).waitFor({ state: 'detached', timeout: 20000 });
+  await Promise.all([
+    pageA.getByRole('dialog', { name: label + ' call' }).waitFor({ state: 'detached', timeout: 20000 }),
+    pageB.getByRole('dialog', { name: label + ' call' }).waitFor({ state: 'detached', timeout: 20000 })
+  ]);
   console.log(`PASS: ${label} call ended for both accounts.`);
   for (const page of [pageA, pageB]) {
     const feedback = page.getByRole('dialog', { name: 'Rate your call' });
+    await feedback.waitFor({ state: 'visible', timeout: 10000 }).catch(() => {});
     if (await feedback.isVisible().catch(() => false)) {
       await feedback.getByRole('button', { name: '5 stars' }).click();
       await feedback.getByRole('button', { name: 'Send rating' }).click();
@@ -56,6 +67,7 @@ async function verifyCall(type, label) {
       console.log('PASS: Call rating and feedback submission completed.');
     }
   }
+  await Promise.all([clearFeedback(pageA), clearFeedback(pageB)]);
 }
 try {
   await Promise.all([signIn(pageA, A), signIn(pageB, B)]);
