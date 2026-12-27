@@ -72,8 +72,8 @@ async function clearCallOverlays(page) {
 try {
   await Promise.all([signIn(pageA, A), signIn(pageB, B)]);
   await Promise.all([clearCallOverlays(pageA), clearCallOverlays(pageB)]);
-  await pageA.getByRole('button', { name: new RegExp(USER_B.replace('@','\\@')) }).click();
-  await pageB.getByRole('button', { name: new RegExp(USER_A.replace('@','\\@')) }).click();
+  await pageA.getByRole('button', { name: `Message ${USER_B}`, exact: true }).click();
+  await pageB.getByRole('button', { name: `Message ${USER_A}`, exact: true }).click();
   await pageA.getByPlaceholder('Write a message…').waitFor({ state: 'visible' });
   await pageB.getByPlaceholder('Write a message…').waitFor({ state: 'visible' });
 
