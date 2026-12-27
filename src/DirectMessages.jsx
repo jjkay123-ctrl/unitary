@@ -58,14 +58,17 @@ function AttachmentView({ item }) {
   const isText = mime.startsWith('text/') || ['txt','csv','json','md','log','xml'].includes(extension);
   const canInlinePreview = isPdf || isText;
 
-  // Create a signed storage URL only when this attachment is near the visible
-  // chat area. Older/off-screen videos no longer delay the conversation.
+  // Sign storage URLs only as attachments approach the visible chat area.
+  // Keep this effect independent of loading state: changing that state must not
+  // cancel the in-flight request and leave the player stuck on "Preparing".
+  const requestedRef = useRef(false);
   useEffect(() => {
-    if (item.external_url || !item.storage_path || url) return undefined;
+    if (item.external_url || !item.storage_path || url || requestedRef.current) return undefined;
     let active = true;
     let observer;
     const loadUrl = async () => {
-      if (!active || urlLoading) return;
+      if (!active || requestedRef.current) return;
+      requestedRef.current = true;
       setUrlLoading(true);
       const { data, error } = await supabase.storage.from(CHAT_BUCKET).createSignedUrl(item.storage_path, 60 * 60);
       if (!active) return;
@@ -86,7 +89,7 @@ function AttachmentView({ item }) {
       loadUrl();
     }
     return () => { active = false; observer?.disconnect(); };
-  }, [item.id, item.external_url, item.storage_path, url, urlLoading]);
+  }, [item.id, item.external_url, item.storage_path]);
 
   const hasUrl = Boolean(url);
   return <div ref={previewRef} className="mt-2 min-w-0 overflow-hidden rounded-xl border border-white/15 bg-black/20 p-2">
