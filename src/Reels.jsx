@@ -48,6 +48,7 @@ export default function Reels({ user }) {
   const [menuReel, setMenuReel] = useState(null);
   const [savedOnly, setSavedOnly] = useState(false);
   const [savedIds, setSavedIds] = useState([]);
+  const [pendingLikeIds, setPendingLikeIds] = useState([]);
   const videoRefs = useRef(new Map());
   const retryTimers = useRef(new Map());
   const retryCounts = useRef(new Map());
@@ -252,12 +253,24 @@ export default function Reels({ user }) {
   };
 
   const toggleLike = async reel => {
+    if (pendingLikeIds.includes(reel.id)) return;
     const already = reel.likes.some(x=>x.user_id===user.id);
+    setPendingLikeIds(old=>[...old,reel.id]);
     updateReel(reel.id,r=>({...r,likes:already?r.likes.filter(x=>x.user_id!==user.id):[...r.likes,{reel_id:r.id,user_id:user.id}]}));
-    const result = already
-      ? await supabase.from('unitary_reel_likes').delete().eq('reel_id',reel.id).eq('user_id',user.id)
-      : await supabase.from('unitary_reel_likes').insert({reel_id:reel.id,user_id:user.id});
-    if (result.error) { updateReel(reel.id,r=>({...r,likes:reel.likes})); setError(result.error.message); }
+    try {
+      const result = already
+        ? await supabase.from('unitary_reel_likes').delete().eq('reel_id',reel.id).eq('user_id',user.id)
+        : await supabase.from('unitary_reel_likes').insert({reel_id:reel.id,user_id:user.id});
+      if (result.error) {
+        updateReel(reel.id,r=>({...r,likes:reel.likes}));
+        setError(result.error.message);
+      }
+    } catch (e) {
+      updateReel(reel.id,r=>({...r,likes:reel.likes}));
+      setError(e?.message || 'Could not update this Reel like.');
+    } finally {
+      setPendingLikeIds(old=>old.filter(id=>id!==reel.id));
+    }
   };
 
   const toggleSave = reel => {
@@ -460,7 +473,7 @@ export default function Reels({ user }) {
             <p className="mt-2 text-[10px] text-white/55">{muted?'Tap the video for sound':'Sound on · Tap video to mute'}</p>
           </div>
           <div className="absolute bottom-24 right-3 z-10 flex flex-col items-center gap-5">
-            <button onClick={()=>toggleLike(reel)} aria-label="Like Reel" className={'flex flex-col items-center gap-1 '+(reel.likes.some(x=>x.user_id===user.id)?'text-pink-400':'text-white')}><Heart size={28} fill={reel.likes.some(x=>x.user_id===user.id)?'currentColor':'none'}/><span className="text-[11px]">{reel.likes.length}</span></button>
+            <button onClick={()=>toggleLike(reel)} disabled={pendingLikeIds.includes(reel.id)} aria-pressed={reel.likes.some(x=>x.user_id===user.id)} aria-label="Like Reel" className={'flex flex-col items-center gap-1 '+(reel.likes.some(x=>x.user_id===user.id)?'text-pink-400':'text-white')}><Heart size={28} fill={reel.likes.some(x=>x.user_id===user.id)?'currentColor':'none'}/><span className="text-[11px]">{reel.likes.length}</span></button>
             <button onClick={()=>{setCommentsReel(reel);setCommentDraft('');}} aria-label="Comments" className="flex flex-col items-center gap-1"><MessageCircle size={27}/><span className="text-[11px]">{reel.comments.length}</span></button>
             <button onClick={()=>toggleSave(reel)} aria-label="Save Reel" className={'flex flex-col items-center gap-1 '+(reel.saved?'text-violet-300':'text-white')}><Bookmark size={26} fill={reel.saved?'currentColor':'none'}/><span className="text-[11px]">Save</span></button>
             <button onClick={()=>shareReel(reel)} aria-label="Share Reel"><Share2 size={25}/></button>
