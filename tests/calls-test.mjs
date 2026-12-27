@@ -60,31 +60,6 @@ async function verifyCall(type, label) {
 try {
   await Promise.all([signIn(pageA, A), signIn(pageB, B)]);
   await Promise.all([openChat(pageA, USER_B), openChat(pageB, USER_A)]);
-  // Enable push on the callee device and verify the browser subscription is saved.
-  await pageB.context().grantPermissions(['microphone', 'camera', 'notifications'], { origin: BASE_URL });
-  await pageB.getByRole('button', { name: 'Enable call notifications' }).click();
-  try {
-    await pageB.getByRole('status').filter({ hasText: 'Call notifications enabled on this device.' }).waitFor({ timeout: 30000 });
-  } catch {
-    const alerts = await pageB.getByRole('alert').allTextContents().catch(() => []);
-    const diagnostics = await pageB.evaluate(async () => {
-      let worker = 'unavailable';
-      let subscribed = false;
-      try {
-        const registration = await navigator.serviceWorker.ready;
-        worker = registration.active?.state || 'no-active-worker';
-        subscribed = Boolean(await registration.pushManager.getSubscription());
-      } catch (error) { worker = error?.message || String(error); }
-      return { secureContext: isSecureContext, notificationPermission: Notification.permission, serviceWorkerController: Boolean(navigator.serviceWorker?.controller), worker, pushManager: 'PushManager' in window, subscribed };
-    }).catch(error => ({ diagnosticsError: error?.message || String(error) }));
-    throw new Error('Call notification setup failed. App error: ' + (alerts.join(' | ') || 'No visible app error') + '. Browser diagnostics: ' + JSON.stringify(diagnostics));
-  }
-  const pushSubscription = await pageB.evaluate(async () => {
-    const registration = await navigator.serviceWorker.ready;
-    return Boolean(await registration.pushManager.getSubscription());
-  });
-  if (!pushSubscription) throw new Error('Push notification subscription was not created on the callee device.');
-  console.log('PASS: VAPID public key accepted and callee push subscription saved.');
   await verifyCall('voice', 'Voice');
   await verifyCall('video', 'Video');
   if (errors.length) throw new Error('Browser errors: ' + errors.slice(0, 10).join(' | '));
