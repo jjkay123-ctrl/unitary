@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Home, Clapperboard, Search, MessageCircle, UserRound, Plus,
   Sparkles, Compass, Settings, LogOut, Bell, Image as ImageIcon,
-  Users, Bookmark, Menu
+  Users, Bookmark, Menu, Camera, LoaderCircle
 } from 'lucide-react';
 import { supabase, supabaseConfigured } from './supabaseClient.js';
 import HomeFeed from './HomeFeed.jsx';
@@ -37,6 +37,9 @@ export default function App() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [profileAvatar, setProfileAvatar] = useState('');
+  const [avatarBusy, setAvatarBusy] = useState(false);
+  const avatarInput = useRef(null);
 
   useEffect(() => {
     if (!supabase) return undefined;
@@ -63,6 +66,34 @@ export default function App() {
       listener.subscription.unsubscribe();
     };
   }, []);
+
+  useEffect(() => {
+    if (!user?.id || !supabase) return;
+    let active = true;
+    supabase.from('profiles').select('avatar_url').eq('id', user.id).maybeSingle()
+      .then(({ data }) => { if (active) setProfileAvatar(data?.avatar_url || user.user_metadata?.avatar_url || ''); });
+    return () => { active = false; };
+  }, [user?.id]);
+
+  const uploadProfilePicture = async (file) => {
+    if (!file || !user?.id || !supabase || avatarBusy) return;
+    if (!['image/jpeg','image/png','image/webp','image/gif'].includes(file.type)) { setError('Choose a JPG, PNG, WebP or GIF image.'); return; }
+    if (file.size > 5 * 1024 * 1024) { setError('Your profile picture must be 5 MB or smaller.'); return; }
+    setAvatarBusy(true); setError(''); setMessage('');
+    try {
+      const extension = ({'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif'})[file.type];
+      const path = `${user.id}/${Date.now()}-${crypto.randomUUID()}.${extension}`;
+      const { error: uploadError } = await supabase.storage.from('unitary-avatars').upload(path, file, { contentType: file.type, cacheControl: '3600', upsert: false });
+      if (uploadError) throw uploadError;
+      const { data: publicData } = supabase.storage.from('unitary-avatars').getPublicUrl(path);
+      const avatarUrl = publicData.publicUrl;
+      const { error: profileError } = await supabase.from('profiles').upsert({ id: user.id, avatar_path: path, avatar_url: avatarUrl, updated_at: new Date().toISOString() }, { onConflict: 'id' });
+      if (profileError) { await supabase.storage.from('unitary-avatars').remove([path]); throw profileError; }
+      setProfileAvatar(avatarUrl); setMessage('Profile picture updated.');
+    } catch (uploadError) { setError(uploadError?.message || 'Could not upload your profile picture.'); }
+    setAvatarBusy(false);
+    if (avatarInput.current) avatarInput.current.value = '';
+  };
 
   const handleSignIn = async (event) => {
     event.preventDefault();
@@ -207,7 +238,7 @@ export default function App() {
             <div className="hidden text-sm font-semibold text-purple-100/70 lg:block">{activeItem?.label || 'Unitary'}</div>
             <div className="flex items-center gap-2">
               <span className="hidden max-w-[180px] truncate text-xs text-purple-100/60 sm:block">{user.email}</span>
-              <button onClick={() => setActiveTab('profile')} aria-label="Open profile" className="flex h-10 w-10 items-center justify-center rounded-full border border-purple-200/20 bg-purple-500/20 font-semibold text-white">{displayName.slice(0, 1).toUpperCase()}</button>
+              <button onClick={() => setActiveTab('profile')} aria-label="Open profile" className="h-10 w-10 overflow-hidden rounded-full border border-purple-200/20 bg-purple-500/20 font-semibold text-white">{profileAvatar ? <img src={profileAvatar} alt="" className="h-full w-full object-cover"/> : displayName.slice(0, 1).toUpperCase()}</button>
               <button onClick={handleSignOut} disabled={busy} aria-label="Log out" title="Log out" className="flex h-10 w-10 items-center justify-center rounded-full text-purple-100/70 hover:bg-white/10 lg:hidden"><LogOut size={19}/></button>
             </div>
           </header>
@@ -223,15 +254,15 @@ export default function App() {
               <div className="space-y-5">
                 <div className="rounded-3xl border border-white/10 bg-[#10091f]/75 p-6 backdrop-blur-xl">
                   <div className="flex items-center gap-4">
-                    <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-full border-2 border-purple-300/50 bg-purple-500/20 text-3xl font-bold">{displayName.slice(0, 1).toUpperCase()}</div>
+                    <div className="relative h-20 w-20 shrink-0"><div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-full border-2 border-purple-300/50 bg-purple-500/20 text-3xl font-bold">{profileAvatar ? <img src={profileAvatar} alt="Profile" className="h-full w-full object-cover"/> : displayName.slice(0, 1).toUpperCase()}</div><input ref={avatarInput} type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="hidden" onChange={event => uploadProfilePicture(event.target.files?.[0])}/><button type="button" aria-label="Upload profile picture" title="Upload profile picture" disabled={avatarBusy} onClick={() => avatarInput.current?.click()} className="absolute -bottom-1 -right-1 flex h-8 w-8 items-center justify-center rounded-full border-2 border-[#10091f] bg-violet-600 text-white disabled:opacity-50">{avatarBusy ? <LoaderCircle size={15} className="animate-spin"/> : <Camera size={15}/>}</button></div>
                     <div className="min-w-0">
                       <h1 className="truncate text-xl font-bold">{displayName}</h1>
                       <p className="mt-1 break-all text-sm text-purple-100/60">{user.email}</p>
-                      <p className="mt-2 text-xs text-purple-200/60">Unitary member</p>
+                      <p className="mt-2 text-xs text-purple-200/60">Unitary member · Tap the camera to change your photo</p>
                     </div>
                   </div>
                 </div>
-                <EmptyPanel icon={Users} title="Your profile" description="Your posts, followers, following list, profile photo, and profile editing tools will be added in the profile setup step." />
+                {message && <p role="status" className="rounded-xl border border-emerald-300/20 bg-emerald-400/10 px-4 py-3 text-sm text-emerald-100">{message}</p>}
                 <button onClick={handleSignOut} disabled={busy} className="flex w-full items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm font-semibold text-purple-100 hover:bg-white/10 disabled:opacity-50"><LogOut size={18}/> {busy ? 'Signing out…' : 'Log out'}</button>
               </div>
             )}
