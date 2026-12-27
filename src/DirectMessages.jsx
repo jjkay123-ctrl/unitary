@@ -168,7 +168,14 @@ export default function DirectMessages({ user }) {
       }
     }
     setProfiles(peopleResult.data || []);
-    setMessages(rows.map(row => ({ ...row, attachments: attachmentMap.get(row.id) || [] })));
+    setMessages(await Promise.all(rows.map(async row => {
+      let statusReply = row.status_reply;
+      if (statusReply?.thumbnail_path) {
+        const { data: signed } = await supabase.storage.from('status').createSignedUrl(statusReply.thumbnail_path, 3600);
+        statusReply = { ...statusReply, thumbnail_url: signed?.signedUrl || null };
+      }
+      return { ...row, status_reply: statusReply, attachments: attachmentMap.get(row.id) || [] };
+    })));
     setLoading(false);
   }, [user?.id]);
 
