@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-22.04
     timeout-minutes: 45
     steps:
       - name: Check out Unitary
@@ -153,6 +153,14 @@ jobs:
             --signingKeyAlias=unitarydebug
           test -s app-release-signed.apk
 
+      - name: Upload installable APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: unitary-android-apk
+          path: android/app-release-signed.apk
+          retention-days: 30
+          if-no-files-found: error
+
       - name: Launch APK in Android emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -174,14 +182,6 @@ jobs:
               exit 1
             fi
             echo "Unitary APK launched and remained running for 20 seconds in Android 10 emulator."
-
-      - name: Upload installable APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: unitary-android-apk
-          path: android/app-release-signed.apk
-          retention-days: 30
-          if-no-files-found: error
 
       - name: Publish Digital Asset Links for full-screen app mode
         env:
