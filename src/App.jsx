@@ -253,7 +253,7 @@ export default function App() {
           <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-7 sm:py-8">
             {error && <p role="alert" className="mb-4 rounded-xl border border-rose-300/20 bg-rose-400/10 px-4 py-3 text-sm text-rose-100">{error}</p>}
 
-            {(activeTab === 'home' || activeTab === 'messages') && <Suspense fallback={<ComponentLoading />}><HomeFeed user={user} view={activeTab} /></Suspense>}
+            {(activeTab === 'home' || activeTab === 'messages') && <Suspense fallback={<ComponentLoading />}><HomeFeed user={user} view={activeTab} onOpenMemos={() => setActiveTab("memos")} /></Suspense>}
 
             {activeTab === 'reels' && <Suspense fallback={<ComponentLoading />}><Reels user={user} /></Suspense>}
             <Suspense fallback={null}><Memos user={user} active={activeTab === 'memos'} /></Suspense>
