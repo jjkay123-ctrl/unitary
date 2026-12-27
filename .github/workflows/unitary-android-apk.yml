@@ -99,52 +99,49 @@ jobs:
           retention-days: 90
           if-no-files-found: error
 
-      - name: Generate the Android Trusted Web Activity project
+      - name: Create non-interactive Bubblewrap manifest
         run: |
           set -euo pipefail
-          cat > /tmp/unitary-bubblewrap-init.exp <<'EXPECT'
-          #!/usr/bin/expect -f
-          log_user 1
-          set timeout 120
-          spawn bubblewrap init --manifest=https://unitary.runs-at.dev/manifest.webmanifest --directory=android
-          expect -re {(?i)(domain|host)}
-          send "\r"
-          expect -re {(?i)(start.?url|start.?path)}
-          send "\r"
-          expect -re {(?i)application name}
-          send "\r"
-          expect -re {(?i)(short name|launcher name)}
-          send "\r"
-          expect -re {(?i)(application id|package id)}
-          send "com.unitary.app\r"
-          expect -re {(?i)(version code|version number)}
-          send "\r"
-          expect -re {(?i)display mode}
-          send "\r"
-          expect -re {(?i)orientation}
-          send "\r"
-          expect -re {(?i)theme color}
-          send "\r"
-          expect -re {(?i)background color}
-          send "\r"
-          expect -re {(?i)icon url}
-          send "\r"
-          expect -re {(?i)maskable icon url}
-          send "\r"
-          expect -re {(?i)monochrome icon url}
-          send "\r"
-          expect -re {(?i)play billing}
-          send "n\r"
-          expect -re {(?i)(location delegation|geolocation)}
-          send "n\r"
-          expect -re {(?i)(key.?store path|key.?store location)}
-          send "android/unitary-debug.keystore\r"
-          expect -re {(?i)(key name|key alias)}
-          send "unitarydebug\r"
-          expect eof
-          EXPECT
-          chmod +x /tmp/unitary-bubblewrap-init.exp
-          /tmp/unitary-bubblewrap-init.exp
+          mkdir -p android
+          cat > android/twa-manifest.json <<'JSON'
+          {
+            "packageId": "com.unitary.app",
+            "host": "unitary.runs-at.dev",
+            "name": "Unitary",
+            "launcherName": "Unitary",
+            "display": "standalone",
+            "orientation": "portrait",
+            "themeColor": "#090511",
+            "themeColorDark": "#090511",
+            "backgroundColor": "#090511",
+            "navigationColor": "#090511",
+            "navigationColorDark": "#090511",
+            "navigationDividerColor": "#090511",
+            "navigationDividerColorDark": "#090511",
+            "startUrl": "/",
+            "iconUrl": "https://unitary.runs-at.dev/unitary-app-icon.svg",
+            "maskableIconUrl": "https://unitary.runs-at.dev/unitary-app-icon.svg",
+            "webManifestUrl": "https://unitary.runs-at.dev/manifest.webmanifest",
+            "appVersion": "1.0.0",
+            "appVersionCode": 1,
+            "minSdkVersion": 24,
+            "splashScreenFadeOutDuration": 300,
+            "enableNotifications": true,
+            "enableSiteSettingsShortcut": false,
+            "signingKey": {
+              "path": "unitary-debug.keystore",
+              "alias": "unitarydebug"
+            },
+            "shortcuts": []
+          }
+          JSON
+          node -e "const m=require('./android/twa-manifest.json'); for (const k of ['packageId','host','name','backgroundColor','iconUrl','navigationColor','startUrl','themeColor','splashScreenFadeOutDuration','signingKey']) if (!m[k]) throw new Error('Missing required TWA field: '+k);"
+      - name: Generate Android project from manifest
+        run: |
+          set -euo pipefail
+          bubblewrap update --skipVersionUpgrade --manifest=android
+          test -s android/twa-manifest.json
+          test -s android/gradlew
       - name: Build signed APK
         working-directory: android
         env:
