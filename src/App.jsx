@@ -10,7 +10,7 @@ import Reels from './Reels.jsx';
 
 const navigation = [
   { id: 'home', label: 'Home', icon: Home },
-  { id: 'reels', label: 'Reels', icon: Clapperboard },
+  { id: 'reels', label: 'Clips', icon: Clapperboard },
   { id: 'search', label: 'Search', icon: Search },
   { id: 'messages', label: 'Messages', icon: MessageCircle },
   { id: 'profile', label: 'Profile', icon: UserRound },
