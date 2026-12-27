@@ -66,18 +66,6 @@ jobs:
           ln -sfn "$cmdline_tools_dir" "$ANDROID_HOME/tools"
           test -d "$ANDROID_HOME/build-tools/35.0.0"
           bubblewrap updateConfig --jdkPath="$JAVA_HOME" --androidSdkPath="$ANDROID_HOME"
-          # Bubblewrap doctor is interactive; explicitly decline its optional JDK download.
-          expect <<'EXPECT'
-          set timeout 300
-          spawn bubblewrap doctor
-          expect {
-            -re {Do you want Bubblewrap to install the JDK.*\(Y/n\)} {
-              send "n\\r"
-              exp_continue
-            }
-            eof
-          }
-          EXPECT
 
       - name: Restore or create the development signing key
         env:
