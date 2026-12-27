@@ -47,11 +47,21 @@ function classifyAttachment(mime) {
   return 'file';
 }
 function AttachmentView({ item }) {
-  if (item.media_type === 'gif') return <div className="mt-2 overflow-hidden rounded-xl"><iframe src={item.url} title={item.file_name || 'Shared GIF'} loading="lazy" allowFullScreen className="h-64 w-full rounded-xl border-0"/></div>;
-  if (item.media_type === 'image') return <div className="mt-2 overflow-hidden rounded-xl"><img src={item.url} alt={item.file_name || 'Shared image'} loading="lazy" className="max-h-72 max-w-full object-contain"/></div>;
-  if (item.media_type === 'video') return <video controls playsInline preload="metadata" src={item.url} className="mt-2 max-h-72 w-full rounded-xl"/>;
-  if (item.media_type === 'audio') return <audio controls preload="metadata" src={item.url} className="mt-2 w-full"/>;
-  return <a href={item.url} target="_blank" rel="noreferrer" className="mt-2 flex items-center gap-2 rounded-xl border border-white/15 bg-black/15 p-3 text-xs underline"><FileText size={18}/><span className="min-w-0 break-all">{item.file_name || 'Open attachment'}</span></a>;
+  const name = item.file_name || (item.media_type === 'audio' ? 'Audio attachment' : item.media_type === 'image' ? 'Image attachment' : item.media_type === 'video' ? 'Video attachment' : 'Shared file');
+  const hasUrl = Boolean(item.url);
+  return <div className="mt-2 min-w-0 overflow-hidden rounded-xl border border-white/15 bg-black/20 p-2">
+    <div className="mb-2 flex min-w-0 items-center gap-2 text-xs">
+      {item.media_type === 'image' ? <ImageIcon size={16}/> : item.media_type === 'video' ? <Film size={16}/> : item.media_type === 'audio' ? <Music size={16}/> : <FileText size={16}/>}
+      <span className="min-w-0 flex-1 break-all font-medium">{name}</span>
+      {hasUrl && <a href={item.url} target="_blank" rel="noreferrer" download={item.file_name || undefined} className="shrink-0 underline">Open</a>}
+    </div>
+    {!hasUrl ? <p className="text-xs text-rose-200/80">This attachment could not be loaded. Refresh the conversation and try again.</p> :
+      item.media_type === 'gif' ? <iframe src={item.url} title={name} loading="lazy" allowFullScreen className="h-64 w-full rounded-xl border-0"/> :
+      item.media_type === 'image' ? <a href={item.url} target="_blank" rel="noreferrer"><img src={item.url} alt={name} loading="lazy" className="max-h-72 max-w-full object-contain"/></a> :
+      item.media_type === 'video' ? <video controls playsInline preload="metadata" src={item.url} className="max-h-72 w-full rounded-xl"/> :
+      item.media_type === 'audio' ? <audio controls preload="metadata" src={item.url} className="w-full"/> :
+      <a href={item.url} target="_blank" rel="noreferrer" className="flex items-center gap-2 rounded-lg bg-white/5 p-2 text-xs underline">Open or download {name}</a>}
+  </div>;
 }
 
 export default function DirectMessages({ user }) {
