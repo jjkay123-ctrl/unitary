@@ -75,6 +75,8 @@ export default function GroupMessages({ user }) {
     const timer=window.setInterval(refresh,3000);
     const channel=supabase.channel('unitary-group-chat-'+user.id)
       .on('postgres_changes',{event:'*',schema:'public',table:'unitary_group_messages'},payload=>{if(payload.new?.group_id===selectedId||payload.old?.group_id===selectedId)loadMessages(selectedId);loadGroups();})
+      .on('postgres_changes',{event:'*',schema:'public',table:'unitary_groups'},()=>loadGroups())
+      .on('postgres_changes',{event:'*',schema:'public',table:'unitary_group_members'},()=>loadGroups())
       .on('postgres_changes',{event:'*',schema:'public',table:'unitary_group_calls'},refresh)
       .on('postgres_changes',{event:'*',schema:'public',table:'unitary_group_call_participants'},refresh)
       .subscribe();
