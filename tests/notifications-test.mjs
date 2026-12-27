@@ -3,7 +3,7 @@ import { chromium } from 'playwright';
 const BASE_URL='https://unitary.runs-at.dev/';
 const A={email:process.env.UNITARY_AUTOTEST_A_EMAIL,password:process.env.UNITARY_AUTOTEST_A_PASSWORD};
 const B={email:process.env.UNITARY_AUTOTEST_B_EMAIL,password:process.env.UNITARY_AUTOTEST_B_PASSWORD};
-const USER_B='@unitary_e487c6e0';
+const USER_A='@unitary_7351a1d5';
 if(!A.email||!A.password||!B.email||!B.password)throw new Error('Missing dedicated test account credentials.');
 const browser=await chromium.launch({headless:true,args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']});
 const context=await browser.newContext({permissions:['microphone','camera','notifications']});
@@ -15,8 +15,8 @@ try{
   await page.getByRole('button',{name:'Sign in'}).click();
   await page.getByRole('heading',{name:'Welcome to Unitary'}).waitFor({timeout:30000});
   await page.getByRole('button',{name:'Messages'}).click();
-  await page.getByRole('button',{name:'Message '+USER_B,exact:true}).waitFor({state:'visible',timeout:15000}).catch(async()=>{
-    await page.getByRole('button',{name:new RegExp(USER_B.replace('@','\\@'))}).first().waitFor({state:'visible',timeout:10000});
+  await page.getByRole('button',{name:'Message '+USER_A,exact:true}).waitFor({state:'visible',timeout:15000}).catch(async()=>{
+    await page.getByRole('button',{name:new RegExp(USER_A.replace('@','\\@'))}).first().waitFor({state:'visible',timeout:10000});
   });
   const contact=page.getByRole('button',{name:'Message '+USER_B,exact:true});
   if(await contact.count())await contact.click();
