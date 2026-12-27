@@ -39,7 +39,7 @@ try {
   await page.getByRole('heading', { name: 'Welcome to Unitary' }).waitFor({ timeout: 30000 });
   console.log('PASS: dedicated test account signed in.');
 
-  await page.getByRole('button', { name: 'Reels', exact: true }).click();
+  await page.getByRole('button', { name: 'Clips', exact: true }).click();
   const video = page.locator(`video[data-reel-id="${REEL_ID}"]`);
   await video.waitFor({ state: 'attached', timeout: 30000 });
   await video.scrollIntoViewIfNeeded();
