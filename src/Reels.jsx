@@ -148,7 +148,7 @@ const ClipVideo = memo(function ClipVideo({
     data-reel-id={reelId}
     playsInline
     loop
-    muted={muted || active}
+    muted={active ? muted : true}
     autoPlay={active}
     preload={active ? 'auto' : 'none'}
     poster={poster || FALLBACK_POSTER}
@@ -203,7 +203,7 @@ export default function Reels({ user }) {
   const [replyParent, setReplyParent] = useState(null);
   const [replyDraft, setReplyDraft] = useState('');
   const [following, setFollowing] = useState([]);
-  const [muted, setMuted] = useState(false);
+  const [muted, setMuted] = useState(true);
   const [activeId, setActiveId] = useState(null);
   const [bufferingId, setBufferingId] = useState(null);
   const [menuReel, setMenuReel] = useState(null);
@@ -312,7 +312,7 @@ export default function Reels({ user }) {
       if (!video) continue;
       if (id===activeId) {
         video.preload = 'auto';
-        video.muted = true;
+        video.muted = muted;
         const desiredUrl = video.dataset.sourceUrl || '';
         if (desiredUrl && !video.getAttribute('src')) {
           video.setAttribute('src', desiredUrl);
@@ -325,7 +325,7 @@ export default function Reels({ user }) {
         video.preload = 'none';
       }
     }
-  },[activeId]);
+  },[activeId,muted]);
 
   useEffect(()=>{
     if (!activeId) return;
@@ -533,7 +533,7 @@ export default function Reels({ user }) {
     if (!window.confirm('Delete this Reel?')) return;
     const {error:deleteError} = await supabase.from('unitary_reel_containers').delete().eq('id',reel.id).eq('user_id',user.id);
     if (deleteError) { setError(deleteError.message); return; }
-    if (reel.media_path) await supabase.storage.from(BUCKET).remove([reel.media_path]);
+    if (reel.media_path) await supabase.storage.from(BUCKET).remove([reel.media_path, reel.media_path + '.poster.jpg']);
     setReels(old=>old.filter(x=>x.id!==reel.id));
     setMenuReel(null);
     setNotice('Reel deleted.');
