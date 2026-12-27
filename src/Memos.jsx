@@ -209,6 +209,7 @@ export default function Memos({ user, active = true }) {
       setError('Camera access is unavailable. You can choose a photo or video from your gallery instead.');
     }
   };
+  useEffect(()=>{if(!active&&cameraOn)stopCamera();},[active,cameraOn,stopCamera]);
   useEffect(()=>()=>{ stopCamera(); clearTimeout(holdTimerRef.current); clearTimeout(timerRef.current); cancelAnimationFrame(progressFrameRef.current); },[stopCamera]);
 
   const chooseFile = async f => {
