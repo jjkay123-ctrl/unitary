@@ -30,7 +30,7 @@ function EmptyPanel({ icon: Icon, title, description }) {
 export default function App() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(supabaseConfigured);
-  const [activeTab, setActiveTab] = useState(() => new URLSearchParams(window.location.search).has('incomingCall') ? 'messages' : 'home');
+  const [activeTab, setActiveTab] = useState(() => (new URLSearchParams(window.location.search).has('incomingCall') || new URLSearchParams(window.location.search).has('incomingGroupCall')) ? 'messages' : 'home');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
