@@ -6,6 +6,103 @@ const BUCKET = 'post-media';
 const MAX_BYTES = 25 * 1024 * 1024;
 const MAX_SECONDS = 90;
 
+const REEL_FILTERS = [
+  { id: 'original', name: 'Original', css: 'none' },
+  { id: 'clarendon', name: 'Clarendon', css: 'contrast(1.18) saturate(1.28) brightness(1.04)' },
+  { id: 'gingham', name: 'Gingham', css: 'brightness(1.08) hue-rotate(-8deg) saturate(.82)' },
+  { id: 'moon', name: 'Moon', css: 'grayscale(1) contrast(1.12) brightness(1.08)' },
+  { id: 'lark', name: 'Lark', css: 'saturate(.78) brightness(1.12) contrast(.96)' },
+  { id: 'reyes', name: 'Reyes', css: 'sepia(.22) contrast(.88) brightness(1.12) saturate(.78)' },
+  { id: 'juno', name: 'Juno', css: 'saturate(1.35) contrast(1.08) hue-rotate(-8deg)' },
+  { id: 'slumber', name: 'Slumber', css: 'saturate(.66) brightness(1.08) sepia(.18)' },
+  { id: 'aden', name: 'Aden', css: 'sepia(.18) saturate(.85) hue-rotate(-12deg) brightness(1.08)' },
+  { id: 'perpetua', name: 'Perpetua', css: 'saturate(1.12) contrast(1.05) hue-rotate(8deg)' },
+];
+
+function filterAtIntensity(filter, intensity) {
+  if (!filter || filter.id === 'original' || intensity <= 0) return 'none';
+  const amount = Math.max(0, Math.min(100, intensity)) / 100;
+  const templates = {
+    clarendon: `contrast(${1 + .18 * amount}) saturate(${1 + .28 * amount}) brightness(${1 + .04 * amount})`,
+    gingham: `brightness(${1 + .08 * amount}) hue-rotate(${-8 * amount}deg) saturate(${1 - .18 * amount})`,
+    moon: `grayscale(${amount}) contrast(${1 + .12 * amount}) brightness(${1 + .08 * amount})`,
+    lark: `saturate(${1 - .22 * amount}) brightness(${1 + .12 * amount}) contrast(${1 - .04 * amount})`,
+    reyes: `sepia(${.22 * amount}) contrast(${1 - .12 * amount}) brightness(${1 + .12 * amount}) saturate(${1 - .22 * amount})`,
+    juno: `saturate(${1 + .35 * amount}) contrast(${1 + .08 * amount}) hue-rotate(${-8 * amount}deg)`,
+    slumber: `saturate(${1 - .34 * amount}) brightness(${1 + .08 * amount}) sepia(${.18 * amount})`,
+    aden: `sepia(${.18 * amount}) saturate(${1 - .15 * amount}) hue-rotate(${-12 * amount}deg) brightness(${1 + .08 * amount})`,
+    perpetua: `saturate(${1 + .12 * amount}) contrast(${1 + .05 * amount}) hue-rotate(${8 * amount}deg)`,
+  };
+  return templates[filter.id] || 'none';
+}
+
+async function exportFilteredVideo(file, filterCss, onProgress) {
+  if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) {
+    throw new Error('Filtered video export is not supported by this browser. Try the latest Chrome browser.');
+  }
+  const sourceUrl = URL.createObjectURL(file);
+  const video = document.createElement('video');
+  video.muted = false;
+  video.playsInline = true;
+  video.preload = 'auto';
+  video.src = sourceUrl;
+  const waitFor = (target, eventName) => new Promise((resolve, reject) => {
+    const done = () => { cleanup(); resolve(); };
+    const fail = () => { cleanup(); reject(new Error('The video could not be prepared for filtering.')); };
+    const cleanup = () => { target.removeEventListener(eventName, done); target.removeEventListener('error', fail); };
+    target.addEventListener(eventName, done, { once: true });
+    target.addEventListener('error', fail, { once: true });
+  });
+  try {
+    if (!video.videoWidth) await waitFor(video, 'loadedmetadata');
+    const scale = Math.min(1, 1080 / video.videoWidth, 1920 / video.videoHeight);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(2, Math.round(video.videoWidth * scale));
+    canvas.height = Math.max(2, Math.round(video.videoHeight * scale));
+    const context = canvas.getContext('2d', { alpha: false });
+    if (!context) throw new Error('Could not prepare the video editor.');
+    const canvasStream = canvas.captureStream(30);
+    let sourceStream = null;
+    try { sourceStream = video.captureStream?.() || video.mozCaptureStream?.(); } catch {}
+    if (sourceStream) sourceStream.getAudioTracks().forEach(track => canvasStream.addTrack(track));
+    const mimeType = ['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm','video/mp4'].find(type => MediaRecorder.isTypeSupported(type));
+    if (!mimeType) throw new Error('This browser cannot export the edited video format.');
+    const recorder = new MediaRecorder(canvasStream, { mimeType });
+    const chunks = [];
+    recorder.ondataavailable = event => { if (event.data?.size) chunks.push(event.data); };
+    const finished = new Promise((resolve, reject) => {
+      recorder.onstop = () => resolve(new Blob(chunks, { type: recorder.mimeType || mimeType }));
+      recorder.onerror = () => reject(new Error('The edited video could not be exported. Please try again.'));
+    });
+    await video.play();
+    recorder.start(500);
+    let lastProgress = 0;
+    await new Promise((resolve, reject) => {
+      let raf = 0;
+      const draw = () => {
+        if (video.ended) { cancelAnimationFrame(raf); resolve(); return; }
+        context.filter = filterCss;
+        context.drawImage(video, 0, 0, canvas.width, canvas.height);
+        const progress = Math.min(99, Math.floor((video.currentTime / video.duration) * 100));
+        if (progress !== lastProgress) { lastProgress = progress; onProgress?.(progress); }
+        raf = requestAnimationFrame(draw);
+      };
+      video.addEventListener('ended', () => { cancelAnimationFrame(raf); resolve(); }, { once: true });
+      video.addEventListener('error', () => { cancelAnimationFrame(raf); reject(new Error('The video stopped while applying the filter.')); }, { once: true });
+      draw();
+    });
+    if (recorder.state !== 'inactive') recorder.stop();
+    const blob = await finished;
+    if (!blob.size) throw new Error('The edited video export was empty. Please try again.');
+    onProgress?.(100);
+    return blob;
+  } finally {
+    video.pause();
+    video.src = '';
+    URL.revokeObjectURL(sourceUrl);
+  }
+}
+
 const mediaUrl = (path) => supabase.storage.from(BUCKET).createSignedUrl(path, 60 * 60);
 
 function Avatar({ profile }) {
@@ -35,6 +132,10 @@ export default function Reels({ user }) {
   const [composerOpen, setComposerOpen] = useState(false);
   const [caption, setCaption] = useState('');
   const [file, setFile] = useState(null);
+  const [selectedFilter, setSelectedFilter] = useState('original');
+  const [filterIntensity, setFilterIntensity] = useState(100);
+  const [composerStep, setComposerStep] = useState('select');
+  const [exportProgress, setExportProgress] = useState(null);
   const [uploading, setUploading] = useState(false);
   const [commentsReel, setCommentsReel] = useState(null);
   const [commentDraft, setCommentDraft] = useState('');
@@ -232,17 +333,24 @@ export default function Reels({ user }) {
         .select('id').single();
       if (createError) throw createError;
       reelId = created.id;
-      const ext = file.type==='video/quicktime'?'mov':file.type==='video/webm'?'webm':'mp4';
+      let uploadFile = file;
+      if (selectedFilter !== 'original') {
+        setExportProgress(0);
+        const filter = REEL_FILTERS.find(item => item.id === selectedFilter);
+        uploadFile = await exportFilteredVideo(file, filterAtIntensity(filter, filterIntensity), setExportProgress);
+      }
+      const mime = uploadFile.type || file.type;
+      const ext = mime.includes('webm') ? 'webm' : mime.includes('quicktime') ? 'mov' : 'mp4';
       path = user.id+'/reels/'+reelId+'.'+ext;
-      const {error:uploadError} = await supabase.storage.from(BUCKET).upload(path,file,{
-        contentType:file.type,cacheControl:'3600',upsert:false
+      const {error:uploadError} = await supabase.storage.from(BUCKET).upload(path,uploadFile,{
+        contentType:mime,cacheControl:'3600',upsert:false
       });
       if (uploadError) throw uploadError;
       const {error:updateError} = await supabase.from('unitary_reel_containers')
         .update({media_path:path,status:'PUBLISHED',published_at:new Date().toISOString()})
         .eq('id',reelId).eq('user_id',user.id);
       if (updateError) throw updateError;
-      setComposerOpen(false); setCaption(''); setFile(null);
+      setComposerOpen(false); setCaption(''); setFile(null); setSelectedFilter('original'); setFilterIntensity(100); setComposerStep('select'); setExportProgress(null);
       if (uploadInput.current) uploadInput.current.value='';
       setNotice('Your Reel is published.');
       await loadReels();
@@ -250,6 +358,7 @@ export default function Reels({ user }) {
       if (path) await supabase.storage.from(BUCKET).remove([path]);
       if (reelId) await supabase.from('unitary_reel_containers').delete().eq('id',reelId).eq('user_id',user.id);
       setError(e?.message || 'Could not publish this Reel.');
+      setExportProgress(null);
     } finally { setUploading(false); }
   };
 
@@ -423,17 +532,22 @@ export default function Reels({ user }) {
           </div>
         </article>)}
       </div>
-      {composerOpen&&<div className="absolute inset-0 z-40 flex items-end justify-center bg-black/80 p-3 sm:items-center">
-        <div className="w-full max-w-md rounded-3xl border border-white/10 bg-[#120a24] p-5 shadow-2xl">
-          <div className="mb-4 flex items-center justify-between"><h2 className="text-lg font-bold">Create a Reel</h2><button onClick={()=>{setComposerOpen(false);setFile(null);setCaption('');}} aria-label="Close"><X/></button></div>
-          <p className="mb-3 text-xs text-white/60">Upload a vertical short video. MP4, WebM or MOV · up to 25 MB · maximum 90 seconds.</p>
-          <input ref={uploadInput} type="file" accept="video/mp4,video/webm,video/quicktime" className="block w-full text-sm file:mr-3 file:rounded-xl file:border-0 file:bg-violet-600 file:px-4 file:py-2 file:text-white" onChange={e=>setFile(e.target.files?.[0]||null)}/>
-          {file&&<p className="mt-2 text-xs text-emerald-200">{file.name} · {(file.size/1024/1024).toFixed(1)} MB</p>}
-          <textarea value={caption} onChange={e=>setCaption(e.target.value)} maxLength={1500} rows={3} placeholder="Write a caption…" className="mt-3 w-full rounded-xl border border-white/10 bg-black/30 p-3 text-sm outline-none placeholder:text-white/35"/>
-          <button onClick={publishReel} disabled={!file||uploading} className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-violet-600 px-4 py-3 text-sm font-bold disabled:opacity-50">{uploading?<><LoaderCircle className="animate-spin" size={17}/> Uploading Reel…</>:'Publish Reel'}</button>
+      {composerOpen&&<div className="absolute inset-0 z-40 flex items-end justify-center bg-black/85 p-3 sm:items-center">
+        <div className="max-h-[92%] w-full max-w-md overflow-y-auto rounded-3xl border border-white/10 bg-[#120a24] p-5 shadow-2xl">
+          <div className="mb-4 flex items-center justify-between"><div><h2 className="text-lg font-bold">Create a Reel</h2><p className="text-[11px] text-white/50">Edit your video before sharing</p></div><button onClick={()=>{if(uploading)return;setComposerOpen(false);setFile(null);setCaption('');setSelectedFilter('original');setComposerStep('select');}} aria-label="Close"><X/></button></div>
+          {!file&&<><p className="mb-3 text-xs text-white/60">Choose a vertical video. MP4, WebM or MOV · up to 25 MB · maximum 90 seconds.</p><input ref={uploadInput} type="file" accept="video/mp4,video/webm,video/quicktime" className="block w-full text-sm file:mr-3 file:rounded-xl file:border-0 file:bg-violet-600 file:px-4 file:py-2 file:text-white" onChange={e=>{setFile(e.target.files?.[0]||null);setComposerStep('edit');}}/></>}
+          {file&&<><div className="relative mt-2 overflow-hidden rounded-2xl bg-black"><video key={file.name+file.size} src={URL.createObjectURL(file)} controls playsInline className="max-h-[42vh] w-full object-contain" style={{filter:filterAtIntensity(REEL_FILTERS.find(item=>item.id===selectedFilter),filterIntensity)}}/><div className="absolute left-3 top-3 rounded-full bg-black/60 px-2 py-1 text-[10px] font-semibold">PREVIEW</div></div>
+            <div className="mt-4 flex items-center justify-between"><h3 className="text-sm font-bold">Filters</h3><span className="text-[11px] text-white/50">{REEL_FILTERS.find(item=>item.id===selectedFilter)?.name||'Original'}</span></div>
+            <div className="mt-3 flex gap-3 overflow-x-auto pb-2">{REEL_FILTERS.map(filter=><button key={filter.id} type="button" onClick={()=>setSelectedFilter(filter.id)} aria-pressed={selectedFilter===filter.id} className={'min-w-[68px] rounded-xl p-1 text-center '+(selectedFilter===filter.id?'bg-violet-600 ring-2 ring-violet-300':'bg-white/5')}><span className="mx-auto block h-16 w-16 overflow-hidden rounded-lg bg-gradient-to-br from-amber-300/70 via-fuchsia-500/40 to-sky-400/50"><video src={URL.createObjectURL(file)} muted playsInline preload="metadata" className="h-full w-full object-cover" style={{filter:filterAtIntensity(filter,100)}}/></span><span className="mt-1 block text-[10px] font-semibold">{filter.name}</span></button>)}</div>
+            {selectedFilter!=='original'&&<label className="mt-3 block text-xs text-white/70">Filter intensity <span className="float-right font-semibold text-white">{filterIntensity}%</span><input type="range" min="0" max="100" value={filterIntensity} onChange={e=>setFilterIntensity(Number(e.target.value))} className="mt-2 w-full accent-violet-500"/></label>}
+            <p className="mt-2 text-[11px] text-white/45">{file.name} · {(file.size/1024/1024).toFixed(1)} MB</p>
+            <div className="mt-4 flex gap-2"><button type="button" onClick={()=>{setFile(null);setSelectedFilter('original');setComposerStep('select');if(uploadInput.current)uploadInput.current.value='';}} disabled={uploading} className="rounded-xl border border-white/15 px-4 py-3 text-sm">Change video</button><button type="button" onClick={()=>setComposerStep('caption')} className="flex-1 rounded-xl bg-white/10 px-4 py-3 text-sm font-semibold">Next</button></div>
+          </>}
+          {file&&composerStep==='caption'&&<div className="mt-4"><label className="mb-2 block text-sm font-semibold">Caption</label><textarea value={caption} onChange={e=>setCaption(e.target.value)} maxLength={1500} rows={3} placeholder="Write a caption…" className="w-full rounded-xl border border-white/10 bg-black/30 p-3 text-sm outline-none placeholder:text-white/35"/><button type="button" onClick={()=>setComposerStep('edit')} className="mt-2 text-xs text-violet-200">Back to editing</button></div>}
+          {exportProgress!==null&&<div className="mt-3"><div className="mb-1 flex justify-between text-xs text-white/60"><span>Applying filter and preparing video…</span><span>{exportProgress}%</span></div><div className="h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-violet-500" style={{width:exportProgress+'%'}}/></div></div>}
+          <button onClick={publishReel} disabled={!file||uploading||composerStep!=='caption'} className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-violet-600 px-4 py-3 text-sm font-bold disabled:opacity-50">{uploading?<><LoaderCircle className="animate-spin" size={17}/>{exportProgress!==null?'Processing video…':'Uploading Reel…'}</>:'Share Reel'}</button>
         </div>
-      </div>}
-      {commentsReel&&<div className="absolute inset-0 z-40 flex items-end justify-center bg-black/65">
+      </div>}{commentsReel&&<div className="absolute inset-0 z-40 flex items-end justify-center bg-black/65">
         <section className="max-h-[75%] w-full rounded-t-3xl border border-white/10 bg-[#120a24] p-4">
           <div className="mb-3 flex items-center justify-between"><h2 className="font-bold">Comments · {commentsReel.comments.length}</h2><button onClick={()=>setCommentsReel(null)} aria-label="Close comments"><X/></button></div>
           <div className="max-h-[48vh] space-y-3 overflow-y-auto pb-3">{commentsReel.comments.filter(c=>!c.parent_id).map(c=><div key={c.id} className="text-sm"><p><span className="font-semibold text-violet-200">{c.profile?.username?'@'+c.profile.username:'Member'} </span><span>{c.content}</span></p><button onClick={()=>{setReplyParent(c.id);setReplyDraft('');}} className="mt-1 text-[11px] text-violet-200/75">Reply</button>{commentsReel.comments.filter(r=>r.parent_id===c.id).map(r=><p key={r.id} className="ml-4 mt-1 border-l border-white/15 pl-2 text-xs"><span className="font-semibold text-violet-200">{r.profile?.username?'@'+r.profile.username:'Member'} </span>{r.content}</p>)}{replyParent===c.id&&<form onSubmit={e=>{e.preventDefault();sendComment(c.id);}} className="ml-4 mt-2 flex gap-2"><input value={replyDraft} onChange={e=>setReplyDraft(e.target.value)} maxLength={1000} placeholder="Write a reply…" className="min-w-0 flex-1 rounded-full border border-white/15 bg-black/30 px-3 py-2 text-xs"/><button disabled={commentBusy||!replyDraft.trim()} className="rounded-full bg-violet-600 px-3 text-xs">Send</button></form>}</div>)}{!commentsReel.comments.length&&<p className="py-8 text-center text-sm text-white/50">No comments yet. Start the conversation.</p>}</div>
