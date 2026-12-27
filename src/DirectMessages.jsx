@@ -355,7 +355,7 @@ export default function DirectMessages({ user }) {
         const file = chosenFiles[i];
         const mime = fileMime(file);
         const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-100) || 'attachment';
-        const path = user.id + '/' + selectedId + '/' + crypto.randomUUID() + '-' + safeName;
+        const path = user.id + '/' + selectedId + '/' + messageId + '/' + crypto.randomUUID() + '-' + safeName;
         const { error: uploadError } = await supabase.storage.from(CHAT_BUCKET).upload(path, file, { contentType: mime, cacheControl: '3600', upsert: false });
         if (uploadError) throw uploadError;
         uploadedPaths.push(path);
