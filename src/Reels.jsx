@@ -157,12 +157,14 @@ export default function Reels({ user }) {
   const spinnerTimers = useRef(new Map());
   const retryCounts = useRef(new Map());
   const fallbackBlobUrls = useRef(new Map());
+  const frameWatchdogs = useRef(new Map());
   const scrollRef = useRef(null);
   const uploadInput = useRef(null);
 
   useEffect(() => () => { if (previewUrl) URL.revokeObjectURL(previewUrl); }, [previewUrl]);
   useEffect(() => () => { for (const url of fallbackBlobUrls.current.values()) URL.revokeObjectURL(url); fallbackBlobUrls.current.clear(); }, []);
   useEffect(() => () => { for (const timer of retryTimers.current.values()) clearTimeout(timer); for (const timer of spinnerTimers.current.values()) clearTimeout(timer); retryTimers.current.clear(); spinnerTimers.current.clear(); }, []);
+  useEffect(() => () => { for (const entry of frameWatchdogs.current.values()) entry.cancel(); frameWatchdogs.current.clear(); }, []);
 
   const loadReels = useCallback(async () => {
     if (!supabase || !user?.id) return;
@@ -246,6 +248,56 @@ export default function Reels({ user }) {
       }
     }
   },[activeId,muted,reels]);
+
+  // Detect Android cases where audio/currentTime advances but the video
+  // decoder stops presenting new frames. timeupdate alone cannot detect this.
+  useEffect(() => {
+    const video = videoRefs.current.get(activeId);
+    if (!video || typeof video.requestVideoFrameCallback !== 'function') return;
+    let stopped = false;
+    let frameId = null;
+    let lastFrameAt = performance.now();
+    let lastFrameMediaTime = Number(video.currentTime) || 0;
+    const onFrame = (_now, metadata) => {
+      if (stopped) return;
+      lastFrameAt = performance.now();
+      lastFrameMediaTime = Number(metadata?.mediaTime ?? video.currentTime) || 0;
+      frameId = video.requestVideoFrameCallback(onFrame);
+    };
+    frameId = video.requestVideoFrameCallback(onFrame);
+    const watchdog = setInterval(() => {
+      if (stopped || document.visibilityState !== 'visible' || video.paused || video.ended) return;
+      const currentTime = Number(video.currentTime) || 0;
+      const timeAdvanced = currentTime > lastFrameMediaTime + 0.75;
+      const framesStopped = performance.now() - lastFrameAt > 3500;
+      if (!timeAdvanced || !framesStopped) return;
+      const attempts = retryCounts.current.get(activeId) || 0;
+      if (attempts >= 2) {
+        setBufferingId(value => value === activeId ? null : value);
+        setError('The video picture stopped updating on this device. Tap the Clip to try playback again.');
+        return;
+      }
+      retryCounts.current.set(activeId, attempts + 1);
+      video.dataset.resumeAt = String(currentTime);
+      setBufferingId(activeId);
+      lastFrameAt = performance.now();
+      lastFrameMediaTime = currentTime;
+      video.pause();
+      video.load();
+    }, 1500);
+    frameWatchdogs.current.set(activeId, { watchdog, cancel: () => {
+      stopped = true;
+      clearInterval(watchdog);
+      if (frameId !== null && typeof video.cancelVideoFrameCallback === 'function') {
+        try { video.cancelVideoFrameCallback(frameId); } catch {}
+      }
+    }});
+    return () => {
+      const entry = frameWatchdogs.current.get(activeId);
+      if (entry) entry.cancel();
+      frameWatchdogs.current.delete(activeId);
+    };
+  }, [activeId, reels]);
 
   useEffect(()=>{
     if (!activeId) return;
@@ -400,6 +452,8 @@ export default function Reels({ user }) {
     if (spinnerTimer) clearTimeout(spinnerTimer);
     spinnerTimers.current.delete(id);
     if (video.currentTime >= 20) retryCounts.current.set(id, 0);
+    const frameEntry = frameWatchdogs.current.get(id);
+    if (frameEntry) { /* frame callbacks independently verify that pixels are presented */ }
     setBufferingId(current => current === id ? null : current);
     setError(current => current.startsWith('This Reel is taking longer to load.') || current.startsWith('This Reel keeps losing its video stream.') ? '' : current);
   };
