@@ -157,6 +157,7 @@ export default function Reels({ user }) {
   const retryTimers = useRef(new Map());
   const spinnerTimers = useRef(new Map());
   const retryCounts = useRef(new Map());
+  const recoveryLocks = useRef(new Set());
   const fallbackBlobUrls = useRef(new Map());
   const frameWatchdogs = useRef(new Map());
   const scrollRef = useRef(null);
@@ -246,6 +247,8 @@ export default function Reels({ user }) {
       } else {
         video.pause();
         try { video.currentTime = 0; } catch {}
+        video.removeAttribute('src');
+        video.load();
       }
     }
   },[activeId,muted,reels]);
@@ -271,7 +274,7 @@ export default function Reels({ user }) {
       frameId = video.requestVideoFrameCallback(onFrame);
     }
     const watchdog = setInterval(async () => {
-      if (stopped || recovering || document.visibilityState !== 'visible' || video.paused || video.ended) return;
+      if (stopped || recovering || recoveryLocks.current.has(activeId) || document.visibilityState !== 'visible' || video.paused || video.ended) return;
       const currentTime = Number(video.currentTime) || 0;
       const timeAdvanced = currentTime > lastFrameMediaTime + 0.75;
       const framesStopped = performance.now() - lastFrameAt > 3500;
@@ -285,6 +288,7 @@ export default function Reels({ user }) {
       const reel = reels.find(item => item.id === activeId);
       if (!reel?.media_path) return;
       recovering = true;
+      recoveryLocks.current.add(activeId);
       retryCounts.current.set(activeId, attempts + 1);
       video.dataset.resumeAt = String(currentTime);
       setBufferingId(activeId);
@@ -323,6 +327,7 @@ export default function Reels({ user }) {
         setError(recoveryError?.message || 'Could not restart the video picture. Tap the Clip to retry.');
       } finally {
         recovering = false;
+        recoveryLocks.current.delete(activeId);
       }
     }, 1200);
     frameWatchdogs.current.set(activeId, { watchdog, cancel: () => {
@@ -380,6 +385,7 @@ export default function Reels({ user }) {
         return;
       }
 
+      if (recoveryLocks.current.has(id)) return;
       const attempts = retryCounts.current.get(id) || 0;
       if (attempts >= 2) {
         setBufferingId(value => value === id ? null : value);
@@ -394,6 +400,7 @@ export default function Reels({ user }) {
         return;
       }
 
+      recoveryLocks.current.add(id);
       retryCounts.current.set(id, attempts + 1);
       const resumeAt = Number(current.currentTime) || stalledAtTime;
       current.dataset.resumeAt = String(resumeAt);
@@ -422,6 +429,8 @@ export default function Reels({ user }) {
       } catch (recoveryError) {
         setBufferingId(value => value === id ? null : value);
         setError(recoveryError?.message || 'Could not reconnect this Reel. Tap to retry.');
+      } finally {
+        recoveryLocks.current.delete(id);
       }
     }, 12000);
     retryTimers.current.set(id, timer);
@@ -676,14 +685,13 @@ export default function Reels({ user }) {
             key={reel.id+':'+reel.url}
             ref={node=>{if(node){videoRefs.current.set(reel.id,node);if(reel.resumeAt>0)node.dataset.resumeAt=String(reel.resumeAt);}else videoRefs.current.delete(reel.id);}}
             data-reel-id={reel.id}
-            src={reel.url}
+            src={activeId===reel.id ? reel.url : undefined}
             poster=""
             playsInline
             loop
             muted={muted}
             preload={activeId===reel.id?'auto':'none'}
-            className="unitary-clip-video absolute inset-0 h-full w-full object-cover"
-            style={{ transform: "translate3d(0,0,0)", WebkitTransform: "translate3d(0,0,0)", backfaceVisibility: "hidden", WebkitBackfaceVisibility: "hidden", willChange: "transform" }}
+            className="absolute inset-0 h-full w-full object-cover"
             onClick={()=>handleVideoTap(reel.id)}
             onLoadStart={()=>{if(activeId===reel.id)setBufferingId(reel.id);}}
             onLoadedMetadata={()=>handleVideoMetadata(reel.id)}
