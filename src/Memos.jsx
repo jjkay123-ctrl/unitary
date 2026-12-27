@@ -271,20 +271,20 @@ export default function Memos({ user, active = true }) {
   };
 
   const getVideoParts = async source => {
-    let ff;
+    let ff; let sourceDuration=0;
     try {
       ff=await loadFfmpeg();
       const input='source.'+(source.name.split('.').pop()||'mp4');
       await ff.writeFile(input,new Uint8Array(await source.arrayBuffer()));
-      const probe=await new Promise(resolve=>{
+      sourceDuration=await new Promise(resolve=>{
         const v=document.createElement('video'); const u=URL.createObjectURL(source);
         v.preload='metadata';v.src=u;v.onloadedmetadata=()=>{URL.revokeObjectURL(u);resolve(v.duration||0);};v.onerror=()=>{URL.revokeObjectURL(u);resolve(0);};
       });
-      if (!probe) throw new Error('Could not read the video duration.');
-      const count=Math.ceil(probe/60);
+      if (!sourceDuration) throw new Error('Could not read the video duration.');
+      const count=Math.ceil(sourceDuration/60);
       const parts=[];
       for(let i=0;i<count;i++){
-        const seconds=Math.min(60,probe-i*60);
+        const seconds=Math.min(60,sourceDuration-i*60);
         const out='part-'+i+'.mp4';
         const start=mediaKind==='video' && count===1 ? trimStart : i*60;
         const length=count===1 ? Math.min(60,Math.max(1,trimEnd-trimStart)) : seconds;
@@ -304,7 +304,14 @@ export default function Memos({ user, active = true }) {
     } catch (e) {
       ff?.terminate?.();
       if(source.size>MAX_BYTES) throw new Error('Video processing failed and the original is over 16 MB. Please choose a shorter or smaller video.');
-      return [{file:source,poster:null,duration:Math.min(60,trimEnd-trimStart||60)}];
+      if(sourceDuration>60) throw new Error('This video is longer than 60 seconds and could not be split on this device. Try a smaller video so Memos can process it.');
+      const poster=await new Promise(resolve=>{
+        const video=document.createElement('video'); const objectUrl=URL.createObjectURL(source); video.muted=true; video.preload='auto'; video.src=objectUrl;
+        video.onloadeddata=()=>{try{video.currentTime=Math.min(.5,Math.max(0,video.duration/2));}catch{URL.revokeObjectURL(objectUrl);resolve(null);}};
+        video.onseeked=()=>{const canvas=document.createElement('canvas');canvas.width=video.videoWidth||360;canvas.height=video.videoHeight||640;canvas.getContext('2d').drawImage(video,0,0,canvas.width,canvas.height);canvas.toBlob(blob=>{URL.revokeObjectURL(objectUrl);resolve(blob?new File([blob],'poster.jpg',{type:'image/jpeg'}):null);},'image/jpeg',.8);};
+        video.onerror=()=>{URL.revokeObjectURL(objectUrl);resolve(null);};
+      });
+      return [{file:source,poster,duration:Math.min(60,sourceDuration||trimEnd-trimStart||60)}];
     }
   };
 
