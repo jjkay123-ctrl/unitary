@@ -49,6 +49,8 @@ export default function Reels({ user }) {
   const [savedOnly, setSavedOnly] = useState(false);
   const [savedIds, setSavedIds] = useState([]);
   const videoRefs = useRef(new Map());
+  const retryTimers = useRef(new Map());
+  const retryCounts = useRef(new Map());
   const scrollRef = useRef(null);
   const uploadInput = useRef(null);
 
@@ -144,6 +146,43 @@ export default function Reels({ user }) {
       {onConflict:'reel_id,user_id'}
     ).then(({error: viewError})=>{ if(viewError) console.warn('Reel view not recorded:',viewError.message); });
   },[activeId,user?.id]);
+
+  const handleVideoWaiting = id => {
+    setBufferingId(id);
+    const existing = retryTimers.current.get(id);
+    if (existing) clearTimeout(existing);
+    const timer = setTimeout(() => {
+      const video = videoRefs.current.get(id);
+      const attempts = retryCounts.current.get(id) || 0;
+      if (!video || id !== activeId || video.readyState >= 3 || attempts >= 2) return;
+      retryCounts.current.set(id, attempts + 1);
+      video.dataset.resumeAt = String(video.currentTime || 0);
+      video.load();
+    }, 5000);
+    retryTimers.current.set(id, timer);
+  };
+
+  const handleVideoMetadata = id => {
+    const video = videoRefs.current.get(id);
+    if (!video) return;
+    const resumeAt = Number(video.dataset.resumeAt || 0);
+    if (resumeAt > 0 && Number.isFinite(resumeAt) && resumeAt < (video.duration || Infinity)) {
+      try { video.currentTime = resumeAt; } catch {}
+    }
+    delete video.dataset.resumeAt;
+    if (id === activeId) {
+      video.muted = muted;
+      video.play().catch(() => { video.muted = true; setMuted(true); });
+    }
+  };
+
+  const handleVideoPlaying = id => {
+    const timer = retryTimers.current.get(id);
+    if (timer) clearTimeout(timer);
+    retryTimers.current.delete(id);
+    retryCounts.current.set(id, 0);
+    setBufferingId(current => current === id ? null : current);
+  };
 
   const updateReel = (id, updater) => setReels(old=>old.map(r=>r.id===id?updater(r):r));
 
@@ -370,8 +409,10 @@ export default function Reels({ user }) {
             className="absolute inset-0 h-full w-full object-cover"
             onClick={()=>setMuted(v=>!v)}
             onLoadStart={()=>{if(activeId===reel.id)setBufferingId(reel.id);}}
-            onWaiting={()=>{if(activeId===reel.id)setBufferingId(reel.id);}}
-            onPlaying={()=>setBufferingId(current=>current===reel.id?null:current)}
+            onLoadedMetadata={()=>handleVideoMetadata(reel.id)}
+            onWaiting={()=>{if(activeId===reel.id)handleVideoWaiting(reel.id);}}
+            onStalled={()=>{if(activeId===reel.id)handleVideoWaiting(reel.id);}}
+            onPlaying={()=>handleVideoPlaying(reel.id)}
             onCanPlay={()=>setBufferingId(current=>current===reel.id?null:current)}
             onError={()=>{setBufferingId(null);setError('This Reel could not play. Try an MP4 video encoded with H.264 video and AAC audio.');}}
           />
