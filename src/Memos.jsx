@@ -422,7 +422,7 @@ export default function Memos({ user, active = true }) {
     try{
       const {error:e}=await supabase.from('unitary_messages').insert({
         sender_id:user.id,recipient_id:currentStatus.user_id,
-        body:reply.trim(),status_reply:{status_id:currentStatus.id,caption:currentStatus.caption||currentStatus.text_content||'',thumbnail_url:currentStatus.thumbnail_url||currentStatus.media_url||null}
+        body:reply.trim(),status_reply:{status_id:currentStatus.id,caption:currentStatus.caption||currentStatus.text_content||'',thumbnail_url:currentStatus.posterSigned||currentStatus.mediaSigned||null}
       });
       if(e)throw e;
       setReply('');setNotice('Reply sent in Messages.');
