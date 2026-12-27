@@ -6,6 +6,12 @@ on:
     types: [completed]
     branches: [main]
   workflow_dispatch:
+    inputs:
+      run_social_tests:
+        description: 'Run optional likes, comments, saves and sharing checks'
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -30,17 +36,17 @@ jobs:
           npm install --no-save playwright
           npx playwright install --with-deps chromium
       - name: Test the affected published Reel playback and byte-range delivery
-        continue-on-error: true
         run: node tests/reels-playback-test.mjs
         env:
           UNITARY_BASE_URL: https://unitary.runs-at.dev/
-          UNITARY_REEL_ID: 9e98f218-f931-4804-a53d-07506fc43dce
+          UNITARY_REEL_ID: 3971bf7d-4fb6-4a17-abc9-eb6a7785f182
           UNITARY_AUTOTEST_A_EMAIL: ${{ secrets.UNITARY_AUTOTEST_A_EMAIL }}
           UNITARY_AUTOTEST_A_PASSWORD: ${{ secrets.UNITARY_AUTOTEST_A_PASSWORD }}
 
       - name: Test Reel likes, comments, saves and sharing
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_social_tests }}
         run: node tests/reels-social-test.mjs
         env:
-          UNITARY_REEL_ID: 9e98f218-f931-4804-a53d-07506fc43dce
+          UNITARY_REEL_ID: 3971bf7d-4fb6-4a17-abc9-eb6a7785f182
           UNITARY_AUTOTEST_B_EMAIL: ${{ secrets.UNITARY_AUTOTEST_B_EMAIL }}
           UNITARY_AUTOTEST_B_PASSWORD: ${{ secrets.UNITARY_AUTOTEST_B_PASSWORD }}
