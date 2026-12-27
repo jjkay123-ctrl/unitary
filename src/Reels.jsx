@@ -265,12 +265,15 @@ export default function Reels({ user }) {
     const timer = setTimeout(() => {
       const current = videoRefs.current.get(id);
       if (!current || id !== activeId) return;
+      retryTimers.current.delete(id);
       if (!current.paused && current.readyState >= 2) {
         setBufferingId(value => value === id ? null : value);
-      } else if (current.readyState < 2) {
-        setError('This Reel is taking longer to load. Keep the connection steady; playback will resume when more video data arrives.');
+      } else {
+        setBufferingId(value => value === id ? null : value);
+        setError(current.paused
+          ? 'This Reel playback paused unexpectedly. Tap the video to retry.'
+          : 'This Reel is still buffering. Tap the video to retry playback.');
       }
-      retryTimers.current.delete(id);
     }, 12000);
     retryTimers.current.set(id, timer);
   };
@@ -297,6 +300,25 @@ export default function Reels({ user }) {
     } else {
       resumePlayback();
     }
+  };
+
+  const handleVideoTap = id => {
+    const video = videoRefs.current.get(id);
+    if (!video || id !== activeId) return;
+    if (video.paused || video.error || video.readyState < 2) {
+      setBufferingId(id);
+      if (video.error || video.networkState === 3) video.load();
+      video.play().catch(() => {
+        video.muted = true;
+        setMuted(true);
+        video.play().catch(() => {
+          setBufferingId(value => value === id ? null : value);
+          setError('Playback could not restart. Please try opening this Reel again.');
+        });
+      });
+      return;
+    }
+    setMuted(value => !value);
   };
 
   const handleVideoPlaying = id => {
@@ -503,7 +525,7 @@ export default function Reels({ user }) {
             muted={muted}
             preload={activeId===reel.id?'auto':'none'}
             className="absolute inset-0 h-full w-full object-cover"
-            onClick={()=>setMuted(v=>!v)}
+            onClick={()=>handleVideoTap(reel.id)}
             onLoadStart={()=>{if(activeId===reel.id)setBufferingId(reel.id);}}
             onLoadedMetadata={()=>handleVideoMetadata(reel.id)}
             onWaiting={()=>{if(activeId===reel.id)handleVideoWaiting(reel.id);}}
@@ -541,7 +563,7 @@ export default function Reels({ user }) {
           {!file&&<><p className="mb-3 text-xs text-white/60">Choose a vertical video. MP4, WebM or MOV · up to 25 MB · maximum 90 seconds.</p><input ref={uploadInput} type="file" accept="video/mp4,video/webm,video/quicktime" className="block w-full text-sm file:mr-3 file:rounded-xl file:border-0 file:bg-violet-600 file:px-4 file:py-2 file:text-white" onChange={e=>{setFile(e.target.files?.[0]||null);setComposerStep('edit');}}/></>}
           {file&&<><div className="relative mt-2 overflow-hidden rounded-2xl bg-black"><video key={file.name+file.size} src={previewUrl} controls playsInline className="max-h-[42vh] w-full object-contain" style={{filter:filterAtIntensity(REEL_FILTERS.find(item=>item.id===selectedFilter),filterIntensity)}}/><div className="absolute left-3 top-3 rounded-full bg-black/60 px-2 py-1 text-[10px] font-semibold">PREVIEW</div></div>
             <div className="mt-4 flex items-center justify-between"><h3 className="text-sm font-bold">Filters</h3><span className="text-[11px] text-white/50">{REEL_FILTERS.find(item=>item.id===selectedFilter)?.name||'Original'}</span></div>
-            <div className="mt-3 flex gap-3 overflow-x-auto pb-2">{REEL_FILTERS.map(filter=><button key={filter.id} type="button" onClick={()=>setSelectedFilter(filter.id)} aria-pressed={selectedFilter===filter.id} className={'min-w-[68px] rounded-xl p-1 text-center '+(selectedFilter===filter.id?'bg-violet-600 ring-2 ring-violet-300':'bg-white/5')}><span className="mx-auto block h-16 w-16 overflow-hidden rounded-lg bg-gradient-to-br from-amber-300/70 via-fuchsia-500/40 to-sky-400/50"><video src={URL.createObjectURL(file)} muted playsInline preload="metadata" className="h-full w-full object-cover" style={{filter:filterAtIntensity(filter,100)}}/></span><span className="mt-1 block text-[10px] font-semibold">{filter.name}</span></button>)}</div>
+            <div className="mt-3 flex gap-3 overflow-x-auto pb-2">{REEL_FILTERS.map(filter=><button key={filter.id} type="button" onClick={()=>setSelectedFilter(filter.id)} aria-pressed={selectedFilter===filter.id} className={'min-w-[68px] rounded-xl p-1 text-center '+(selectedFilter===filter.id?'bg-violet-600 ring-2 ring-violet-300':'bg-white/5')}><span className="mx-auto block h-16 w-16 overflow-hidden rounded-lg bg-gradient-to-br from-amber-300/70 via-fuchsia-500/40 to-sky-400/50"><video src={previewUrl} muted playsInline preload="metadata" className="h-full w-full object-cover" style={{filter:filterAtIntensity(filter,100)}}/></span><span className="mt-1 block text-[10px] font-semibold">{filter.name}</span></button>)}</div>
             {selectedFilter!=='original'&&<label className="mt-3 block text-xs text-white/70">Filter intensity <span className="float-right font-semibold text-white">{filterIntensity}%</span><input type="range" min="0" max="100" value={filterIntensity} onChange={e=>setFilterIntensity(Number(e.target.value))} className="mt-2 w-full accent-violet-500"/></label>}
             <p className="mt-2 text-[11px] text-white/45">{file.name} · {(file.size/1024/1024).toFixed(1)} MB</p>
             <div className="mt-4 flex gap-2"><button type="button" onClick={()=>{setFile(null);setSelectedFilter('original');setComposerStep('select');if(uploadInput.current)uploadInput.current.value='';}} disabled={uploading} className="rounded-xl border border-white/15 px-4 py-3 text-sm">Change video</button><button type="button" onClick={()=>setComposerStep('caption')} className="flex-1 rounded-xl bg-white/10 px-4 py-3 text-sm font-semibold">Next</button></div>
