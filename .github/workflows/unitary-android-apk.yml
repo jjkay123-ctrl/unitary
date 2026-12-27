@@ -153,18 +153,35 @@ jobs:
             --signingKeyAlias=unitarydebug
           test -s app-release-signed.apk
 
+      - name: Upload installable APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: unitary-android-apk
+          path: android/app-release-signed.apk
+          retention-days: 30
+          if-no-files-found: error
+
       - name: Publish Digital Asset Links for full-screen app mode
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           mkdir -p public/.well-known
-          assetlinks="$(find android -name assetlinks.json -type f -print -quit)"
-          if [ -z "$assetlinks" ]; then
-            echo "Bubblewrap did not generate assetlinks.json."
+
+          # Generate the Android App Links fingerprint from the exact key
+          # used to sign this APK. Do not depend on Bubblewrap's output path.
+          fingerprint="$(keytool -list -v \
+            -keystore android/unitary-debug.keystore \
+            -storepass android \
+            -alias unitarydebug | awk -F': ' '/SHA256:/{print $2; exit}')"
+          if [ -z "$fingerprint" ]; then
+            echo "Could not read the APK signing certificate SHA-256 fingerprint."
             exit 1
           fi
-          cp "$assetlinks" public/.well-known/assetlinks.json
+
+          printf '[{"relation":["delegate_permission/common.handle_all_urls"],"target":{"namespace":"android_app","package_name":"com.unitary.app","sha256_cert_fingerprints":["%s"]}}]\n' "$fingerprint" > public/.well-known/assetlinks.json
+          python -m json.tool public/.well-known/assetlinks.json >/dev/null
+
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           if ! git diff --quiet -- public/.well-known/assetlinks.json; then
@@ -173,11 +190,3 @@ jobs:
             git push origin HEAD:main
             gh workflow run deploy.yml --ref main
           fi
-
-      - name: Upload installable APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: unitary-android-apk
-          path: android/app-release-signed.apk
-          retention-days: 30
-          if-no-files-found: error
