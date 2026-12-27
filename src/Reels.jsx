@@ -3,7 +3,8 @@ import { supabase } from './supabaseClient.js';
 import { Heart, MessageCircle, Bookmark, Share2, MoreHorizontal, Plus, X, Volume2, VolumeX, Trash2, Send, UserPlus, Check, LoaderCircle, Download, Flag, Clapperboard, Play } from 'lucide-react';
 
 const BUCKET = 'post-media';
-const MAX_BYTES = 25 * 1024 * 1024;
+const MAX_UPLOAD_BYTES = 500 * 1024 * 1024;
+const MAX_RECOVERY_BLOB_BYTES = 25 * 1024 * 1024;
 const MAX_SECONDS = 600;
 
 const REEL_FILTERS = [
@@ -370,7 +371,7 @@ export default function Reels({ user }) {
           const response = await fetch(current.currentSrc || current.src, { cache: 'no-store' });
           if (!response.ok) throw new Error(`Video recovery failed (HTTP ${response.status}).`);
           const videoBlob = await response.blob();
-          if (!videoBlob.size || videoBlob.size > MAX_BYTES) throw new Error('The video could not be recovered safely.');
+          if (!videoBlob.size || videoBlob.size > MAX_RECOVERY_BLOB_BYTES) throw new Error('The video could not be recovered safely.');
           if (id !== activeId || videoRefs.current.get(id) !== current) return;
           const blobUrl = URL.createObjectURL(videoBlob);
           const previousBlobUrl = fallbackBlobUrls.current.get(id);
@@ -467,7 +468,7 @@ export default function Reels({ user }) {
     try {
       if (!file.type.startsWith('video/')) throw new Error('Choose a video file.');
       if (!['video/mp4','video/webm','video/quicktime'].includes(file.type)) throw new Error('Use an MP4, WebM or MOV video.');
-      if (file.size > MAX_BYTES) throw new Error('Clips must be 25 MB or smaller.');
+      if (file.size > MAX_UPLOAD_BYTES) throw new Error('Clips must be 500 MB or smaller.');
       const duration = await getVideoDuration(file);
       if (!Number.isFinite(duration) || duration <= 0 || duration > MAX_SECONDS) throw new Error('Clips must be 10 minutes or shorter.');
       const {data:created,error:createError} = await supabase.from('unitary_reel_containers')
@@ -676,7 +677,7 @@ export default function Reels({ user }) {
       {composerOpen&&<div className="absolute inset-0 z-40 flex items-end justify-center bg-black/85 p-3 sm:items-center">
         <div className="max-h-[92%] w-full max-w-md overflow-y-auto rounded-3xl border border-white/10 bg-[#120a24] p-5 shadow-2xl">
           <div className="mb-4 flex items-center justify-between"><div><h2 className="text-lg font-bold">Create a Clip</h2><p className="text-[11px] text-white/50">Edit your video before sharing</p></div><button onClick={()=>{if(uploading)return;setComposerOpen(false);setFile(null);setCaption('');setSelectedFilter('original');setComposerStep('select');}} aria-label="Close"><X/></button></div>
-          {!file&&<><p className="mb-3 text-xs text-white/60">Choose a vertical video. MP4, WebM or MOV · up to 25 MB · maximum 10 minutes.</p><input ref={uploadInput} type="file" accept="video/mp4,video/webm,video/quicktime" className="block w-full text-sm file:mr-3 file:rounded-xl file:border-0 file:bg-violet-600 file:px-4 file:py-2 file:text-white" onChange={e=>{setFile(e.target.files?.[0]||null);setComposerStep('edit');}}/></>}
+          {!file&&<><p className="mb-3 text-xs text-white/60">Choose a vertical video. MP4, WebM or MOV · up to 500 MB · maximum 10 minutes.</p><input ref={uploadInput} type="file" accept="video/mp4,video/webm,video/quicktime" className="block w-full text-sm file:mr-3 file:rounded-xl file:border-0 file:bg-violet-600 file:px-4 file:py-2 file:text-white" onChange={e=>{setFile(e.target.files?.[0]||null);setComposerStep('edit');}}/></>}
           {file&&<><div className="relative mt-2 overflow-hidden rounded-2xl bg-black"><video key={file.name+file.size} src={previewUrl} controls playsInline className="max-h-[42vh] w-full object-contain" style={{filter:filterAtIntensity(REEL_FILTERS.find(item=>item.id===selectedFilter),filterIntensity)}}/><div className="absolute left-3 top-3 rounded-full bg-black/60 px-2 py-1 text-[10px] font-semibold">PREVIEW</div></div>
             <div className="mt-4 flex items-center justify-between"><h3 className="text-sm font-bold">Filters</h3><span className="text-[11px] text-white/50">{REEL_FILTERS.find(item=>item.id===selectedFilter)?.name||'Original'}</span></div>
             <div className="mt-3 flex gap-3 overflow-x-auto pb-2">{REEL_FILTERS.map(filter=><button key={filter.id} type="button" onClick={()=>setSelectedFilter(filter.id)} aria-pressed={selectedFilter===filter.id} className={'min-w-[68px] rounded-xl p-1 text-center '+(selectedFilter===filter.id?'bg-violet-600 ring-2 ring-violet-300':'bg-white/5')}><span className="mx-auto block h-16 w-16 overflow-hidden rounded-lg bg-gradient-to-br from-amber-300/70 via-fuchsia-500/40 to-sky-400/50"><video src={previewUrl} muted playsInline preload="metadata" className="h-full w-full object-cover" style={{filter:filterAtIntensity(filter,100)}}/></span><span className="mt-1 block text-[10px] font-semibold">{filter.name}</span></button>)}</div>
