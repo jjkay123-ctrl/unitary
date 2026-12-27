@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { supabase } from './supabaseClient.js';
 
+// Unitary Memos: audience-controlled 24-hour updates.
 const BUCKET = 'status';
 const MAX_BYTES = 16 * 1024 * 1024;
 const COLORS = ['#6d28d9','#0f766e','#be123c','#1d4ed8','#b45309','#111827','#db2777','#15803d'];
