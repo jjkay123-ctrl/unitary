@@ -48,25 +48,62 @@ function classifyAttachment(mime) {
 }
 function AttachmentView({ item }) {
   const name = item.file_name || (item.media_type === 'audio' ? 'Audio attachment' : item.media_type === 'image' ? 'Image attachment' : item.media_type === 'video' ? 'Video attachment' : 'Shared file');
-  const hasUrl = Boolean(item.url);
+  const [url, setUrl] = useState(item.external_url || '');
+  const [urlLoading, setUrlLoading] = useState(false);
+  const [urlError, setUrlError] = useState(false);
+  const previewRef = useRef(null);
   const mime = (item.mime_type || '').toLowerCase();
   const extension = (name.split('.').pop() || '').toLowerCase();
   const isPdf = mime === 'application/pdf' || extension === 'pdf';
   const isText = mime.startsWith('text/') || ['txt','csv','json','md','log','xml'].includes(extension);
   const canInlinePreview = isPdf || isText;
-  return <div className="mt-2 min-w-0 overflow-hidden rounded-xl border border-white/15 bg-black/20 p-2">
+
+  // Create a signed storage URL only when this attachment is near the visible
+  // chat area. Older/off-screen videos no longer delay the conversation.
+  useEffect(() => {
+    if (item.external_url || !item.storage_path || url) return undefined;
+    let active = true;
+    let observer;
+    const loadUrl = async () => {
+      if (!active || urlLoading) return;
+      setUrlLoading(true);
+      const { data, error } = await supabase.storage.from(CHAT_BUCKET).createSignedUrl(item.storage_path, 60 * 60);
+      if (!active) return;
+      if (error || !data?.signedUrl) setUrlError(true);
+      else setUrl(data.signedUrl);
+      setUrlLoading(false);
+    };
+    const node = previewRef.current;
+    if (node && 'IntersectionObserver' in window) {
+      observer = new IntersectionObserver(entries => {
+        if (entries.some(entry => entry.isIntersecting)) {
+          observer?.disconnect();
+          loadUrl();
+        }
+      }, { rootMargin: '300px' });
+      observer.observe(node);
+    } else {
+      loadUrl();
+    }
+    return () => { active = false; observer?.disconnect(); };
+  }, [item.id, item.external_url, item.storage_path, url, urlLoading]);
+
+  const hasUrl = Boolean(url);
+  return <div ref={previewRef} className="mt-2 min-w-0 overflow-hidden rounded-xl border border-white/15 bg-black/20 p-2">
     <div className="mb-2 flex min-w-0 items-center gap-2 text-xs">
       {item.media_type === 'image' || item.media_type === 'gif' ? <ImageIcon size={16}/> : item.media_type === 'video' ? <Film size={16}/> : item.media_type === 'audio' ? <Music size={16}/> : <FileText size={16}/>}
       <span className="min-w-0 flex-1 break-all font-medium">{name}</span>
-      {hasUrl && !['image','gif','video','audio'].includes(item.media_type) && !canInlinePreview && <a href={item.url} download={name} className="shrink-0 underline">Download</a>}
+      {hasUrl && !['image','gif','video','audio'].includes(item.media_type) && !canInlinePreview && <a href={url} download={name} className="shrink-0 underline">Download</a>}
     </div>
-    {!hasUrl ? <p className="text-xs text-rose-200/80">This attachment could not be loaded. Refresh the conversation and try again.</p> :
-      item.media_type === 'gif' ? <iframe src={item.url} title={name} loading="lazy" allowFullScreen className="h-64 w-full rounded-xl border-0"/> :
-      item.media_type === 'image' ? <img src={item.url} alt={name} loading="lazy" className="max-h-80 max-w-full rounded-lg object-contain"/> :
-      item.media_type === 'video' ? <video controls playsInline preload="metadata" src={item.url} className="max-h-80 w-full rounded-xl"/> :
-      item.media_type === 'audio' ? <audio controls preload="metadata" src={item.url} className="w-full"/> :
-      isPdf ? <iframe src={item.url + '#toolbar=1&navpanes=0'} title={name} loading="lazy" className="h-[min(70vh,560px)] w-full rounded-lg border border-white/10 bg-white"/> :
-      isText ? <iframe src={item.url} title={name} loading="lazy" className="h-64 w-full rounded-lg border border-white/10 bg-white"/> :
+    {urlLoading ? <p className="py-3 text-xs text-purple-100/60">Preparing attachment…</p> :
+      urlError ? <p className="text-xs text-rose-200/80">This attachment could not be loaded. Please try again.</p> :
+      !hasUrl ? <p className="py-2 text-xs text-purple-100/50">Attachment preview will load when visible.</p> :
+      item.media_type === 'gif' ? <iframe src={url} title={name} loading="lazy" allowFullScreen className="h-64 w-full rounded-xl border-0"/> :
+      item.media_type === 'image' ? <img src={url} alt={name} loading="lazy" className="max-h-80 max-w-full rounded-lg object-contain"/> :
+      item.media_type === 'video' ? <video controls playsInline preload="none" src={url} className="max-h-80 w-full rounded-xl"/> :
+      item.media_type === 'audio' ? <audio controls preload="metadata" src={url} className="w-full"/> :
+      isPdf ? <iframe src={url + '#toolbar=1&navpanes=0'} title={name} loading="lazy" className="h-[min(70vh,560px)] w-full rounded-lg border border-white/10 bg-white"/> :
+      isText ? <iframe src={url} title={name} loading="lazy" className="h-64 w-full rounded-lg border border-white/10 bg-white"/> :
       <div className="rounded-lg bg-white/5 p-3 text-xs text-purple-100/75">This document format cannot be previewed by the browser yet. You can download it from this message.</div>}
   </div>;
 }
@@ -118,13 +155,9 @@ export default function DirectMessages({ user }) {
       if (attachmentResult.error) {
         setError(attachmentResult.error.message);
       } else {
-        const signed = await Promise.all((attachmentResult.data || []).map(async item => {
-          if (item.external_url) return { ...item, url: item.external_url };
-          const { data, error: signError } = await supabase.storage.from(CHAT_BUCKET).createSignedUrl(item.storage_path, 60 * 60);
-          if (signError) return { ...item, url: '', loadError: true };
-          return { ...item, url: data.signedUrl };
-        }));
-        for (const item of signed) {
+        // Keep storage metadata in state; AttachmentView signs each URL lazily
+        // only when the attachment scrolls near the visible conversation.
+        for (const item of (attachmentResult.data || [])) {
           const list = attachmentMap.get(item.message_id) || [];
           list.push(item);
           attachmentMap.set(item.message_id, list);
@@ -149,7 +182,7 @@ export default function DirectMessages({ user }) {
     // A lightweight refresh is a safety net so messages sent during that window are not missed.
     const refreshTimer = window.setInterval(() => {
       if (document.visibilityState === 'visible') load();
-    }, 4000);
+    }, 20000);
     return () => {
       window.clearInterval(refreshTimer);
       supabase.removeChannel(channel);
