@@ -153,6 +153,26 @@ jobs:
             --signingKeyAlias=unitarydebug
           test -s app-release-signed.apk
 
+      - name: Launch APK in Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 29
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          script: |
+            set -euo pipefail
+            adb install -r android/app-release-signed.apk
+            adb logcat -c
+            adb shell monkey -p com.unitary.app 1
+            sleep 20
+            if ! adb shell pidof com.unitary.app >/dev/null; then
+              echo "Unitary process exited during startup. Android crash log follows:"
+              adb logcat -d -t 2500 | grep -i -E "FATAL EXCEPTION|AndroidRuntime|com.unitary.app|chrom(e|ium)|TrustedWebActivity" | tail -n 250 || true
+              exit 1
+            fi
+            echo "Unitary APK launched and remained running for 20 seconds in Android 10 emulator."
+
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
