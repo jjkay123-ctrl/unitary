@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from './supabaseClient.js';
 import { Heart, MessageCircle, Bookmark, Share2, MoreHorizontal, Plus, X, Volume2, VolumeX, Trash2, Send, UserPlus, Check, LoaderCircle, Download, Flag, Clapperboard, Play } from 'lucide-react';
 
@@ -105,6 +105,64 @@ async function exportFilteredVideo(file, filterCss, onProgress) {
 }
 
 const mediaUrl = (path) => supabase.storage.from(BUCKET).createSignedUrl(path, 60 * 60);
+const FALLBACK_POSTER = 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="#241044"/><stop offset="1" stop-color="#080511"/></linearGradient></defs><rect width="720" height="1280" fill="url(#g)"/><text x="50%" y="52%" fill="#ffffff" opacity=".72" font-family="Arial,sans-serif" font-size="46" font-weight="700" text-anchor="middle">UNITARY</text></svg>');
+
+async function createVideoPoster(file) {
+  const objectUrl = URL.createObjectURL(file);
+  const video = document.createElement('video');
+  video.muted = true;
+  video.playsInline = true;
+  video.preload = 'metadata';
+  video.src = objectUrl;
+  try {
+    await new Promise((resolve, reject) => {
+      video.onloadeddata = resolve;
+      video.onerror = () => reject(new Error('Could not create a Clip thumbnail.'));
+    });
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.min(720, video.videoWidth || 720);
+    canvas.height = Math.max(2, Math.round(canvas.width * (video.videoHeight || 1280) / (video.videoWidth || 720)));
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('Could not prepare the Clip thumbnail.');
+    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+    return await new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Could not encode the Clip thumbnail.')), 'image/jpeg', .78));
+  } finally {
+    video.pause();
+    video.removeAttribute('src');
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
+const ClipVideo = memo(function ClipVideo({
+  reelId, url, poster, active, muted, videoRefs,
+  onTap, onWaiting, onMetadata, onPlaying, onProgress, onError
+}) {
+  return <video
+    ref={node => {
+      if (node) {
+        videoRefs.current.set(reelId, node);
+        node.dataset.reelId = reelId;
+        node.dataset.sourceUrl = url || '';
+      } else videoRefs.current.delete(reelId);
+    }}
+    data-reel-id={reelId}
+    playsInline
+    loop
+    muted={muted || active}
+    autoPlay={active}
+    preload={active ? 'auto' : 'none'}
+    poster={poster || FALLBACK_POSTER}
+    className="absolute inset-0 h-full w-full object-cover"
+    onClick={() => onTap(reelId)}
+    onLoadStart={() => { if (active) onWaiting(reelId, true); }}
+    onLoadedMetadata={() => onMetadata(reelId)}
+    onWaiting={() => onWaiting(reelId)}
+    onStalled={() => onWaiting(reelId)}
+    onPlaying={() => onPlaying(reelId)}
+    onTimeUpdate={() => onProgress(reelId)}
+    onError={event => onError(reelId, event.currentTarget.error?.code)}
+  />;
+}, (a,b) => a.reelId===b.reelId && a.url===b.url && a.poster===b.poster && a.active===b.active && a.muted===b.muted && a.videoRefs===b.videoRefs);
 
 function Avatar({ profile }) {
   const src = profile?.avatar_url || (profile?.avatar_path ? supabase.storage.from('unitary-avatars').getPublicUrl(profile.avatar_path).data.publicUrl : '');
@@ -158,15 +216,15 @@ export default function Reels({ user }) {
   const spinnerTimers = useRef(new Map());
   const retryCounts = useRef(new Map());
   const recoveryLocks = useRef(new Set());
-  const fallbackBlobUrls = useRef(new Map());
-  const frameWatchdogs = useRef(new Map());
+  const signedUrlCache = useRef(new Map());
+  const posterUrlCache = useRef(new Map());
+  const loadedClipIds = useRef(new Set());
+  const stallStartedAt = useRef(new Map());
   const scrollRef = useRef(null);
   const uploadInput = useRef(null);
 
   useEffect(() => () => { if (previewUrl) URL.revokeObjectURL(previewUrl); }, [previewUrl]);
-  useEffect(() => () => { for (const url of fallbackBlobUrls.current.values()) URL.revokeObjectURL(url); fallbackBlobUrls.current.clear(); }, []);
   useEffect(() => () => { for (const timer of retryTimers.current.values()) clearTimeout(timer); for (const timer of spinnerTimers.current.values()) clearTimeout(timer); retryTimers.current.clear(); spinnerTimers.current.clear(); }, []);
-  useEffect(() => () => { for (const entry of frameWatchdogs.current.values()) entry.cancel(); frameWatchdogs.current.clear(); }, []);
 
   const loadReels = useCallback(async () => {
     if (!supabase || !user?.id) return;
@@ -200,11 +258,25 @@ export default function Reels({ user }) {
       const profileMap = new Map((profilesRes.data||[]).map(p=>[p.id,p]));
       const commentProfileMap = new Map((commentProfilesRes.data||[]).map(p=>[p.id,p]));
       const hydrated = await Promise.all(list.map(async r=>{
-        const signed = await mediaUrl(r.media_path);
-        if (signed.error) throw signed.error;
+        let clipUrl = signedUrlCache.current.get(r.id);
+        if (!clipUrl) {
+          const signed = await mediaUrl(r.media_path);
+          if (signed.error) throw signed.error;
+          clipUrl = signed.data.signedUrl;
+          signedUrlCache.current.set(r.id, clipUrl);
+        }
+        let posterUrl = posterUrlCache.current.get(r.id) || '';
+        if (!posterUrl) {
+          const posterResult = await mediaUrl(r.media_path + '.poster.jpg');
+          if (!posterResult.error && posterResult.data?.signedUrl) {
+            posterUrl = posterResult.data.signedUrl;
+            posterUrlCache.current.set(r.id, posterUrl);
+          }
+        }
         return {
           ...r,
-          url:signed.data.signedUrl,
+          url:clipUrl,
+          poster:posterUrl || FALLBACK_POSTER,
           profile:profileMap.get(r.user_id),
           likes:(likesRes.data||[]).filter(x=>x.reel_id===r.id),
           comments:(commentsRes.data||[]).filter(x=>x.reel_id===r.id).map(c=>({...c,profile:commentProfileMap.get(c.user_id)})),
@@ -225,14 +297,13 @@ export default function Reels({ user }) {
 
   useEffect(()=>{
     if (!reels.length) return;
-    const nodes = [...videoRefs.current.entries()];
     const observer = new IntersectionObserver(entries=>{
-      const visible = entries.filter(e=>e.isIntersecting).sort((a,b)=>b.intersectionRatio-a.intersectionRatio)[0];
-      if (!visible) return;
-      const id = visible.target.dataset.reelId;
-      setActiveId(id);
-    },{root:scrollRef.current,threshold:[0.35,0.6,0.85]});
-    nodes.forEach(([,node])=>node&&observer.observe(node));
+      const visible = entries
+        .filter(entry=>entry.isIntersecting && entry.intersectionRatio >= 0.6)
+        .sort((a,b)=>b.intersectionRatio-a.intersectionRatio)[0];
+      if (visible) setActiveId(visible.target.dataset.reelId);
+    },{root:scrollRef.current,threshold:0.6});
+    videoRefs.current.forEach(video=>video&&observer.observe(video));
     return ()=>observer.disconnect();
   },[reels]);
 
@@ -240,109 +311,21 @@ export default function Reels({ user }) {
     for (const [id,video] of videoRefs.current.entries()) {
       if (!video) continue;
       if (id===activeId) {
-        video.muted = muted;
+        video.preload = 'auto';
+        video.muted = true;
+        const desiredUrl = video.dataset.sourceUrl || '';
+        if (desiredUrl && !video.getAttribute('src')) {
+          video.setAttribute('src', desiredUrl);
+          loadedClipIds.current.add(id);
+        }
         if (video.readyState < 2) setBufferingId(id);
-        const promise = video.play();
-        if (promise?.catch) promise.catch(()=>{ video.muted=true; setMuted(true); setBufferingId(null); });
+        video.play().catch(()=>setBufferingId(value=>value===id?null:value));
       } else {
         video.pause();
-        try { video.currentTime = 0; } catch {}
-        video.removeAttribute('src');
-        video.load();
+        video.preload = 'none';
       }
     }
-  },[activeId,muted,reels]);
-
-  // Detect audio continuing while decoded video frames stop advancing.
-  // Use requestVideoFrameCallback when available and decoded-frame counters
-  // as a fallback for mobile browsers that do not implement that API.
-  useEffect(() => {
-    const video = videoRefs.current.get(activeId);
-    if (!video) return;
-    let stopped = false;
-    let frameId = null;
-    let lastFrameAt = performance.now();
-    let lastFrameMediaTime = Number(video.currentTime) || 0;
-    let recovering = false;
-    const onFrame = (_now, metadata) => {
-      if (stopped) return;
-      lastFrameAt = performance.now();
-      lastFrameMediaTime = Number(metadata?.mediaTime ?? video.currentTime) || 0;
-      frameId = video.requestVideoFrameCallback(onFrame);
-    };
-    if (typeof video.requestVideoFrameCallback === 'function') {
-      frameId = video.requestVideoFrameCallback(onFrame);
-    }
-    const watchdog = setInterval(async () => {
-      if (stopped || recovering || recoveryLocks.current.has(activeId) || document.visibilityState !== 'visible' || video.paused || video.ended) return;
-      const currentTime = Number(video.currentTime) || 0;
-      const timeAdvanced = currentTime > lastFrameMediaTime + 0.75;
-      const framesStopped = performance.now() - lastFrameAt > 3500;
-      if (!timeAdvanced || !framesStopped) return;
-      const attempts = retryCounts.current.get(activeId) || 0;
-      if (attempts >= 2) {
-        setBufferingId(value => value === activeId ? null : value);
-        setError('The video picture stopped updating on this device. Tap the Clip to try playback again.');
-        return;
-      }
-      const reel = reels.find(item => item.id === activeId);
-      if (!reel?.media_path) return;
-      recovering = true;
-      recoveryLocks.current.add(activeId);
-      retryCounts.current.set(activeId, attempts + 1);
-      video.dataset.resumeAt = String(currentTime);
-      setBufferingId(activeId);
-      lastFrameAt = performance.now();
-      lastFrameMediaTime = currentTime;
-      video.pause();
-      try {
-        if (attempts === 0) {
-          // Refresh the signed URL; simply calling load() on the same URL
-          // cannot repair an expired or unhealthy mobile media request.
-          const { data, error: signedUrlError } = await mediaUrl(reel.media_path);
-          if (signedUrlError || !data?.signedUrl) throw signedUrlError || new Error('A fresh video link could not be created.');
-          if (!stopped && videoRefs.current.get(activeId) === video) {
-            updateReel(activeId, item => ({ ...item, url: data.signedUrl, resumeAt: currentTime }));
-          }
-        } else {
-          // If a refreshed range stream still freezes, use a bounded local
-          // copy so the mobile decoder no longer depends on range requests.
-          const response = await fetch(video.currentSrc || video.src, { cache: 'no-store' });
-          if (!response.ok) throw new Error(`Video recovery failed (HTTP ${response.status}).`);
-          const videoBlob = await response.blob();
-          if (!videoBlob.size || videoBlob.size > MAX_RECOVERY_BLOB_BYTES) {
-            throw new Error('This Clip is too large for automatic on-device recovery. Tap to retry playback.');
-          }
-          if (!stopped && videoRefs.current.get(activeId) === video) {
-            const blobUrl = URL.createObjectURL(videoBlob);
-            const previousBlobUrl = fallbackBlobUrls.current.get(activeId);
-            if (previousBlobUrl) URL.revokeObjectURL(previousBlobUrl);
-            fallbackBlobUrls.current.set(activeId, blobUrl);
-            updateReel(activeId, item => ({ ...item, url: blobUrl, resumeAt: currentTime }));
-          }
-        }
-        setError('');
-      } catch (recoveryError) {
-        setBufferingId(value => value === activeId ? null : value);
-        setError(recoveryError?.message || 'Could not restart the video picture. Tap the Clip to retry.');
-      } finally {
-        recovering = false;
-        recoveryLocks.current.delete(activeId);
-      }
-    }, 1200);
-    frameWatchdogs.current.set(activeId, { watchdog, cancel: () => {
-      stopped = true;
-      clearInterval(watchdog);
-      if (frameId !== null && typeof video.cancelVideoFrameCallback === 'function') {
-        try { video.cancelVideoFrameCallback(frameId); } catch {}
-      }
-    }});
-    return () => {
-      const entry = frameWatchdogs.current.get(activeId);
-      if (entry) entry.cancel();
-      frameWatchdogs.current.delete(activeId);
-    };
-  }, [activeId, reels]);
+  },[activeId]);
 
   useEffect(()=>{
     if (!activeId) return;
@@ -354,126 +337,43 @@ export default function Reels({ user }) {
     ).then(({error: viewError})=>{ if(viewError) console.warn('Reel view not recorded:',viewError.message); });
   },[activeId,user?.id]);
 
-  const handleVideoWaiting = id => {
+  const handleVideoWaiting = (id, immediate = false) => {
     const video = videoRefs.current.get(id);
     if (!video || id !== activeId) return;
-    // Delay the spinner slightly to avoid flashing during brief buffer gaps.
+    if (!stallStartedAt.current.has(id)) stallStartedAt.current.set(id, Date.now());
     if (!spinnerTimers.current.has(id)) {
       const spinnerTimer = setTimeout(() => {
         spinnerTimers.current.delete(id);
         const current = videoRefs.current.get(id);
         if (current && id === activeId && !current.paused && current.readyState < 3) setBufferingId(id);
-      }, 450);
+      }, immediate ? 0 : 400);
       spinnerTimers.current.set(id, spinnerTimer);
     }
-    // Keep one recovery timer: repeated waiting/stalled events must not reset
-    // the clock and prevent recovery from ever running.
-    if (retryTimers.current.has(id)) return;
-    const stalledAtTime = Number(video.currentTime) || 0;
-    const timer = setTimeout(async () => {
-      const current = videoRefs.current.get(id);
-      retryTimers.current.delete(id);
-      if (!current || id !== activeId) {
-        const spinnerTimer = spinnerTimers.current.get(id);
-        if (spinnerTimer) clearTimeout(spinnerTimer);
-        spinnerTimers.current.delete(id);
-        return;
-      }
-      const advanced = Number(current.currentTime) > stalledAtTime + 0.35;
-      if (!current.paused && current.readyState >= 2 && advanced) {
-        setBufferingId(value => value === id ? null : value);
-        return;
-      }
-
-      if (recoveryLocks.current.has(id)) return;
-      const attempts = retryCounts.current.get(id) || 0;
-      if (attempts >= 2) {
-        setBufferingId(value => value === id ? null : value);
-        setError('This Reel could not keep a stable stream. Tap the video to retry.');
-        return;
-      }
-
-      const reel = reels.find(item => item.id === id);
-      if (!reel?.media_path) {
-        setBufferingId(value => value === id ? null : value);
-        setError('This Reel is still buffering. Tap the video to retry playback.');
-        return;
-      }
-
-      recoveryLocks.current.add(id);
-      retryCounts.current.set(id, attempts + 1);
-      const resumeAt = Number(current.currentTime) || stalledAtTime;
-      current.dataset.resumeAt = String(resumeAt);
-      try {
-        if (attempts === 0) {
-          // First recovery: renew the signed URL without downloading the video.
-          const { data, error: signedUrlError } = await mediaUrl(reel.media_path);
-          if (signedUrlError || !data?.signedUrl) throw signedUrlError || new Error('A fresh video link could not be created.');
-          if (id !== activeId || videoRefs.current.get(id) !== current) return;
-          updateReel(id, item => ({ ...item, url: data.signedUrl }));
-        } else {
-          // Second recovery: bypass repeated HTTP range-stream stalls by loading
-          // the bounded Reel file as a Blob (uploads are limited to 25 MB).
-          const response = await fetch(current.currentSrc || current.src, { cache: 'no-store' });
-          if (!response.ok) throw new Error(`Video recovery failed (HTTP ${response.status}).`);
-          const videoBlob = await response.blob();
-          if (!videoBlob.size || videoBlob.size > MAX_RECOVERY_BLOB_BYTES) throw new Error('The video could not be recovered safely.');
-          if (id !== activeId || videoRefs.current.get(id) !== current) return;
-          const blobUrl = URL.createObjectURL(videoBlob);
-          const previousBlobUrl = fallbackBlobUrls.current.get(id);
-          if (previousBlobUrl) URL.revokeObjectURL(previousBlobUrl);
-          fallbackBlobUrls.current.set(id, blobUrl);
-          updateReel(id, item => ({ ...item, url: blobUrl }));
+    if (!retryTimers.current.has(id)) {
+      const timer = setTimeout(() => {
+        retryTimers.current.delete(id);
+        const current = videoRefs.current.get(id);
+        const started = stallStartedAt.current.get(id) || Date.now();
+        if (current && id === activeId && Date.now() - started >= 15000 && current.readyState < 3) {
+          setBufferingId(id);
+          setError('This Clip is still buffering. Playback will resume from the current position when data arrives.');
         }
-        setError('');
-      } catch (recoveryError) {
-        setBufferingId(value => value === id ? null : value);
-        setError(recoveryError?.message || 'Could not reconnect this Reel. Tap to retry.');
-      } finally {
-        recoveryLocks.current.delete(id);
-      }
-    }, 12000);
-    retryTimers.current.set(id, timer);
+      }, 15000);
+      retryTimers.current.set(id, timer);
+    }
   };
 
   const handleVideoMetadata = id => {
     const video = videoRefs.current.get(id);
-    if (!video) return;
-    const resumeAt = Number(video.dataset.resumeAt || 0);
-    delete video.dataset.resumeAt;
-    const resumePlayback = () => {
-      if (id !== activeId) return;
-      video.muted = muted;
-      video.play().catch(() => {
-        video.muted = true;
-        setMuted(true);
-        video.play().catch(() => setBufferingId(null));
-      });
-    };
-    if (resumeAt > 0 && Number.isFinite(resumeAt) && resumeAt < (video.duration || Infinity)) {
-      const onSeeked = () => resumePlayback();
-      video.addEventListener('seeked', onSeeked, { once: true });
-      try { video.currentTime = resumeAt; }
-      catch { video.removeEventListener('seeked', onSeeked); resumePlayback(); }
-    } else {
-      resumePlayback();
-    }
+    if (video && id === activeId) video.play().catch(() => setBufferingId(id));
   };
 
   const handleVideoTap = id => {
     const video = videoRefs.current.get(id);
     if (!video || id !== activeId) return;
-    if (video.paused || video.error || video.readyState < 2) {
+    if (video.paused) {
       setBufferingId(id);
-      if (video.error || video.networkState === 3) video.load();
-      video.play().catch(() => {
-        video.muted = true;
-        setMuted(true);
-        video.play().catch(() => {
-          setBufferingId(value => value === id ? null : value);
-          setError('Playback could not restart. Please try opening this Reel again.');
-        });
-      });
+      video.play().catch(() => setBufferingId(value => value === id ? null : value));
       return;
     }
     setMuted(value => !value);
@@ -486,25 +386,28 @@ export default function Reels({ user }) {
     const spinnerTimer = spinnerTimers.current.get(id);
     if (spinnerTimer) clearTimeout(spinnerTimer);
     spinnerTimers.current.delete(id);
+    stallStartedAt.current.delete(id);
     setBufferingId(current => current === id ? null : current);
+    setError(current => current.startsWith('This Clip is still buffering.') ? '' : current);
   };
 
   // Some mobile browsers emit waiting/stalled while frames are still advancing.
   // Actual playback progress is the reliable signal for hiding the spinner.
   const handleVideoProgress = id => {
     const video = videoRefs.current.get(id);
-    if (!video || id !== activeId || video.paused || video.readyState < 2) return;
+    if (!video || id !== activeId) return;
     const timer = retryTimers.current.get(id);
     if (timer) clearTimeout(timer);
     retryTimers.current.delete(id);
     const spinnerTimer = spinnerTimers.current.get(id);
     if (spinnerTimer) clearTimeout(spinnerTimer);
     spinnerTimers.current.delete(id);
-    if (video.currentTime >= 20) retryCounts.current.set(id, 0);
-    const frameEntry = frameWatchdogs.current.get(id);
-    if (frameEntry) { /* frame callbacks independently verify that pixels are presented */ }
-    setBufferingId(current => current === id ? null : current);
-    setError(current => current.startsWith('This Reel is taking longer to load.') || current.startsWith('This Reel keeps losing its video stream.') ? '' : current);
+    if (video.readyState >= 2 && !video.paused) {
+      stallStartedAt.current.delete(id);
+      setBufferingId(value => value === id ? null : value);
+      setError(value => value.startsWith('This Clip is still buffering.') ? '' : value);
+    }
+    maybePreloadNext(id);
   };
 
   const updateReel = (id, updater) => setReels(old=>old.map(r=>r.id===id?updater(r):r));
@@ -534,9 +437,15 @@ export default function Reels({ user }) {
       const ext = mime.includes('webm') ? 'webm' : mime.includes('quicktime') ? 'mov' : 'mp4';
       path = user.id+'/reels/'+reelId+'.'+ext;
       const {error:uploadError} = await supabase.storage.from(BUCKET).upload(path,uploadFile,{
-        contentType:mime,cacheControl:'3600',upsert:false
+        contentType:mime,cacheControl:'31536000',upsert:false
       });
       if (uploadError) throw uploadError;
+      const posterBlob = await createVideoPoster(file);
+      const posterPath = path + '.poster.jpg';
+      const {error:posterUploadError} = await supabase.storage.from(BUCKET).upload(posterPath,posterBlob,{
+        contentType:'image/jpeg',cacheControl:'31536000',upsert:false
+      });
+      if (posterUploadError) console.warn('Clip poster upload failed:', posterUploadError.message);
       const {error:updateError} = await supabase.from('unitary_reel_containers')
         .update({media_path:path,status:'PUBLISHED',published_at:new Date().toISOString()})
         .eq('id',reelId).eq('user_id',user.id);
@@ -546,7 +455,7 @@ export default function Reels({ user }) {
       setNotice('Your Clip is published.');
       await loadReels();
     } catch(e) {
-      if (path) await supabase.storage.from(BUCKET).remove([path]);
+      if (path) await supabase.storage.from(BUCKET).remove([path, path + '.poster.jpg']);
       if (reelId) await supabase.from('unitary_reel_containers').delete().eq('id',reelId).eq('user_id',user.id);
       setError(e?.message || 'Could not publish this Reel.');
       setExportProgress(null);
@@ -661,11 +570,30 @@ export default function Reels({ user }) {
 
   const filteredReels = useMemo(()=>savedOnly?reels.filter(r=>savedIds.includes(r.id)):reels,[reels,savedIds,savedOnly]);
 
-  useEffect(()=>{
-    if (!activeId || !scrollRef.current) return;
-    const node = videoRefs.current.get(activeId);
-    if (node) node.scrollIntoView({block:'start'});
-  },[activeId]);
+  const maybePreloadNext = useCallback((id) => {
+    const current = videoRefs.current.get(id);
+    if (!current || id !== activeId || !filteredReels.length) return;
+    let bufferedAhead = 0;
+    for (let index = 0; index < current.buffered.length; index += 1) {
+      const start = current.buffered.start(index);
+      const end = current.buffered.end(index);
+      if (current.currentTime >= start - 0.25 && current.currentTime <= end) {
+        bufferedAhead = Math.max(bufferedAhead, end - current.currentTime);
+      }
+    }
+    if (bufferedAhead < 5) return;
+    const currentIndex = filteredReels.findIndex(item => item.id === id);
+    const next = filteredReels[currentIndex + 1];
+    if (!next) return;
+    const nextVideo = videoRefs.current.get(next.id);
+    if (!nextVideo || nextVideo === current) return;
+    nextVideo.preload = 'metadata';
+    const nextUrl = nextVideo.dataset.sourceUrl || next.url || '';
+    if (nextUrl && !nextVideo.getAttribute('src')) {
+      nextVideo.setAttribute('src', nextUrl);
+      loadedClipIds.current.add(next.id);
+    }
+  },[activeId,filteredReels]);
 
   return <div className="fixed inset-x-0 top-0 bottom-[66px] lg:bottom-0 z-[25] flex justify-center bg-black text-white">
     <div className="relative flex h-full w-full max-w-[520px] flex-col overflow-hidden border-x border-white/10 bg-black">
@@ -681,27 +609,22 @@ export default function Reels({ user }) {
         {loading?<div className="flex h-full items-center justify-center gap-2 text-sm text-white/70"><LoaderCircle className="animate-spin"/> Loading Clips…</div>
         :filteredReels.length===0?<div className="flex h-full flex-col items-center justify-center px-8 text-center"><div className="mb-4 rounded-3xl bg-violet-600/20 p-5"><Clapperboard size={34}/></div><h2 className="text-xl font-bold">{savedOnly?'No saved Clips yet':'Your Clips feed is ready'}</h2><p className="mt-2 text-sm leading-6 text-white/60">{savedOnly?'Save Clips to find them here.':'Be the first to share a short video with your community.'}</p>{!savedOnly&&<button onClick={()=>setComposerOpen(true)} className="mt-5 rounded-full bg-violet-600 px-5 py-3 text-sm font-semibold">Create your first Clip</button>}</div>
         :filteredReels.map(reel=><article key={reel.id} className="relative h-full min-h-full snap-start snap-always overflow-hidden bg-black" data-reel-id={reel.id}>
-          <video
-            key={reel.id+':'+reel.url}
-            ref={node=>{if(node){videoRefs.current.set(reel.id,node);if(reel.resumeAt>0)node.dataset.resumeAt=String(reel.resumeAt);}else videoRefs.current.delete(reel.id);}}
-            data-reel-id={reel.id}
-            src={activeId===reel.id ? reel.url : undefined}
-            poster=""
-            playsInline
-            loop
+          <ClipVideo
+            key={reel.id}
+            reelId={reel.id}
+            url={reel.url}
+            poster={reel.poster}
+            active={activeId===reel.id}
             muted={muted}
-            preload={activeId===reel.id?'auto':'none'}
-            className="absolute inset-0 h-full w-full object-cover"
-            onClick={()=>handleVideoTap(reel.id)}
-            onLoadStart={()=>{if(activeId===reel.id)setBufferingId(reel.id);}}
-            onLoadedMetadata={()=>handleVideoMetadata(reel.id)}
-            onWaiting={()=>{if(activeId===reel.id)handleVideoWaiting(reel.id);}}
-            onStalled={()=>{if(activeId===reel.id)handleVideoWaiting(reel.id);}}
-            onPlaying={()=>handleVideoPlaying(reel.id)}
-            onTimeUpdate={()=>handleVideoProgress(reel.id)}
-            onError={event=>{const code=event.currentTarget.error?.code;if(code===2){handleVideoWaiting(reel.id);}else{setBufferingId(null);setError(code===3||code===4?'This video format cannot be decoded by this browser. Use an MP4 with H.264 video and AAC audio.':'This Reel could not play. Tap the video to retry.');}}}
+            videoRefs={videoRefs}
+            onTap={handleVideoTap}
+            onWaiting={handleVideoWaiting}
+            onMetadata={handleVideoMetadata}
+            onPlaying={handleVideoPlaying}
+            onProgress={handleVideoProgress}
+            onError={(id,code)=>{if(code===2){handleVideoWaiting(id);}else{setBufferingId(null);setError(code===3||code===4?'This video format cannot be decoded by this browser. Use an MP4 with H.264 video and AAC audio.':'This Clip could not play.');}}}
           />
-          {bufferingId===reel.id&&activeId===reel.id&&<div data-buffering-spinner="true" className="pointer-events-none absolute inset-0 z-[5] flex items-center justify-center"><div className="rounded-full bg-black/55 p-3"><LoaderCircle size={30} className="animate-spin"/></div></div>}
+          {bufferingId===reel.id&&activeId===reel.id&&<div data-buffering-spinner="true" className="pointer-events-none absolute right-4 top-1/2 z-[5] -translate-y-1/2"><div className="rounded-full bg-black/55 p-2"><LoaderCircle size={20} className="animate-spin"/></div></div>}
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/30"/>
           <div className="pointer-events-none absolute bottom-4 left-4 z-10 rounded-md bg-black/50 px-2 py-1 text-[10px] font-black tracking-widest text-white/80">UNITARY</div>
           <div className="absolute bottom-5 left-4 right-[76px] z-10">
