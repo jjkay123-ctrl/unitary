@@ -34,3 +34,10 @@ jobs:
         env:
           UNITARY_AUTOTEST_A_EMAIL: ${{ secrets.UNITARY_AUTOTEST_A_EMAIL }}
           UNITARY_AUTOTEST_A_PASSWORD: ${{ secrets.UNITARY_AUTOTEST_A_PASSWORD }}
+      - name: Upload failure screenshot
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: memos-test-failure
+          path: memos-test-failure.png
+          if-no-files-found: ignore
