@@ -1,11 +1,17 @@
 -- Memos expiry cleanup scheduling.
 -- pg_cron and pg_net are enabled. The hourly job is active but safely no-ops
 -- until the project secret key is stored in Vault under memos_cleanup_api_key.
-select vault.create_secret(
-  'https://xyjpstrnyeiqhbajkxbs.supabase.co',
-  'memos_project_url',
-  'Unitary Memos cleanup endpoint base URL'
-);
+do $
+begin
+  if not exists (select 1 from vault.secrets where name = 'memos_project_url') then
+    perform vault.create_secret(
+      'https://xyjpstrnyeiqhbajkxbs.supabase.co',
+      'memos_project_url',
+      'Unitary Memos cleanup endpoint base URL'
+    );
+  end if;
+end;
+$;
 
 create or replace function public.invoke_memos_cleanup_if_configured()
 returns void
