@@ -163,3 +163,27 @@ using (
   bucket_id = 'status'
   and (storage.foldername(name))[1] = (select auth.uid())::text
 );
+
+
+-- Views can only be recorded by a viewer who is allowed to see the status.
+drop policy if exists "Viewers record their own status views" on public.status_views;
+create policy "Viewers record their own status views" on public.status_views
+for insert to authenticated
+with check (
+  viewer_id = (select auth.uid())
+  and exists (
+    select 1
+    from public.statuses s
+    join public.follows f
+      on f.follower_id = (select auth.uid())
+     and f.following_id = s.user_id
+    where s.id = status_id
+      and s.user_id <> (select auth.uid())
+      and s.expires_at > now()
+      and (
+        s.audience_type = 'contacts'
+        or (s.audience_type = 'except' and not ((select auth.uid()) = any(coalesce(s.audience_user_ids, '{}'::uuid[]))))
+        or (s.audience_type = 'only' and (select auth.uid()) = any(coalesce(s.audience_user_ids, '{}'::uuid[])))
+      )
+  )
+);
