@@ -351,20 +351,36 @@ export default function DirectMessages({ user }) {
     const uploadedPaths = [];
     const rows = [];
     try {
-      for (let i = 0; i < chosenFiles.length; i++) {
-        const file = chosenFiles[i];
-        const mime = fileMime(file);
-        const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-100) || 'attachment';
-        const path = user.id + '/' + selectedId + '/' + messageId + '/' + crypto.randomUUID() + '-' + safeName;
-        const { error: uploadError } = await supabase.storage.from(CHAT_BUCKET).upload(path, file, { contentType: mime, cacheControl: '3600', upsert: false });
-        if (uploadError) throw uploadError;
-        uploadedPaths.push(path);
-        rows.push({
-          message_id: messageId, sender_id: user.id, recipient_id: selectedId,
-          media_type: classifyAttachment(mime), storage_path: path, external_url: null,
-          file_name: file.name, mime_type: mime, file_size: file.size, sort_order: i
-        });
+      // Upload a small batch concurrently instead of waiting for every file in sequence.
+      // A limit of three keeps the request load manageable on mobile connections.
+      for (let start = 0; start < chosenFiles.length; start += 3) {
+        const batch = chosenFiles.slice(start, start + 3);
+        const results = await Promise.allSettled(batch.map(async (file, offset) => {
+          const index = start + offset;
+          const mime = fileMime(file);
+          const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-100) || 'attachment';
+          const storagePath = user.id + '/' + selectedId + '/' + messageId + '/' + crypto.randomUUID() + '-' + safeName;
+          const { error: uploadError } = await supabase.storage.from(CHAT_BUCKET).upload(storagePath, file, { contentType: mime, cacheControl: '3600', upsert: false });
+          if (uploadError) throw uploadError;
+          return {
+            path: storagePath,
+            row: {
+              message_id: messageId, sender_id: user.id, recipient_id: selectedId,
+              media_type: classifyAttachment(mime), storage_path: storagePath, external_url: null,
+              file_name: file.name, mime_type: mime, file_size: file.size, sort_order: index
+            }
+          };
+        }));
+        for (const result of results) {
+          if (result.status === 'fulfilled') {
+            uploadedPaths.push(result.value.path);
+            rows.push(result.value.row);
+          }
+        }
+        const failed = results.find(result => result.status === 'rejected');
+        if (failed) throw failed.reason;
       }
+      rows.sort((a, b) => a.sort_order - b.sort_order);
       const { data, error: rowError } = await supabase.from('unitary_message_attachments').insert(rows).select('*');
       if (rowError) throw rowError;
       const ready = await Promise.all((data || []).map(async item => {
@@ -391,6 +407,7 @@ export default function DirectMessages({ user }) {
         .select('id,sender_id,recipient_id,body,created_at,read_at').single();
       if (sendError) throw sendError;
       message = data;
+      if (files.length) setNotice('Uploading ' + files.length + ' attachment' + (files.length === 1 ? '' : 's') + '…');
       const attachments = files.length ? await uploadFiles(message.id, files) : [];
       setMessages(old => [...old, { ...message, attachments }]);
       setDraft('');
