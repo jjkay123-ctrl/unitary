@@ -76,10 +76,11 @@ async function createVideoFilmstrip(file, duration) {
     for (let i = 0; i < count; i += 1) {
       const time = Math.min(Math.max(0, duration - 0.08), duration * (i / (count - 1)));
       await new Promise(resolve => {
-        const done = () => resolve();
+        const done = () => { video.onseeked = null; video.onerror = null; resolve(); };
+        if (Math.abs((video.currentTime || 0) - time) < 0.01 && video.readyState >= 2) return done();
         video.onseeked = done;
         video.onerror = done;
-        try { video.currentTime = time; } catch { resolve(); }
+        try { video.currentTime = time; } catch { done(); }
       });
       if (!video.videoWidth || !video.videoHeight) continue;
       const canvas = document.createElement('canvas');
@@ -598,7 +599,7 @@ export default function Memos({ user, active = true }) {
         </div>}
         {overlays.length>0&&<div className="mb-2 space-y-2">{overlays.map(o=><div key={o.id} className="flex items-center gap-2 rounded-xl bg-white/5 p-2"><input value={o.text} onChange={e=>setOverlays(old=>old.map(x=>x.id===o.id?{...x,text:e.target.value}:x))} className="min-w-0 flex-1 bg-transparent text-xs outline-none"/><button onClick={()=>setOverlays(old=>old.map(x=>x.id===o.id?{...x,size:Math.max(12,x.size-3)}:x))} className="rounded bg-white/10 px-2 py-1 text-xs">−</button><button onClick={()=>setOverlays(old=>old.map(x=>x.id===o.id?{...x,size:Math.min(64,x.size+3)}:x))} className="rounded bg-white/10 px-2 py-1 text-xs">+</button><input type="color" value={o.color} onChange={e=>setOverlays(old=>old.map(x=>x.id===o.id?{...x,color:e.target.value}:x))} className="h-7 w-7 bg-transparent"/><button onClick={()=>setOverlays(old=>old.filter(x=>x.id!==o.id))} className="text-xs text-rose-200">Delete</button></div>)}</div>}
         {mediaKind==='video'&&<div className="mb-3 rounded-xl bg-white/5 p-3" data-testid="memo-video-trimmer"><p className="mb-2 text-xs text-purple-100/60">Trim · maximum 60 seconds</p>
-          {filmstrip.length>0&&<div className="mb-3 grid grid-cols-7 gap-1" aria-label="Video filmstrip">{filmstrip.map((frame,index)=><img key={index} src={frame} alt={`Video frame ${index+1}`} className="h-12 min-w-0 w-full rounded object-cover"/>)}</div>}<label className="block text-xs">Start: {trimStart.toFixed(1)}s<input type="range" min="0" max="59" step=".5" value={trimStart} onChange={e=>{setTrimStart(Number(e.target.value));setTrimEnd(x=>Math.max(x,Number(e.target.value)+1));}} className="w-full"/></label><label className="mt-2 block text-xs">End: {trimEnd.toFixed(1)}s<input type="range" min="1" max={Math.min(60,videoDuration)} step=".5" value={trimEnd} onChange={e=>setTrimEnd(Math.max(trimStart+1,Number(e.target.value)))} className="w-full"/></label></div>}
+          {filmstrip.length>0&&<div className="mb-3 grid grid-cols-7 gap-1" aria-label="Video filmstrip">{filmstrip.map((frame,index)=><img key={index} src={frame} alt={`Video frame ${index+1}`} className="h-12 min-w-0 w-full rounded object-cover"/>)}</div>}<label className="block text-xs">Start: {trimStart.toFixed(1)}s<input aria-label="Trim start" type="range" min="0" max={Math.max(0,Math.min(59,videoDuration-1))} step=".5" value={Math.min(trimStart,Math.max(0,videoDuration-1))} onChange={e=>{setTrimStart(Number(e.target.value));setTrimEnd(x=>Math.min(videoDuration,Math.max(x,Number(e.target.value)+1)));}} className="w-full"/></label><label className="mt-2 block text-xs">End: {trimEnd.toFixed(1)}s<input aria-label="Trim end" type="range" min={Math.min(videoDuration,Math.max(1,trimStart+1))} max={Math.min(60,videoDuration)} step=".5" value={Math.min(trimEnd,Math.min(60,videoDuration))} onChange={e=>setTrimEnd(Math.min(videoDuration,Math.max(trimStart+1,Number(e.target.value))))} className="w-full"/></label></div>}
         <input value={caption} onChange={e=>setCaption(e.target.value)} placeholder="Add a caption..." className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm outline-none"/>
         <button onClick={()=>setStep('audience')} disabled={mediaKind==='text'&&!text.trim()} className="mt-3 w-full rounded-xl bg-purple-600 py-3 font-semibold disabled:opacity-50">Next</button>
       </div>}
