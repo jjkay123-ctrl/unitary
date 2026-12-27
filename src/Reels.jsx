@@ -225,6 +225,16 @@ export default function Reels({ user }) {
     setCommentBusy(false);
   };
 
+  const editReel = async reel => {
+    const next = window.prompt('Edit Reel caption', reel.caption || '');
+    if (next === null) return;
+    const {error:editError} = await supabase.from('unitary_reel_containers')
+      .update({caption:next.trim()}).eq('id',reel.id).eq('user_id',user.id);
+    if (editError) setError(editError.message);
+    else { updateReel(reel.id,r=>({...r,caption:next.trim()})); setNotice('Reel caption updated.'); }
+    setMenuReel(null);
+  };
+
   const deleteReel = async reel => {
     if (reel.user_id!==user.id) return;
     if (!window.confirm('Delete this Reel?')) return;
@@ -337,6 +347,7 @@ export default function Reels({ user }) {
         <div className="w-full rounded-t-3xl border border-white/10 bg-[#120a24] p-4" onClick={e=>e.stopPropagation()}>
           <div className="mb-3 flex items-center justify-between"><h2 className="font-bold">Reel options</h2><button onClick={()=>setMenuReel(null)}><X/></button></div>
           <button onClick={()=>downloadReel(menuReel)} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm hover:bg-white/5"><Download size={18}/> Download Reel</button>
+          {menuReel.user_id===user.id&&<button onClick={()=>editReel(menuReel)} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm hover:bg-white/5"><Clapperboard size={18}/> Edit caption</button>}
           {menuReel.user_id===user.id&&<button onClick={()=>deleteReel(menuReel)} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-rose-300 hover:bg-white/5"><Trash2 size={18}/> Delete Reel</button>}
           {menuReel.user_id!==user.id&&<button onClick={async()=>{const choice=window.prompt('Report reason: spam, bullying, inappropriate, misinformation, or other','inappropriate');if(!choice){setMenuReel(null);return;}const reason=choice.trim().toLowerCase();if(!['spam','bullying','inappropriate','misinformation','other'].includes(reason)){setError('Choose one of the listed report reasons.');return;}const result=await supabase.from('unitary_reel_reports').insert({reel_id:menuReel.id,reporter_id:user.id,reason});if(result.error)setError(result.error.code==='23505'?'You have already reported this Reel.':result.error.message);else setNotice('Report submitted. Thank you for helping keep Unitary safe.');setMenuReel(null);}} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm hover:bg-white/5"><Flag size={18}/> Report Reel</button>}
         </div>
