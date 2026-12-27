@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from './supabaseClient.js';
 import DirectMessages from './DirectMessages.jsx';
+import GroupMessages from './GroupMessages.jsx';
 import { ImagePlus, Heart, ThumbsDown, Bookmark, MessageCircle, Send, X, ChevronLeft, ChevronRight, Plus, Video, LoaderCircle, MoreHorizontal, Volume2, Trash2 } from 'lucide-react';
 
 const MAX_MEDIA = 24;
@@ -35,6 +36,7 @@ function Avatar({ profile, fallback = 'U', size = 'h-10 w-10' }) {
 }
 
 export default function HomeFeed({ user, view = 'home' }) {
+  const [messageMode,setMessageMode]=useState('direct');
   const [posts, setPosts] = useState([]);
   const [stories, setStories] = useState([]);
   const [notes, setNotes] = useState([]);
@@ -434,8 +436,12 @@ export default function HomeFeed({ user, view = 'home' }) {
       </div>
     </section>
     <section className="rounded-3xl border border-white/10 bg-[#10091f]/75 p-5">
-      <div className="mb-4 flex items-center justify-between"><h2 className="font-semibold">Messages</h2><span className="text-xs text-purple-100/45">Direct messages</span></div>
-      <DirectMessages user={user}/>
+      <div className="mb-4 flex items-center justify-between"><h2 className="font-semibold">Messages</h2><span className="text-xs text-purple-100/45">Private chats and calls</span></div>
+      <div className="mb-4 grid grid-cols-2 gap-2 rounded-xl border border-white/10 bg-black/20 p-1">
+        <button type="button" onClick={()=>setMessageMode('direct')} className={'rounded-lg px-3 py-2 text-xs font-semibold '+(messageMode==='direct'?'bg-violet-600 text-white':'text-purple-100/60')}>Direct messages</button>
+        <button type="button" onClick={()=>setMessageMode('groups')} className={'rounded-lg px-3 py-2 text-xs font-semibold '+(messageMode==='groups'?'bg-violet-600 text-white':'text-purple-100/60')}>Group chats</button>
+      </div>
+      {messageMode==='direct'?<DirectMessages user={user}/>:<GroupMessages user={user}/ >}
     </section>
     </section>}
     {view === 'home' && <>
