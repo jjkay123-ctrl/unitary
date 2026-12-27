@@ -301,7 +301,7 @@ export default function Reels({ user }) {
     },{root:scrollRef.current,threshold:0.6});
     videoRefs.current.forEach(video=>video&&observer.observe(video));
     return ()=>observer.disconnect();
-  },[reels]);
+  },[reels,savedOnly,savedIds]);
 
   useEffect(()=>{
     for (const [id,video] of videoRefs.current.entries()) {
