@@ -157,7 +157,7 @@ const ClipVideo = memo(function ClipVideo({
     onLoadStart={() => { if (active) onWaiting(reelId, true); }}
     onLoadedMetadata={() => onMetadata(reelId)}
     onWaiting={() => onWaiting(reelId)}
-    onStalled={() => onWaiting(reelId)}
+    onStalled={() => onWaiting(reelId, true)}
     onPlaying={() => onPlaying(reelId)}
     onTimeUpdate={() => onProgress(reelId)}
     onError={event => onError(reelId, event.currentTarget.error?.code)}
