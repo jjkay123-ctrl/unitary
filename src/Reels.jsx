@@ -234,7 +234,16 @@ export default function Reels({ user }) {
         .order('published_at',{ascending:false})
         .limit(60);
       if (reelsError) throw reelsError;
-      const list = rows || [];
+      const legacyRows = rows || [];
+      let clipRows = [];
+      try {
+        const { data: modern, error: modernError } = await supabase.from('clips').select('*').eq('status','ready').order('created_at',{ascending:false}).limit(60);
+        if (modernError) throw modernError;
+        clipRows = (modern || []).map(r => ({...r,is_new_clip:true,media_path:null,poster_path:null,status:'PUBLISHED',published_at:r.created_at,url:r.video_url_high,poster:r.thumbnail_url}));
+      } catch (modernError) {
+        if (modernError?.code !== '42P01' && !String(modernError?.message||'').toLowerCase().includes('does not exist')) console.warn('New Clips table is not ready:',modernError.message);
+      }
+      const list = [...clipRows, ...legacyRows].sort((a,b)=>new Date(b.published_at||b.created_at)-new Date(a.published_at||a.created_at));
       if (!list.length) { setReels([]); setLoading(false); return; }
       const ids = [...new Set(list.map(r=>r.user_id))];
       const reelIds = list.map(r=>r.id);
@@ -255,15 +264,15 @@ export default function Reels({ user }) {
       const profileMap = new Map((profilesRes.data||[]).map(p=>[p.id,p]));
       const commentProfileMap = new Map((commentProfilesRes.data||[]).map(p=>[p.id,p]));
       const hydrated = await Promise.all(list.map(async r=>{
-        let clipUrl = signedUrlCache.current.get(r.id);
-        if (!clipUrl) {
+        let clipUrl = r.is_new_clip ? (r.video_url_high || r.url) : signedUrlCache.current.get(r.id);
+        if (!r.is_new_clip && !clipUrl) {
           const signed = await mediaUrl(r.media_path);
           if (signed.error) throw signed.error;
           clipUrl = signed.data.signedUrl;
           signedUrlCache.current.set(r.id, clipUrl);
         }
-        let posterUrl = posterUrlCache.current.get(r.id) || '';
-        if (!posterUrl && r.poster_path) {
+        let posterUrl = r.is_new_clip ? (r.thumbnail_url || r.poster) : (posterUrlCache.current.get(r.id) || '');
+        if (!r.is_new_clip && !posterUrl && r.poster_path) {
           const posterResult = await mediaUrl(r.poster_path);
           if (!posterResult.error && posterResult.data?.signedUrl) {
             posterUrl = posterResult.data.signedUrl;
