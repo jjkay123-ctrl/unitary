@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from './supabaseClient.js';
 import DirectMessages from './DirectMessages.jsx';
 import GroupMessages from './GroupMessages.jsx';
-import { ImagePlus, Heart, ThumbsDown, Bookmark, MessageCircle, Send, X, ChevronLeft, ChevronRight, Plus, Video, LoaderCircle, MoreHorizontal, Volume2, Trash2 } from 'lucide-react';
+import { Camera, ImagePlus, Heart, ThumbsDown, Bookmark, MessageCircle, Send, X, ChevronLeft, ChevronRight, Plus, Video, LoaderCircle, MoreHorizontal, Volume2, Trash2 } from 'lucide-react';
 
 const MAX_MEDIA = 24;
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
