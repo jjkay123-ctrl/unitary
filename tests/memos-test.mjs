@@ -42,8 +42,13 @@ try {
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await page.getByRole('button', { name: 'Publish Memo' }).click();
 
-  await page.getByText('Your Memo has been posted.', { exact: true }).waitFor({ timeout: 30000 });
-  console.log('PASS: text Memo is published.');
+  await page.waitForTimeout(10000);
+  const publishedNotice = page.getByText('Your Memo has been posted.', { exact: true });
+  if (!(await publishedNotice.isVisible().catch(() => false))) {
+    const visibleText = await page.locator('body').innerText().catch(() => 'Unable to read page text.');
+    throw new Error('Photo Memo did not publish. Current page message: ' + visibleText.slice(-2200));
+  }
+  console.log('PASS: photo Memo is published.');
 
   const myStatus = page.getByRole('button').filter({ hasText: 'My status' }).first();
   await myStatus.click();
