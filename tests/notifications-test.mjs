@@ -30,7 +30,7 @@ try{
     const alerts=await page.getByRole('alert').allTextContents().catch(()=>[]);
     const diagnostics=await page.evaluate(async()=>{
       let worker='unavailable',subscribed=false,registrationScope=null;
-      try{const registration=await navigator.serviceWorker.ready;worker=registration.active?.state||'no-active-worker';registrationScope=registration.scope;subscribed=Boolean(await registration.pushManager.getSubscription());}
+      try{const registration=await Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>setTimeout(()=>reject(new Error('service worker readiness timed out')),10000))]);worker=registration.active?.state||'no-active-worker';registrationScope=registration.scope;subscribed=Boolean(await registration.pushManager.getSubscription());}
       catch(error){worker=error?.message||String(error);}
       return{secureContext:isSecureContext,notificationPermission:Notification.permission,serviceWorkerController:Boolean(navigator.serviceWorker?.controller),worker,registrationScope,pushManager:'PushManager'in window,subscribed};
     }).catch(error=>({diagnosticsError:error?.message||String(error)}));
