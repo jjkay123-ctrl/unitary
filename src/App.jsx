@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { supabase, supabaseConfigured } from './supabaseClient.js';
 import HomeFeed from './HomeFeed.jsx';
+import Reels from './Reels.jsx';
 
 const navigation = [
   { id: 'home', label: 'Home', icon: Home },
@@ -248,7 +249,7 @@ export default function App() {
 
             {(activeTab === 'home' || activeTab === 'messages') && <HomeFeed user={user} view={activeTab} />}
 
-            {activeTab === 'reels' && <EmptyPanel icon={Clapperboard} title="Reels" description="Your short-video feed will live here. Video upload, playback, and swipe navigation still need to be connected." />}
+            {activeTab === 'reels' && <Reels user={user} />}
             {activeTab === 'search' && <EmptyPanel icon={Compass} title="Discover" description="Find people and explore posts from the Unitary community. Discovery will appear here when the people and posts data are connected." />}
             {activeTab === 'profile' && (
               <div className="space-y-5">
