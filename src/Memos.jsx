@@ -443,7 +443,7 @@ export default function Memos({ user, active = true }) {
     try{
       const {error:e}=await supabase.from('unitary_messages').insert({
         sender_id:user.id,recipient_id:currentStatus.user_id,
-        body:messageText,status_reply:{status_id:currentStatus.id,caption:currentStatus.caption||currentStatus.text_content||'',thumbnail_url:currentStatus.posterSigned||currentStatus.mediaSigned||null}
+        body:messageText,status_reply:{status_id:currentStatus.id,caption:currentStatus.caption||currentStatus.text_content||'',thumbnail_path:currentStatus.thumbnail_url||currentStatus.media_url||null}
       });
       if(e)throw e;
       setReply('');setNotice('Reply sent in Messages.');
@@ -505,6 +505,7 @@ export default function Memos({ user, active = true }) {
 
     {screen==='compose'&&<>
       <div className="mb-3 flex items-center justify-between"><button onClick={()=>{stopCamera();setScreen('list');}} className="rounded-full p-2"><ChevronLeft/></button><p className="font-semibold">{step==='capture'?'Create a Memo':step==='edit'?'Edit Memo':'Choose audience'}</p><button onClick={()=>{stopCamera();setScreen('list');}} className="rounded-full p-2"><X/></button></div>
+      {notice&&<p role="status" className="mb-2 rounded-xl bg-emerald-500/10 px-3 py-2 text-xs text-emerald-100">{notice}</p>}
       {step==='capture'&&<div className="relative mx-auto flex aspect-[9/16] max-h-[68vh] w-full max-w-sm flex-col overflow-hidden rounded-3xl border border-white/10 bg-black">
         {cameraOn?<video ref={cameraRef} autoPlay muted playsInline className="h-full w-full object-cover"/>:
           <div className="flex flex-1 flex-col items-center justify-center gap-4 bg-gradient-to-br from-[#17102c] to-black"><Camera size={44} className="text-purple-200"/><p className="text-sm text-purple-100/65">Camera preview</p><button onClick={openCamera} className="rounded-full bg-purple-600 px-5 py-3 text-sm font-semibold">Open camera</button></div>}
@@ -521,7 +522,7 @@ export default function Memos({ user, active = true }) {
         <div className="relative aspect-[9/16] max-h-[58vh] overflow-hidden rounded-3xl border border-white/10 bg-black" onPointerMove={e=>{if(drawingRef.current){const r=e.currentTarget.getBoundingClientRect();const point={x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height,color:penColor};drawPathsRef.current.push(point);}}} onPointerUp={()=>{drawingRef.current=false;setDrawPaths([...drawPathsRef.current]);}}>
           {mediaKind==='text'?<div className="flex h-full items-center justify-center p-8 text-center" style={{background}}><textarea value={text} onChange={e=>setText(e.target.value)} placeholder="Type your Memo..." className="w-full resize-none bg-transparent text-center text-3xl font-bold text-white outline-none placeholder:text-white/50" style={{fontFamily:font}}/></div>:
             mediaKind==='video'?<video ref={videoRef} src={preview} controls playsInline className={'h-full w-full '+(cropMode?'object-cover':'object-contain')}/>:<img src={preview} alt="Memo preview" className={'h-full w-full '+(cropMode?'object-cover':'object-contain')}/>}
-          {overlays.map(o=><div key={o.id} onPointerUp={e=>moveOverlay(o.id,e)} className="absolute -translate-x-1/2 -translate-y-1/2 touch-none rounded-lg bg-black/20 px-2 py-1 font-semibold" style={{left:o.x+'%',top:o.y+'%',fontSize:o.size,color:o.color}}>{o.text}</div>)}
+          {overlays.map(o=><div key={o.id} onPointerDown={e=>e.currentTarget.setPointerCapture(e.pointerId)} onPointerMove={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))moveOverlay(o.id,e);}} className="absolute -translate-x-1/2 -translate-y-1/2 touch-none rounded-lg bg-black/20 px-2 py-1 font-semibold" style={{left:o.x+'%',top:o.y+'%',fontSize:o.size,color:o.color}}>{o.text}</div>)}
           <svg className="pointer-events-none absolute inset-0 h-full w-full">{drawPaths.map((p,i)=>i>0?<line key={i} x1={drawPaths[i-1].x*100+'%'} y1={drawPaths[i-1].y*100+'%'} x2={p.x*100+'%'} y2={p.y*100+'%'} stroke={p.color} strokeWidth="4" strokeLinecap="round"/>:null)}</svg>
         </div>
         <div className="my-3 flex flex-wrap items-center justify-center gap-2">
