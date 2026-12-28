@@ -39,6 +39,7 @@ export default function App() {
   const [loading, setLoading] = useState(supabaseConfigured);
   const [activeTab, setActiveTab] = useState(() => (new URLSearchParams(window.location.search).has('incomingCall') || new URLSearchParams(window.location.search).has('incomingGroupCall')) ? 'messages' : 'home');
   const [busy, setBusy] = useState(false);
+  const [clipComposerOpen, setClipComposerOpen] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [email, setEmail] = useState('');
@@ -255,7 +256,7 @@ export default function App() {
 
             {(activeTab === 'home' || activeTab === 'messages') && <Suspense fallback={<ComponentLoading />}><HomeFeed user={user} view={activeTab} onOpenMemos={() => setActiveTab("memos")} /></Suspense>}
 
-            {activeTab === 'reels' && <Suspense fallback={<ComponentLoading />}><Reels user={user} /></Suspense>}
+            {activeTab === 'reels' && <Suspense fallback={<ComponentLoading />}><Reels user={user} onComposerChange={setClipComposerOpen} /></Suspense>}
             <Suspense fallback={null}><Memos user={user} active={activeTab === 'memos'} /></Suspense>
             {activeTab === 'search' && <EmptyPanel icon={Compass} title="Discover" description="Find people and explore posts from the Unitary community. Discovery will appear here when the people and posts data are connected." />}
             {activeTab === 'profile' && (
@@ -278,7 +279,7 @@ export default function App() {
         </section>
       </div>
 
-      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-[#090511]/95 px-2 pb-[max(env(safe-area-inset-bottom),8px)] pt-2 backdrop-blur-xl lg:hidden" aria-label="Bottom navigation">
+      <nav style={clipComposerOpen ? { display: "none" } : undefined} className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-[#090511]/95 px-2 pb-[max(env(safe-area-inset-bottom),8px)] pt-2 backdrop-blur-xl lg:hidden" aria-label="Bottom navigation">
         <div className="mx-auto flex max-w-xl items-center justify-around">
           {navigation.map(({ id, label, icon: Icon }) => (
             <button key={id} onClick={() => setActiveTab(id)} aria-label={label} aria-current={activeTab === id ? 'page' : undefined} className={`flex min-w-0 flex-1 flex-col items-center gap-1 rounded-xl py-1.5 transition ${activeTab === id ? 'text-white' : 'text-purple-200/55'}`}>
