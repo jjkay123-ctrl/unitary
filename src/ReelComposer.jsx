@@ -82,7 +82,7 @@ export default function ReelComposer({user,onClose,onPublished}){
    const highInfo=await verify(high,'HIGH MP4');
    await verify(low,'LOW MP4');
    PR(80);
-   return {high,low,duration:clipDuration,width:highInfo.width,height:highInfo.height};
+   return {high,low,duration:clipDuration,trimStart,trimEnd,width:highInfo.width,height:highInfo.height};
   }catch(e){
    console.error('[Clips:encode] Processing/verification failed', {message:e?.message,logs:log.slice(-40)});
    throw new Error('Could not process this video, try another');
@@ -110,7 +110,7 @@ export default function ReelComposer({user,onClose,onPublished}){
    if(!dims.width||!dims.height||!poster)throw new Error('Could not prepare the converted Clip and thumbnail.');
    ST('Uploading');const bucket=supabase.storage.from('clips');
    for(const [name,blob,type] of [['high.mp4',out.high,'video/mp4'],['low.mp4',out.low,'video/mp4'],['poster.jpg',poster,'image/jpeg']]){const {error}=await bucket.upload(base+name,blob,{contentType:type,cacheControl:'31536000',upsert:false});if(error)throw error;uploaded.push(base+name);PR(Math.round(uploaded.length/3*100))}
-   const row={id,user_id:user.id,caption,mentions:caption.match(/@[\\w.]+/g)||[],hashtags:caption.match(/#[\\w]+/g)||[],tagged_user_ids:tagged.map(p=>p.id),location:location||null,music_title:music||null,overlays:overlays.map(({kind,value,x,y,color,size})=>({kind,value,x,y,color,size})),trim_start:start,trim_end:end,video_url_high:bucket.getPublicUrl(base+'high.mp4').data.publicUrl,video_url_low:bucket.getPublicUrl(base+'low.mp4').data.publicUrl,thumbnail_url:bucket.getPublicUrl(base+'poster.jpg').data.publicUrl,duration_seconds:out.duration,width:Math.round(dims.width*Math.min(1,720/dims.width,1280/dims.height)),height:Math.round(dims.height*Math.min(1,720/dims.width,1280/dims.height)),status:'ready',created_at:new Date().toISOString()};
+   const row={id,user_id:user.id,caption,mentions:caption.match(/@[\\w.]+/g)||[],hashtags:caption.match(/#[\\w]+/g)||[],tagged_user_ids:tagged.map(p=>p.id),location:location||null,music_title:music||null,overlays:overlays.map(({kind,value,x,y,color,size})=>({kind,value,x,y,color,size})),trim_start:out.trimStart,trim_end:out.trimEnd,video_url_high:bucket.getPublicUrl(base+'high.mp4').data.publicUrl,video_url_low:bucket.getPublicUrl(base+'low.mp4').data.publicUrl,thumbnail_url:bucket.getPublicUrl(base+'poster.jpg').data.publicUrl,duration_seconds:out.duration,width:Math.round(dims.width*Math.min(1,720/dims.width,1280/dims.height)),height:Math.round(dims.height*Math.min(1,720/dims.width,1280/dims.height)),status:'ready',created_at:new Date().toISOString()};
    const {error}=await supabase.from('clips').insert(row);if(error)throw error;
    onPublished({...row,url:row.video_url_high,poster:row.thumbnail_url,is_new_clip:true});onClose();
   }catch(e){if(uploaded.length)await supabase.storage.from('clips').remove(uploaded);ER((e.message||'Publishing failed')+'. Your edits are preserved. Tap Retry.')}finally{B(false)}
