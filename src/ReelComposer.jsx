@@ -54,7 +54,7 @@ export default function ReelComposer({user,onClose,onPublished,initialFile=null}
     await ff.writeFile(inputName,await fetchFile(file));
     try{await ff.exec(['-i',inputName]);}catch{}
     const probe=log.join('\\n');
-    const durationMatch=probe.match(/Duration:\\s*(\\d{2}):(\\d{2}):(\\d{2}(?:\\.\\d+)?)/);
+    const durationMatch=probe.match(/Duration:\s*(\d{2}):(\d{2}):(\d{2}(?:\.\d+)?)/);
     inputDuration=durationMatch?(Number(durationMatch[1])*3600+Number(durationMatch[2])*60+Number(durationMatch[3])):0;
     if(!inputDuration)throw new Error('FFmpeg could not read the input duration or media streams.');
     hasAudio=/Stream #\\d+:\\d+(?:\\([^)]+\\))?: Audio:/i.test(probe);
@@ -146,7 +146,7 @@ export default function ReelComposer({user,onClose,onPublished,initialFile=null}
      const {error}=await bucket.upload(base+name,blob,{contentType:type,cacheControl:'31536000',upsert:false});
      if(error)throw error;uploaded.push(base+name);PR(80+Math.round(uploaded.length/3*18));
     }
-    const row={id,user_id:user.id,caption,mentions:caption.match(/@[\\w.]+/g)||[],hashtags:caption.match(/#[\\w]+/g)||[],tagged_user_ids:tagged.map(p=>p.id),location:location||null,music_title:music||null,overlays:overlays.map(({kind,value,x,y,color,size})=>({kind,value,x,y,color,size})),trim_start:out.trimStart,trim_end:out.trimEnd,video_url_high:bucket.getPublicUrl(base+'high.mp4').data.publicUrl,video_url_low:bucket.getPublicUrl(base+'low.mp4').data.publicUrl,thumbnail_url:bucket.getPublicUrl(base+'poster.jpg').data.publicUrl,duration_seconds:out.duration,width:Math.round(dims.width*Math.min(1,720/dims.width,1280/dims.height)),height:Math.round(dims.height*Math.min(1,720/dims.width,1280/dims.height)),status:'ready',created_at:new Date().toISOString()};
+    const row={id,user_id:user.id,caption,mentions:caption.match(/@[\w.]+/g)||[],hashtags:caption.match(/#[\w]+/g)||[],tagged_user_ids:tagged.map(p=>p.id),location:location||null,music_title:music||null,overlays:overlays.map(({kind,value,x,y,color,size})=>({kind,value,x,y,color,size})),trim_start:out.trimStart,trim_end:out.trimEnd,video_url_high:bucket.getPublicUrl(base+'high.mp4').data.publicUrl,video_url_low:bucket.getPublicUrl(base+'low.mp4').data.publicUrl,thumbnail_url:bucket.getPublicUrl(base+'poster.jpg').data.publicUrl,duration_seconds:out.duration,width:Math.round(dims.width*Math.min(1,720/dims.width,1280/dims.height)),height:Math.round(dims.height*Math.min(1,720/dims.width,1280/dims.height)),status:'ready',created_at:new Date().toISOString()};
     const {error}=await supabase.from('clips').insert(row);if(error)throw error;
     PR(100);onPublished({...row,url:row.video_url_high,poster:row.thumbnail_url,is_new_clip:true});onClose();
    }catch(error){console.error('[Clips:Stage F] Supabase upload or database insert failed',error);throw new Error('Failed at Stage F: '+(error?.message||String(error)));}
