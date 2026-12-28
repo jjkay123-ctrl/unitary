@@ -156,6 +156,7 @@ export default function Memos({ user, active = true }) {
   const [screen,setScreen] = useState('list');
   const [step,setStep] = useState('capture');
   const [file,setFile] = useState(null);
+  const [audioFile,setAudioFile] = useState(null);
   const [mediaKind,setMediaKind] = useState('photo');
   const [preview,setPreview] = useState('');
   const [text,setText] = useState('');
@@ -238,7 +239,8 @@ export default function Memos({ user, active = true }) {
         ...r,
         profile: profiles.get(r.user_id) || (r.user_id === user.id ? {id:user.id,username:user.user_metadata?.username,display_name:user.user_metadata?.display_name || user.email?.split('@')[0]} : null),
         mediaSigned: await urlFor(r.media_url),
-        posterSigned: await urlFor(r.thumbnail_url)
+        posterSigned: await urlFor(r.thumbnail_url),
+        audioSigned: await urlFor(r.audio_url)
       })));
       setRows(signed);
       setContacts(contactIds.map(id=>profiles.get(id)).filter(Boolean));
@@ -320,7 +322,7 @@ export default function Memos({ user, active = true }) {
       setMediaKind('video');
     } else { setMediaKind('photo'); setFilmstrip([]); }
     setCropMode(false); setCropZoom(1); setCropX(50); setCropY(50);
-    setFile(f);setGalleryFiles([]);setGalleryOpen(false);
+    setFile(f);setAudioFile(null);setGalleryFiles([]);setGalleryOpen(false);
     const p = URL.createObjectURL(f); setPreview(p);
     setStep('edit'); setScreen('compose'); stopCamera();
   };
@@ -428,7 +430,7 @@ export default function Memos({ user, active = true }) {
     if(draft.mediaKind==='text') return [{kind:'text',text_content:draft.text,caption:draft.caption,background_color:draft.background,font_style:draft.font,overlays:[...(draft.overlays||[]),...(draft.drawPaths?.length?[{id:'drawing',kind:'drawing',points:draft.drawPaths}]:[])],duration:5}];
     if(draft.mediaKind==='photo') {
       const photo=await compressPhoto(draft.file, {enabled:draft.cropMode,zoom:draft.cropZoom,x:draft.cropX,y:draft.cropY});
-      return [{kind:'photo',file:photo,caption:draft.caption,overlays:[...(draft.overlays||[]),...(draft.drawPaths?.length?[{id:'drawing',kind:'drawing',points:draft.drawPaths}]:[])],duration:5}];
+      return [{kind:'photo',file:photo,audioFile:draft.audioFile||null,caption:draft.caption,overlays:[...(draft.overlays||[]),...(draft.drawPaths?.length?[{id:'drawing',kind:'drawing',points:draft.drawPaths}]:[])],duration:5}];
     }
     const parts=await getVideoParts(draft.file);
     return parts.map(p=>({kind:'video',file:p.file,poster:p.poster,caption:draft.caption,overlays:[...(draft.overlays||[]),...(draft.drawPaths?.length?[{id:'drawing',kind:'drawing',points:draft.drawPaths}]:[])],duration:Math.max(1,Math.min(60,Math.round(p.duration)))}));
@@ -445,7 +447,10 @@ export default function Memos({ user, active = true }) {
       let completedUploadBytes = 0;
       for(let i=0;i<items.length;i++){
         const item=items[i]; const id=crypto.randomUUID();
-        let mediaPath=null,posterPath=null;
+        const createdDate=new Date();
+        const createdAt=createdDate.toISOString();
+        const expiresAt=new Date(createdDate.getTime()+24*60*60*1000).toISOString();
+        let mediaPath=null,posterPath=null,audioPath=null;
         try{
           if(item.file){
             const ext=item.kind==='photo'?'jpg':(item.file.type==='video/webm'?'webm':item.file.type==='video/quicktime'?'mov':'mp4');
@@ -457,7 +462,18 @@ export default function Memos({ user, active = true }) {
             });
             completedUploadBytes += item.file.size;
             uploaded.push(mediaPath);
-            if(item.poster){
+            if(item.audioFile){
+            const audioExt=(item.audioFile.name.split('.').pop()||'mp3').toLowerCase().replace(/[^a-z0-9]/g,'')||'mp3';
+            audioPath=user.id+'/'+id+'/audio.'+audioExt;
+            if(item.audioFile.size>MAX_BYTES) throw new Error('The audio file is over 16 MB. Choose a shorter or smaller audio file.');
+            await uploadStorageFile(audioPath,item.audioFile,(loaded,total)=>{
+              const liveBytes=completedUploadBytes+item.file.size+Math.min(loaded,total);
+              setUploadProgress(Math.min(96,Math.round(8+(liveBytes/totalUploadBytes)*84)));
+            });
+            completedUploadBytes+=item.audioFile.size;
+            uploaded.push(audioPath);
+          }
+          if(item.poster){
               posterPath=user.id+'/'+id+'/poster.jpg';
               await uploadStorageFile(posterPath,item.poster,(loaded,total)=>{
                 const liveBytes = completedUploadBytes + Math.min(loaded,total);
@@ -472,15 +488,15 @@ export default function Memos({ user, active = true }) {
             id,user_id:user.id,media_url:mediaPath,thumbnail_url:posterPath,media_type:item.kind,
             caption:item.caption||'',text_content:item.text_content||null,background_color:item.background_color||null,
             font_style:item.font_style||'sans',overlays:item.overlays||[],audience_type:draft.audience,
-            audience_user_ids:draft.audienceIds||[],duration_seconds:item.duration||5,
-            created_at:new Date().toISOString(),expires_at:new Date(Date.now()+86400000).toISOString()
+            audience_user_ids:draft.audienceIds||[],duration_seconds:item.duration||5,audio_url:audioPath,
+            created_at:createdAt,expires_at:expiresAt
           });
           if(insertError) throw insertError;
           insertedIds.push(id);
         }catch(e){throw e;}
       }
       setUploadProgress(100);setNotice('Your Memo has been posted.');
-      setFile(null);setPreview('');setCaption('');setText('');setOverlays([]);setDrawPaths([]);setFilmstrip([]);
+      setFile(null);setAudioFile(null);setPreview('');setCaption('');setText('');setOverlays([]);setDrawPaths([]);setFilmstrip([]);
       setScreen('list');setStep('capture');setRetryData(null);
       await load();
     }catch(e){
@@ -674,6 +690,7 @@ export default function Memos({ user, active = true }) {
           <img src={currentStatus.mediaSigned} alt="" className="h-full w-full object-contain"/>}
         {Array.isArray(currentStatus.overlays)&&currentStatus.overlays.filter(o=>o.kind!=='drawing').map(o=><div key={o.id} className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 font-semibold" style={{left:o.x+'%',top:o.y+'%',fontSize:o.size,color:o.color}}>{o.text}</div>)}
         {Array.isArray(currentStatus.overlays)&&currentStatus.overlays.filter(o=>o.kind==='drawing').map(o=><svg key={o.id} className="pointer-events-none absolute inset-0 h-full w-full">{(o.points||[]).map((p,i)=>i>0?<line key={i} x1={(o.points[i-1].x*100)+'%'} y1={(o.points[i-1].y*100)+'%'} x2={(p.x*100)+'%'} y2={(p.y*100)+'%'} stroke={p.color||'#fff'} strokeWidth="4" strokeLinecap="round"/>:null)}</svg>)}
+        {currentStatus.audioSigned&&<audio src={currentStatus.audioSigned} controls preload="none" className="absolute bottom-24 left-4 right-4 z-30 mx-auto w-[calc(100%-2rem)]"/>}
         {currentStatus.caption&&<p className="absolute bottom-24 left-5 right-5 z-20 text-center text-sm text-white drop-shadow">{currentStatus.caption}</p>}
         {!myStatus&&<div className="absolute bottom-5 left-4 right-4 z-30 flex items-center gap-2" onPointerDown={e=>e.stopPropagation()}><input value={reply} onChange={e=>setReply(e.target.value)} placeholder={'Reply to '+displayName(currentGroup.profile)+'…'} className="min-w-0 flex-1 rounded-full border border-white/40 bg-black/35 px-4 py-3 text-sm text-white outline-none placeholder:text-white/70"/><button onClick={sendReply} className="rounded-full bg-white/15 p-3"><Send size={18}/></button><button onClick={()=>sendReply('❤️')} className="rounded-full bg-white/15 p-3"><Heart size={19}/></button></div>}
         {myStatus&&<div className="absolute bottom-5 left-4 right-4 z-30 flex items-center justify-between rounded-full bg-black/45 px-4 py-3"><button onClick={()=>setViewerListOpen(x=>!x)} className="flex items-center gap-2 text-sm"><Eye size={18}/>{viewers.length} views</button><button onClick={()=>deleteStatus(currentStatus)} className="flex items-center gap-2 text-sm text-rose-200"><Trash2 size={17}/>Delete</button><button onClick={()=>{setScreen('compose');setStep('capture');openCamera();}} className="flex items-center gap-2 text-sm"><Plus size={17}/>Add</button></div>}
