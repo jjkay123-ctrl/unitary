@@ -1,31 +1,19 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
-
-html, body, #root {
-  min-height: 100%;
-}
-
-body {
-  margin: 0;
-  background: transparent;
-  color: #ffffff;
-  font-family: Inter, system-ui, sans-serif;
-  -webkit-font-smoothing: antialiased;
-}
-
-* {
-  -webkit-tap-highlight-color: transparent;
-}
-
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-::-webkit-scrollbar-thumb {
-  background: rgba(168, 85, 247, 0.45);
-  border-radius: 999px;
-}
-::-webkit-scrollbar-track {
-  background: transparent;
-}
+html, body, #root { min-height: 100%; }
+html { background: #090511; }
+body { margin:0; background:transparent; color:#fff; font-family:Inter,system-ui,sans-serif; -webkit-font-smoothing:antialiased; isolation:isolate; }
+/* Decorative fixed layers sit behind the app and never intercept input. */
+body::before { content:""; position:fixed; inset:-3%; z-index:-2; pointer-events:none; background-image:url('/unitary-cosmic-background.png'); background-position:center; background-size:cover; background-repeat:no-repeat; transform:scale(1.04); animation:unitary-cosmos-drift 48s ease-in-out infinite alternate; will-change:transform; }
+html[data-unitary-theme="light"] body::before { background-image:url('/unitary-light-cosmic-background.webp'); }
+body::after { content:""; position:fixed; inset:0; z-index:-1; pointer-events:none; background:radial-gradient(ellipse at 18% 24%,rgba(190,150,255,.13),transparent 42%),radial-gradient(ellipse at 82% 72%,rgba(92,154,255,.12),transparent 45%),linear-gradient(115deg,rgba(8,5,20,.12),rgba(34,15,65,.08)); animation:unitary-nebula-pulse 18s ease-in-out infinite alternate; }
+html[data-unitary-theme="light"] body::after { background:radial-gradient(ellipse at 18% 24%,rgba(255,255,255,.16),transparent 42%),radial-gradient(ellipse at 82% 72%,rgba(112,154,255,.10),transparent 45%),linear-gradient(115deg,rgba(229,222,255,.05),rgba(255,255,255,.04)); }
+#root { position:relative; z-index:0; background:transparent; }
+@keyframes unitary-cosmos-drift { from {transform:scale(1.04) translate3d(-.35%,-.25%,0)} to {transform:scale(1.10) translate3d(.35%,.25%,0)} }
+@keyframes unitary-nebula-pulse { from {opacity:.55} to {opacity:1} }
+@media (prefers-reduced-motion:reduce) { body::before,body::after {animation:none!important;transform:none!important} }
+* { -webkit-tap-highlight-color:transparent; }
+::-webkit-scrollbar { width:6px;height:6px; }
+::-webkit-scrollbar-thumb { background:rgba(168,85,247,.45);border-radius:999px; }
+::-webkit-scrollbar-track { background:transparent; }
