@@ -23,8 +23,14 @@ jobs:
         with:
           node-version: 20
       - run: npm install
-      - name: Stage cosmic background as a locally hosted site asset
-        run: cp unitary-cosmic-background.png public/unitary-cosmic-background.png
+      - name: Stage cosmic background and self-host single-thread FFmpeg core
+        run: |
+          cp unitary-cosmic-background.png public/unitary-cosmic-background.png
+          mkdir -p public/ffmpeg
+          cp node_modules/@ffmpeg/core/dist/umd/ffmpeg-core.js public/ffmpeg/ffmpeg-core.js
+          cp node_modules/@ffmpeg/core/dist/umd/ffmpeg-core.wasm public/ffmpeg/ffmpeg-core.wasm
+          test -s public/ffmpeg/ffmpeg-core.js
+          test -s public/ffmpeg/ffmpeg-core.wasm
       - run: npm run build
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
