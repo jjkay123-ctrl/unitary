@@ -193,6 +193,19 @@ export default function Reels({ user }) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [composerOpen, setComposerOpen] = useState(false);
+  const [selectedClipFile, setSelectedClipFile] = useState(null);
+  const clipPickerRef = useRef(null);
+  const openClipPicker = () => clipPickerRef.current?.click();
+  const handleClipPicked = (event) => {
+    const picked = event.target.files?.[0];
+    event.target.value = '';
+    if (!picked) return;
+    if (!picked.type.startsWith('video/')) { setError('Choose a video file.'); return; }
+    if (picked.size > 100 * 1024 * 1024) { setError('Videos must be 100 MB or smaller.'); return; }
+    setError('');
+    setSelectedClipFile(picked);
+    setComposerOpen(true);
+  };
   const [caption, setCaption] = useState('');
   const [file, setFile] = useState(null);
   const previewUrl = useMemo(() => file ? URL.createObjectURL(file) : '', [file]);
@@ -608,18 +621,18 @@ export default function Reels({ user }) {
     if(nextUrl&&!nextVideo.getAttribute('src')) nextVideo.setAttribute('src',nextUrl);
   },[activeId,filteredReels]);
 
-  return <div className="fixed inset-x-0 top-0 bottom-[66px] lg:bottom-0 z-[25] flex justify-center bg-black text-white">
+  return <div className="fixed inset-x-0 top-0 bottom-[66px] lg:bottom-0 z-[25] relative flex justify-center bg-black text-white">
     <div className="relative flex h-full w-full max-w-[520px] flex-col overflow-hidden border-x border-white/10 bg-black">
       <header className="pointer-events-none absolute left-0 right-0 top-0 z-20 flex items-center justify-end bg-gradient-to-b from-black/60 to-transparent px-4 pb-7 pt-4">
         <div className="pointer-events-auto flex items-center gap-2">
           <button onClick={()=>setSavedOnly(v=>!v)} className={'rounded-full px-3 py-1.5 text-xs font-semibold '+(savedOnly?'bg-violet-600':'bg-black/40')}>{savedOnly?'Saved':'For you'}</button>
-          <button onClick={()=>setComposerOpen(true)} aria-label="Create Clip" className="rounded-full bg-violet-600 p-2"><Plus size={19}/></button>
+          <button onClick={openClipPicker} aria-label="Create Clip" className="rounded-full bg-violet-600 p-2"><Plus size={19}/></button>
         </div>
       </header>
       {(error||notice||downloadLink)&&<div className="absolute left-3 right-3 top-16 z-30 rounded-xl border border-white/15 bg-[#160d27]/95 px-3 py-2 text-xs shadow-xl">{error||notice}{downloadLink&&<a href={downloadLink.url} className="ml-2 inline-flex rounded-lg bg-violet-600 px-3 py-2 font-semibold text-white" onClick={()=>{setNotice('');setDownloadLink(null);}}>{'Download now'}</a>}<button onClick={()=>{setError('');setNotice('');setDownloadLink(null);}} className="float-right ml-2">×</button></div>}
       <div ref={scrollRef} className="h-full overflow-y-auto snap-y snap-mandatory overscroll-contain" style={{scrollSnapType:'y mandatory',overscrollBehavior:'contain'}}>
         {loading?<div className="flex h-full items-center justify-center gap-2 text-sm text-white/70"><LoaderCircle className="animate-spin"/> Loading Clips…</div>
-        :filteredReels.length===0?<div className="flex h-full flex-col items-center justify-center px-8 text-center"><div className="mb-4 rounded-3xl bg-violet-600/20 p-5"><Clapperboard size={34}/></div><h2 className="text-xl font-bold">{savedOnly?'No saved Clips yet':'Your Clips feed is ready'}</h2><p className="mt-2 text-sm leading-6 text-white/60">{savedOnly?'Save Clips to find them here.':'Be the first to share a short video with your community.'}</p>{!savedOnly&&<button onClick={()=>setComposerOpen(true)} className="mt-5 rounded-full bg-violet-600 px-5 py-3 text-sm font-semibold">Create your first Clip</button>}</div>
+        :filteredReels.length===0?<div className="flex h-full flex-col items-center justify-center px-8 text-center"><div className="mb-4 rounded-3xl bg-violet-600/20 p-5"><Clapperboard size={34}/></div><h2 className="text-xl font-bold">{savedOnly?'No saved Clips yet':'Your Clips feed is ready'}</h2><p className="mt-2 text-sm leading-6 text-white/60">{savedOnly?'Save Clips to find them here.':'Be the first to share a short video with your community.'}</p>{!savedOnly&&<button onClick={openClipPicker} className="mt-5 rounded-full bg-violet-600 px-5 py-3 text-sm font-semibold">Create your first Clip</button>}</div>
         :filteredReels.map(reel=><article key={reel.id} className="relative h-full min-h-full flex-none snap-start snap-always overflow-hidden bg-black" style={{height:'100%',scrollSnapAlign:'start',scrollSnapStop:'always',position:'relative'}} data-reel-id={reel.id}>
           <ClipVideo
             key={reel.id}
@@ -662,7 +675,7 @@ export default function Reels({ user }) {
           </div>
         </article>)}
       </div>
-      {composerOpen&&<ReelComposer user={user} onClose={()=>setComposerOpen(false)} onPublished={clip=>{const item={...clip,media_path:null,poster_path:null,status:'PUBLISHED',published_at:clip.created_at,profile:{username:user.username,display_name:user.display_name},likes:[],comments:[],saved:false};setReels(old=>[item,...old]);setActiveId(item.id);setNotice('Your Clip is published.');}}/>}{commentsReel&&<div className="absolute inset-0 z-40 flex items-end justify-center bg-black/65">
+      <input ref={clipPickerRef} type="file" accept="video/*" className="pointer-events-none absolute h-px w-px opacity-0" onChange={handleClipPicked}/>{composerOpen&&selectedClipFile&&<ReelComposer user={user} initialFile={selectedClipFile} onClose={()=>{setComposerOpen(false);setSelectedClipFile(null);}} onPublished={clip=>{setSelectedClipFile(null);const item={...clip,media_path:null,poster_path:null,status:'PUBLISHED',published_at:clip.created_at,profile:{username:user.username,display_name:user.display_name},likes:[],comments:[],saved:false};setReels(old=>[item,...old]);setActiveId(item.id);setNotice('Your Clip is published.');}}/>}{commentsReel&&<div className="absolute inset-0 z-40 flex items-end justify-center bg-black/65">
         <section className="max-h-[75%] w-full rounded-t-3xl border border-white/10 bg-[#120a24] p-4">
           <div className="mb-3 flex items-center justify-between"><h2 className="font-bold">Comments · {commentsReel.comments.length}</h2><button onClick={()=>setCommentsReel(null)} aria-label="Close comments"><X/></button></div>
           <div className="max-h-[48vh] space-y-3 overflow-y-auto pb-3">{commentsReel.comments.filter(c=>!c.parent_id).map(c=><div key={c.id} className="text-sm"><p><span className="font-semibold text-violet-200">{c.profile?.username?'@'+c.profile.username:'Member'} </span><span>{c.content}</span></p><button onClick={()=>{setReplyParent(c.id);setReplyDraft('');}} className="mt-1 text-[11px] text-violet-200/75">Reply</button>{commentsReel.comments.filter(r=>r.parent_id===c.id).map(r=><p key={r.id} className="ml-4 mt-1 border-l border-white/15 pl-2 text-xs"><span className="font-semibold text-violet-200">{r.profile?.username?'@'+r.profile.username:'Member'} </span>{r.content}</p>)}{replyParent===c.id&&<form onSubmit={e=>{e.preventDefault();sendComment(c.id);}} className="ml-4 mt-2 flex gap-2"><input value={replyDraft} onChange={e=>setReplyDraft(e.target.value)} maxLength={1000} placeholder="Write a reply…" className="min-w-0 flex-1 rounded-full border border-white/15 bg-black/30 px-3 py-2 text-xs"/><button disabled={commentBusy||!replyDraft.trim()} className="rounded-full bg-violet-600 px-3 text-xs">Send</button></form>}</div>)}{!commentsReel.comments.length&&<p className="py-8 text-center text-sm text-white/50">No comments yet. Start the conversation.</p>}</div>
