@@ -162,7 +162,7 @@ const ClipVideo = memo(function ClipVideo({
     onStalled={() => onWaiting(reelId, true)}
     onPlaying={() => onPlaying(reelId)}
     onTimeUpdate={() => onProgress(reelId)}
-    onError={event => onError(reelId, event.currentTarget.error?.code)}
+    onError={event => {setPosterVisible(Boolean(poster));onError(reelId, event.currentTarget.error?.code)}}
   />
   {poster&&<img src={poster} alt="" className={'pointer-events-none absolute inset-0 h-full w-full object-cover transition-opacity duration-300 '+(posterVisible?'opacity-100':'opacity-0')} onLoad={e=>{e.currentTarget.dataset.loaded='true'}}/>}
   </>;
@@ -217,6 +217,7 @@ export default function Reels({ user }) {
   const [downloadLink, setDownloadLink] = useState(null);
   const videoRefs = useRef(new Map());
   const retryTimers = useRef(new Map());
+  const decodeSkipTimers = useRef(new Map());
   const spinnerTimers = useRef(new Map());
   const signedUrlCache = useRef(new Map());
   const posterUrlCache = useRef(new Map());
@@ -226,7 +227,7 @@ export default function Reels({ user }) {
   const uploadInput = useRef(null);
 
   useEffect(() => () => { if (previewUrl) URL.revokeObjectURL(previewUrl); }, [previewUrl]);
-  useEffect(() => () => { for (const timer of retryTimers.current.values()) clearTimeout(timer); for (const timer of spinnerTimers.current.values()) clearTimeout(timer); retryTimers.current.clear(); spinnerTimers.current.clear(); }, []);
+  useEffect(() => () => { for (const timer of retryTimers.current.values()) clearTimeout(timer); for (const timer of spinnerTimers.current.values()) clearTimeout(timer); for (const timer of decodeSkipTimers.current.values()) clearTimeout(timer); retryTimers.current.clear(); spinnerTimers.current.clear(); decodeSkipTimers.current.clear(); }, []);
 
   const loadReels = useCallback(async () => {
     if (!supabase || !user?.id) return;
@@ -445,62 +446,31 @@ export default function Reels({ user }) {
     maybePreloadNext(id);
   };
 
+  const handleVideoDecodeError = (id, code) => {
+    console.error('[Clips:playback] Video decode/playback failed', {clipId:id,errorCode:code});
+    setBufferingId(value=>value===id?null:value);
+    if (id !== activeId) return;
+    const oldTimer=decodeSkipTimers.current.get(id);
+    if(oldTimer)clearTimeout(oldTimer);
+    const timer=setTimeout(()=>{
+      decodeSkipTimers.current.delete(id);
+      const index=filteredReels.findIndex(item=>item.id===id);
+      const next=filteredReels[index+1];
+      if(!next)return;
+      const target=scrollRef.current?.querySelector('article[data-reel-id="'+next.id+'"]');
+      target?.scrollIntoView({behavior:'smooth',block:'start'});
+    },2000);
+    decodeSkipTimers.current.set(id,timer);
+  };
+
   const updateReel = (id, updater) => setReels(old=>old.map(r=>r.id===id?updater(r):r));
 
   const publishReel = async () => {
-    if (!file || uploading) return;
-    setUploading(true); setError(''); setNotice('');
-    let reelId = null; let path = null; let posterPath = null;
-    try {
-      if (!file.type.startsWith('video/')) throw new Error('Choose a video file.');
-      if (!['video/mp4','video/webm','video/quicktime'].includes(file.type)) throw new Error('Use an MP4, WebM or MOV video.');
-      if (file.size > MAX_UPLOAD_BYTES) throw new Error('Clips must be 50 MB or smaller.');
-      const duration = await getVideoDuration(file);
-      if (!Number.isFinite(duration) || duration <= 0 || duration > MAX_SECONDS) throw new Error('Clips must be 10 minutes or shorter.');
-      const {data:created,error:createError} = await supabase.from('unitary_reel_containers')
-        .insert({user_id:user.id,caption:caption.trim(),status:'AWAITING_UPLOAD'})
-        .select('id').single();
-      if (createError) throw createError;
-      reelId = created.id;
-      let uploadFile = file;
-      if (selectedFilter !== 'original') {
-        setExportProgress(0);
-        const filter = REEL_FILTERS.find(item => item.id === selectedFilter);
-        uploadFile = await exportFilteredVideo(file, filterAtIntensity(filter, filterIntensity), setExportProgress);
-      }
-      const mime = uploadFile.type || file.type;
-      const ext = mime.includes('webm') ? 'webm' : mime.includes('quicktime') ? 'mov' : 'mp4';
-      path = user.id+'/reels/'+reelId+'.'+ext;
-      const {error:uploadError} = await supabase.storage.from(BUCKET).upload(path,uploadFile,{
-        contentType:mime,cacheControl:'31536000',upsert:false
-      });
-      if (uploadError) throw uploadError;
-      try {
-        const posterBlob = await createVideoPoster(file);
-        const candidatePosterPath = path + '.poster.jpg';
-        const {error:posterUploadError} = await supabase.storage.from(BUCKET).upload(candidatePosterPath,posterBlob,{
-          contentType:'image/jpeg',cacheControl:'31536000',upsert:false
-        });
-        if (posterUploadError) console.warn('Clip poster upload failed:', posterUploadError.message);
-        else posterPath = candidatePosterPath;
-      } catch (posterError) {
-        console.warn('Clip thumbnail could not be generated; using the built-in poster:', posterError?.message);
-      }
-      const {error:updateError} = await supabase.from('unitary_reel_containers')
-        .update({media_path:path,poster_path:posterPath,status:'PUBLISHED',published_at:new Date().toISOString()})
-        .eq('id',reelId).eq('user_id',user.id);
-      if (updateError) throw updateError;
-      setComposerOpen(false); setCaption(''); setFile(null); setSelectedFilter('original'); setFilterIntensity(100); setComposerStep('select'); setExportProgress(null);
-      if (uploadInput.current) uploadInput.current.value='';
-      setNotice('Your Clip is published.');
-      await loadReels();
-    } catch(e) {
-      if (path) await supabase.storage.from(BUCKET).remove([path, path + '.poster.jpg']);
-      if (reelId) await supabase.from('unitary_reel_containers').delete().eq('id',reelId).eq('user_id',user.id);
-      setError(e?.message || 'Could not publish this Reel.');
-      setExportProgress(null);
-    } finally { setUploading(false); }
+    // The legacy path accepted source files without mandatory H.264/AAC
+    // conversion. All new Clips must use ReelComposer's verified FFmpeg flow.
+    setError('Please use the verified Clips uploader so your video can be converted before upload.');
   };
+
 
   const toggleLike = async reel => {
     if (pendingLikeIds.includes(reel.id)) return;
@@ -664,7 +634,7 @@ export default function Reels({ user }) {
             onMetadata={handleVideoMetadata}
             onPlaying={handleVideoPlaying}
             onProgress={handleVideoProgress}
-            onError={(id,code)=>{if(code===2){handleVideoWaiting(id);}else{setBufferingId(null);setError(code===3||code===4?'This video format cannot be decoded by this browser. Use an MP4 with H.264 video and AAC audio.':'This Clip could not play.');}}}
+            onError={handleVideoDecodeError}
           />
           {reel.is_new_clip&&(reel.overlays||[]).map((overlay,index)=><div key={overlay.id||index} className="pointer-events-none absolute z-[4] -translate-x-1/2 -translate-y-1/2 font-extrabold" style={{left:(overlay.x??50)+'%',top:(overlay.y??50)+'%',color:overlay.color||'#fff',fontSize:Math.min(54,Math.max(14,overlay.size||28)),textShadow:'0 2px 8px #000'}}>{overlay.value}</div>)}
           {bufferingId===reel.id&&activeId===reel.id&&<div data-buffering-spinner="true" className="pointer-events-none absolute inset-0 z-[6] flex items-center justify-center"><div className="rounded-full bg-black/45 p-2"><LoaderCircle size={22} className="animate-spin"/></div></div>}
