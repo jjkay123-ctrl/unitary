@@ -16,7 +16,8 @@
     "livekit-client": "2.26.3",
     "@ffmpeg/ffmpeg": "0.12.10",
     "@ffmpeg/util": "0.12.1",
-    "@ffmpeg/core": "0.12.6"
+    "@ffmpeg/core": "0.12.6",
+    "mediabunny": "1.66.8"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.1",
