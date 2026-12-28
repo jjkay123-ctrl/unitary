@@ -187,7 +187,7 @@ function getVideoDuration(file) {
   });
 }
 
-export default function Reels({ user }) {
+export default function Reels({ user, onComposerChange }) {
   const [reels, setReels] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -205,6 +205,7 @@ export default function Reels({ user }) {
     setError('');
     setSelectedClipFile(picked);
     setComposerOpen(true);
+    onComposerChange?.(true);
   };
   const [caption, setCaption] = useState('');
   const [file, setFile] = useState(null);
@@ -675,7 +676,7 @@ export default function Reels({ user }) {
           </div>
         </article>)}
       </div>
-      <input ref={clipPickerRef} type="file" accept="video/*" className="pointer-events-none absolute h-px w-px opacity-0" onChange={handleClipPicked}/>{composerOpen&&selectedClipFile&&<ReelComposer user={user} initialFile={selectedClipFile} onClose={()=>{setComposerOpen(false);setSelectedClipFile(null);}} onPublished={clip=>{setSelectedClipFile(null);const item={...clip,media_path:null,poster_path:null,status:'PUBLISHED',published_at:clip.created_at,profile:{username:user.username,display_name:user.display_name},likes:[],comments:[],saved:false};setReels(old=>[item,...old]);setActiveId(item.id);setNotice('Your Clip is published.');}}/>}{commentsReel&&<div className="absolute inset-0 z-40 flex items-end justify-center bg-black/65">
+      <input ref={clipPickerRef} type="file" accept="video/*" className="pointer-events-none absolute h-px w-px opacity-0" onChange={handleClipPicked}/>{composerOpen&&selectedClipFile&&<ReelComposer user={user} initialFile={selectedClipFile} onClose={()=>{setComposerOpen(false);setSelectedClipFile(null);onComposerChange?.(false);}} onPublished={clip=>{setSelectedClipFile(null);const item={...clip,media_path:null,poster_path:null,status:'PUBLISHED',published_at:clip.created_at,profile:{username:user.username,display_name:user.display_name},likes:[],comments:[],saved:false};setReels(old=>[item,...old]);setActiveId(item.id);setNotice('Your Clip is published.');}}/>}{commentsReel&&<div className="absolute inset-0 z-40 flex items-end justify-center bg-black/65">
         <section className="max-h-[75%] w-full rounded-t-3xl border border-white/10 bg-[#120a24] p-4">
           <div className="mb-3 flex items-center justify-between"><h2 className="font-bold">Comments · {commentsReel.comments.length}</h2><button onClick={()=>setCommentsReel(null)} aria-label="Close comments"><X/></button></div>
           <div className="max-h-[48vh] space-y-3 overflow-y-auto pb-3">{commentsReel.comments.filter(c=>!c.parent_id).map(c=><div key={c.id} className="text-sm"><p><span className="font-semibold text-violet-200">{c.profile?.username?'@'+c.profile.username:'Member'} </span><span>{c.content}</span></p><button onClick={()=>{setReplyParent(c.id);setReplyDraft('');}} className="mt-1 text-[11px] text-violet-200/75">Reply</button>{commentsReel.comments.filter(r=>r.parent_id===c.id).map(r=><p key={r.id} className="ml-4 mt-1 border-l border-white/15 pl-2 text-xs"><span className="font-semibold text-violet-200">{r.profile?.username?'@'+r.profile.username:'Member'} </span>{r.content}</p>)}{replyParent===c.id&&<form onSubmit={e=>{e.preventDefault();sendComment(c.id);}} className="ml-4 mt-2 flex gap-2"><input value={replyDraft} onChange={e=>setReplyDraft(e.target.value)} maxLength={1000} placeholder="Write a reply…" className="min-w-0 flex-1 rounded-full border border-white/15 bg-black/30 px-3 py-2 text-xs"/><button disabled={commentBusy||!replyDraft.trim()} className="rounded-full bg-violet-600 px-3 text-xs">Send</button></form>}</div>)}{!commentsReel.comments.length&&<p className="py-8 text-center text-sm text-white/50">No comments yet. Start the conversation.</p>}</div>
