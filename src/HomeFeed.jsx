@@ -39,6 +39,7 @@ export default function HomeFeed({ user, view = 'home', onOpenMemos = () => {} }
   const [messageMode,setMessageMode]=useState('direct');
   const [posts, setPosts] = useState([]);
   const [stories, setStories] = useState([]);
+  const [memos, setMemos] = useState([]);
   const [notes, setNotes] = useState([]);
   const [noteViewer, setNoteViewer] = useState(null);
   const [noteOpen, setNoteOpen] = useState(false);
@@ -67,14 +68,16 @@ export default function HomeFeed({ user, view = 'home', onOpenMemos = () => {} }
     if (!supabase || !user?.id) return;
     setError('');
     try {
-      const [profileResult, postResult, storyResult] = await Promise.all([
+      const [profileResult, postResult, storyResult, memoResult] = await Promise.all([
         supabase.from('profiles').select('id,username,display_name,full_name,avatar_url,avatar_path').eq('id', user.id).maybeSingle(),
         supabase.from('posts').select('id,user_id,content,media_path,visibility,created_at').order('created_at', { ascending: false }).limit(40),
-        Promise.resolve({data:[],error:null})
+        Promise.resolve({data:[],error:null}),
+        supabase.from('statuses').select('id,user_id,media_type,media_url,audio_url,thumbnail_url,text_content,caption,background_color,font_style,created_at,expires_at').gt('expires_at',new Date().toISOString()).order('created_at',{ascending:false}).limit(40)
       ]);
       // Load the post rows first so a failure in optional profile, media,
       // likes, saves, comments, or stories lookups cannot hide a published post.
       if (postResult.error) throw postResult.error;
+      if (memoResult.error) throw memoResult.error;
       const postRows = postResult.data || [];
       setPosts(postRows.map(p => ({
         ...p,
@@ -88,7 +91,8 @@ export default function HomeFeed({ user, view = 'home', onOpenMemos = () => {} }
       if (profileResult.error) throw profileResult.error;
       if (storyResult.error) throw storyResult.error;
       setProfile(profileResult.data);
-      const ids = [...new Set(postRows.map(p => p.user_id))];
+      const memoRows = memoResult.data || [];
+      const ids = [...new Set([...postRows.map(p => p.user_id),...memoRows.map(m => m.user_id)])];
       const postIds = postRows.map(p => p.id);
       const [profilesResult, mediaResult, likesResult, dislikesResult, savesResult, commentsResult] = await Promise.all([
         ids.length ? supabase.from('profiles').select('id,username,display_name,full_name,avatar_url,avatar_path').in('id',ids) : Promise.resolve({data:[],error:null}),
@@ -119,6 +123,18 @@ export default function HomeFeed({ user, view = 'home', onOpenMemos = () => {} }
         list.push({...c,profile:commentProfileMap.get(c.user_id)});
         commentsByPost.set(c.post_id,list);
       }
+      const memoItems = await Promise.all(memoRows.map(async memo => {
+        const [mediaSigned,audioSigned,posterSigned] = await Promise.all([
+          memo.media_url ? supabase.storage.from('status').createSignedUrl(memo.media_url,3600) : Promise.resolve({data:{signedUrl:''},error:null}),
+          memo.audio_url ? supabase.storage.from('status').createSignedUrl(memo.audio_url,3600) : Promise.resolve({data:{signedUrl:''},error:null}),
+          memo.thumbnail_url ? supabase.storage.from('status').createSignedUrl(memo.thumbnail_url,3600) : Promise.resolve({data:{signedUrl:''},error:null})
+        ]);
+        if(mediaSigned.error) throw mediaSigned.error;
+        if(audioSigned.error) throw audioSigned.error;
+        if(posterSigned.error) throw posterSigned.error;
+        return {...memo,profile:profileMap.get(memo.user_id),mediaSigned:mediaSigned.data.signedUrl,audioSigned:audioSigned.data.signedUrl,posterSigned:posterSigned.data.signedUrl};
+      }));
+      setMemos(memoItems);
       setPosts(postRows.map(p => ({
         ...p,
         profile:profileMap.get(p.user_id),
@@ -201,6 +217,7 @@ export default function HomeFeed({ user, view = 'home', onOpenMemos = () => {} }
       .on('postgres_changes',{event:'DELETE',schema:'public',table:'saved_posts'},({old:row}) => {
         if(row.user_id === user.id) setPosts(old => old.map(p => p.id === row.post_id ? {...p,saved:false} : p));
       })
+      .on('postgres_changes',{event:'*',schema:'public',table:'statuses'},loadFeed)
       .on('postgres_changes',{event:'*',schema:'public',table:'stories'},loadFeed)
       .on('postgres_changes',{event:'*',schema:'public',table:'unitary_notes'},loadFeed)
       .on('postgres_changes',{event:'*',schema:'public',table:'unitary_note_media'},loadFeed)
@@ -437,6 +454,7 @@ export default function HomeFeed({ user, view = 'home', onOpenMemos = () => {} }
     </section>
     </section>}
     {view === 'home' && <>
+    {memos.length>0&&<section className="space-y-3"><div className="flex items-center justify-between px-1"><h2 className="text-lg font-semibold">Memos</h2><button onClick={onOpenMemos} className="text-xs text-purple-200/70">Open Memos</button></div>{memos.map(memo=><MemoFeedCard key={memo.id} memo={memo}/>)}</section>}
     <div className="flex items-center justify-between px-1"><h2 className="text-lg font-semibold">For you</h2><button onClick={loadFeed} className="text-xs text-purple-200/70">Refresh</button></div>
     {loading?<div className="flex items-center justify-center gap-2 py-12 text-sm text-purple-100/70"><LoaderCircle className="animate-spin" size={18}/> Loading your feed…</div>:posts.length===0?<div className="rounded-3xl border border-white/10 bg-[#10091f]/75 px-6 py-12 text-center"><div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-purple-500/15 text-purple-100"><ImagePlus size={25}/></div><h2 className="text-lg font-semibold">Your feed is waiting for its first post</h2><p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-purple-100/60">Create a post or follow people to see their public updates here.</p><button onClick={()=>setComposerOpen(true)} className="mt-5 rounded-full bg-violet-600 px-5 py-2.5 text-sm font-semibold">Create your first post</button></div>:posts.map(post=><PostCard key={post.id} post={post} user={user} onLike={()=>toggleLike(post)} onDislike={()=>toggleDislike(post)} onSave={()=>toggleSave(post)} onDelete={()=>deletePost(post)} commentOpen={!!commentOpen[post.id]} setCommentOpen={v=>setCommentOpen(old=>({...old,[post.id]:v}))} draft={commentDrafts[post.id]||''} setDraft={v=>setCommentDrafts(old=>({...old,[post.id]:v}))} onComment={()=>addComment(post)} onReply={parentId=>addReply(post,parentId)} replyDrafts={replyDrafts} setReplyDrafts={setReplyDrafts} replyOpen={replyOpen} setReplyOpen={setReplyOpen} busy={!!busyIds['comment-'+post.id]}/>)}
     </>}
@@ -446,6 +464,16 @@ export default function HomeFeed({ user, view = 'home', onOpenMemos = () => {} }
     {storyComposerOpen&&<div className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-3 sm:items-center"><div className="w-full max-w-md rounded-3xl border border-white/10 bg-[#10091f] p-5"><div className="mb-3 flex items-center justify-between"><h2 className="font-semibold">Create a status</h2><button onClick={()=>{setStoryComposerOpen(false);setStoryFiles([]);if(storyInput.current)storyInput.current.value='';}} aria-label="Close status composer"><X/></button></div><textarea value={storyCaption} onChange={e=>setStoryCaption(e.target.value)} maxLength={700} rows={4} placeholder="Share a text status…" className="w-full rounded-xl border border-white/10 bg-black/20 p-3 text-sm outline-none"/><label className="mt-3 block text-xs text-purple-100/70">Optional photos, videos or audio clips (up to 24)<input type="file" multiple accept="image/*,video/*,audio/*" onChange={e=>{setStoryFiles(old=>[...old,...Array.from(e.target.files||[])]);e.target.value='';}} className="mt-2 block w-full text-xs"/></label>{storyFiles.length>0&&<p className="mt-2 text-xs text-purple-100/60">{storyFiles.length} selected: {storyFiles.map(f=>f.name).join(', ')}</p>}<button disabled={storyBusy||(!storyCaption.trim()&&!storyFiles.length)} onClick={()=>createStory(storyFiles,storyCaption)} className="mt-4 w-full rounded-xl bg-violet-600 px-4 py-3 text-sm font-semibold disabled:opacity-50">{storyBusy?'Sharing…':'Share status'}</button><p className="mt-2 text-center text-[11px] text-purple-100/45">Statuses disappear after 24 hours.</p></div></div>}
     {storyViewer&&<StoryViewer data={storyViewer} onChange={setStoryViewer} onClose={()=>setStoryViewer(null)} onDelete={deleteStory} currentUserId={user.id} viewCounts={storyViewCounts}/>}
   </div>;
+}
+
+function MemoFeedCard({memo}){
+  const isText=memo.media_type==='text';
+  return <article className="overflow-hidden rounded-3xl border border-white/10 bg-[#10091f]/85 shadow-xl">
+    <div className="flex items-center gap-3 p-4"><Avatar profile={memo.profile}/><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{memo.profile?.display_name||memo.profile?.full_name||memo.profile?.username||'Unitary member'}</p><p className="text-xs text-purple-100/50">{timeAgo(memo.created_at)} · Memos · 24 hours</p></div></div>
+    {isText?<div className="px-5 py-12 text-center text-xl font-semibold" style={{background:memo.background_color||'#6d28d9',fontFamily:memo.font_style||'sans'}}>{memo.text_content}</div>:memo.media_type==='video'?<video src={memo.mediaSigned} poster={memo.posterSigned||undefined} controls playsInline preload="metadata" className="max-h-[70vh] w-full bg-black object-contain"/>:memo.media_type==='audio'?<div className="p-5"><audio src={memo.mediaSigned} controls preload="none" className="w-full"/></div>:memo.mediaSigned?<img src={memo.mediaSigned} alt="Memo" loading="lazy" className="max-h-[70vh] w-full bg-black object-contain"/>:null}
+    {memo.audioSigned&&<div className="border-t border-white/10 p-4"><p className="mb-2 text-xs text-purple-100/60">Audio attached</p><audio src={memo.audioSigned} controls preload="none" className="w-full"/></div>}
+    {memo.caption&&<p className="whitespace-pre-wrap px-4 py-3 text-sm">{memo.caption}</p>}
+  </article>;
 }
 
 function PostComposer({onClose,onPublish}){
