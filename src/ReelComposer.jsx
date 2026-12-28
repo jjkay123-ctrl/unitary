@@ -57,7 +57,7 @@ export default function ReelComposer({user,onClose,onPublished,initialFile=null}
     const durationMatch=probe.match(/Duration:\s*(\d{2}):(\d{2}):(\d{2}(?:\.\d+)?)/);
     inputDuration=durationMatch?(Number(durationMatch[1])*3600+Number(durationMatch[2])*60+Number(durationMatch[3])):0;
     if(!inputDuration)throw new Error('FFmpeg could not read the input duration or media streams.');
-    hasAudio=/Stream #\\d+:\\d+(?:\\([^)]+\\))?: Audio:/i.test(probe);
+    hasAudio=/Stream #\d+:\d+(?:\([^)]+\))?: Audio:/i.test(probe);
     trimStart=Math.max(0,Math.min(start,inputDuration));
     trimEnd=end>trimStart?Math.min(end,inputDuration):inputDuration;
     clipDuration=Math.max(.1,trimEnd-trimStart);
