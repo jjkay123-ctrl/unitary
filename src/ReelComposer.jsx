@@ -5,6 +5,35 @@ const MAX=100*1024*1024, LIMIT=180, TRACKS=['Original audio','Ambient piano','Ci
 const fmt=n=>{n=Math.max(0,Math.floor(n||0));return Math.floor(n/60)+':'+String(n%60).padStart(2,'0')};
 const durationOf=f=>new Promise((ok,no)=>{const u=URL.createObjectURL(f),v=document.createElement('video');v.preload='metadata';v.onloadedmetadata=()=>{URL.revokeObjectURL(u);ok(v.duration)};v.onerror=()=>{URL.revokeObjectURL(u);no(Error('This video could not be opened.'))};v.src=u});
 const frameOf=v=>new Promise((ok,no)=>{const s=Math.min(1,720/(v.videoWidth||720)),c=document.createElement('canvas');c.width=Math.round((v.videoWidth||720)*s);c.height=Math.round((v.videoHeight||1280)*s);const x=c.getContext('2d');if(!x)return no(Error('Could not capture cover'));x.drawImage(v,0,0,c.width,c.height);c.toBlob(b=>b?ok(b):no(Error('Could not encode cover')),'image/jpeg',.86)});
+
+let ffmpegLoadPromise = null;
+let ffmpegProgressHandler = null;
+async function getSharedFFmpeg(){
+ if(!ffmpegLoadPromise){
+  ffmpegLoadPromise=(async()=>{
+   const [{FFmpeg},{fetchFile,toBlobURL}]=await Promise.all([import('@ffmpeg/ffmpeg'),import('@ffmpeg/util')]);
+   const ffmpeg=new FFmpeg();
+   ffmpeg.on('log',({message})=>console.info('[Clips:FFmpeg log]',message));
+   ffmpeg.on('progress',event=>ffmpegProgressHandler?.(event));
+   const baseURL=new URL(`${import.meta.env.BASE_URL}ffmpeg/`,window.location.origin).href.replace(/\\/$/,'');
+   const coreAssetURL=`${baseURL}/ffmpeg-core.js`;
+   const wasmAssetURL=`${baseURL}/ffmpeg-core.wasm`;
+   console.info('[Clips:Stage A] Loading pinned single-thread FFmpeg core',{coreURL:coreAssetURL,wasmURL:wasmAssetURL});
+   await Promise.race([
+    (async()=>{
+     const coreURL=await toBlobURL(coreAssetURL,'text/javascript');
+     const wasmURL=await toBlobURL(wasmAssetURL,'application/wasm');
+     await ffmpeg.load({coreURL,wasmURL});
+    })(),
+    new Promise((_,reject)=>setTimeout(()=>reject(new Error('Self-hosted FFmpeg core loading exceeded 30 seconds.')),30000))
+   ]);
+   console.info('[Clips:Stage A] FFmpeg core loaded successfully',{coreURL:coreAssetURL,wasmURL:wasmAssetURL});
+   return {ffmpeg,fetchFile};
+  })().catch(error=>{ffmpegLoadPromise=null;throw error;});
+ }
+ return ffmpegLoadPromise;
+}
+
 export default function ReelComposer({user,onClose,onPublished,initialFile=null}){
  const [step,S]=useState(initialFile?'edit':'select'),[file,F]=useState(initialFile),[gallery,G]=useState([]),[duration,D]=useState(0),[mediaTab,MT]=useState('REEL'),[cameraOpen,CA]=useState(false),[cameraError,CE]=useState(''),[caption,C]=useState(''),[start,A]=useState(0),[end,E]=useState(0),[muted,M]=useState(true),[playing,P]=useState(true),[music,U]=useState(''),[musicSearch,MS]=useState(''),[location,L]=useState(''),[tagged,T]=useState([]),[query,Q]=useState(''),[users,US]=useState([]),[overlays,O]=useState([]),[draft,DR]=useState(''),[color,CO]=useState('#ffffff'),[size,SI]=useState(28),[panel,PN]=useState(''),[cover,CV]=useState(null),[coverTime,CT]=useState(.5),[busy,B]=useState(false),[stage,ST]=useState(''),[progress,PR]=useState(0),[error,ER]=useState('');
  const input=useRef(null),video=useRef(null),coverVideo=useRef(null),cameraVideo=useRef(null),cameraStream=useRef(null),preview=useMemo(()=>file?URL.createObjectURL(file):'', [file]),coverURL=useRef('');
@@ -30,23 +59,16 @@ export default function ReelComposer({user,onClose,onPublished,initialFile=null}
    throw new Error('Failed at Stage '+stageName+': '+message);
   };
   try{
-   activeStage='A';ST('Stage A · Loading single-thread FFmpeg core');PR(0);
+   activeStage='A';ST('Stage A · Loading pinned single-thread FFmpeg core');PR(0);
    try{
-    const [{FFmpeg},{fetchFile,toBlobURL}]=await Promise.all([import('@ffmpeg/ffmpeg'),import('@ffmpeg/util')]);
-    ff=new FFmpeg();
-    ff.on('log',({message})=>{log.push(message);console.info('[Clips:ffmpeg]',message);});
-    ff.on('progress',event=>{
+    const shared=await getSharedFFmpeg();
+    ff=shared.ffmpeg;fetchFile=shared.fetchFile;
+    ffmpegProgressHandler=event=>{
      const value=Math.max(0,Math.min(1,event.progress||0));
      if(activeStage==='C')PR(Math.round(value*35));
      if(activeStage==='D')PR(35+Math.round(value*35));
-    });
-    const coreURL=await toBlobURL('https://unpkg.com/@ffmpeg/core@0.12.10/dist/umd/ffmpeg-core.js','text/javascript');
-    const wasmURL=await toBlobURL('https://unpkg.com/@ffmpeg/core@0.12.10/dist/umd/ffmpeg-core.wasm','application/wasm');
-    await Promise.race([
-     ff.load({coreURL,wasmURL}),
-     new Promise((_,reject)=>setTimeout(()=>reject(new Error('FFmpeg core loading exceeded 30 seconds. Check the network connection to unpkg.com and retry.')),30000))
-    ]);
-    console.info('[Clips:Stage A] Single-thread FFmpeg core loaded from unpkg.com');
+    };
+    console.info('[Clips:Stage A] Reusing cached FFmpeg instance');
    }catch(error){fail('A',error);}
    activeStage='B';ST('Stage B · Writing and inspecting input');PR(0);
    let hasAudio=false,inputDuration=0,trimStart=0,trimEnd=0,clipDuration=0;
@@ -113,7 +135,7 @@ export default function ReelComposer({user,onClose,onPublished,initialFile=null}
     PR(80);
    }catch(error){fail('E',error);}
    return {high,low,duration:clipDuration,trimStart,trimEnd,width:highInfo.width,height:highInfo.height};
-  }finally{try{ff?.terminate();}catch(error){console.error('[Clips:FFmpeg cleanup]',error);}}
+  }finally{ffmpegProgressHandler=null;}
  };
  const share=async()=>{
   if(!file||busy)return;
