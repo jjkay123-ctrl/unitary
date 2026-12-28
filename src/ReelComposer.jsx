@@ -8,12 +8,13 @@ const frameOf=v=>new Promise((ok,no)=>{const s=Math.min(1,720/(v.videoWidth||720
 
 let ffmpegLoadPromise = null;
 let ffmpegProgressHandler = null;
+let ffmpegLogHandler = null;
 async function getSharedFFmpeg(){
  if(!ffmpegLoadPromise){
   ffmpegLoadPromise=(async()=>{
    const [{FFmpeg},{fetchFile,toBlobURL}]=await Promise.all([import('@ffmpeg/ffmpeg'),import('@ffmpeg/util')]);
    const ffmpeg=new FFmpeg();
-   ffmpeg.on('log',({message})=>console.info('[Clips:FFmpeg log]',message));
+   ffmpeg.on('log',({message})=>{console.info('[Clips:FFmpeg log]',message);ffmpegLogHandler?.(message);});
    ffmpeg.on('progress',event=>ffmpegProgressHandler?.(event));
    const baseURL=new URL(`${import.meta.env.BASE_URL}ffmpeg/`,window.location.origin).href.replace(/\\/$/,'');
    const coreAssetURL=`${baseURL}/ffmpeg-core.js`;
@@ -52,6 +53,7 @@ export default function ReelComposer({user,onClose,onPublished,initialFile=null}
  const process=async()=>{
   let ff,fetchFile,activeStage='A';
   const log=[];
+  ffmpegLogHandler=message=>log.push(message);
   const inputName='input.'+((file.name.split('.').pop()||'mp4').toLowerCase().replace(/[^a-z0-9]/g,'')||'mp4');
   const fail=(stageName,error)=>{
    const message=error?.message||String(error)||'Unknown error';
@@ -135,7 +137,7 @@ export default function ReelComposer({user,onClose,onPublished,initialFile=null}
     PR(80);
    }catch(error){fail('E',error);}
    return {high,low,duration:clipDuration,trimStart,trimEnd,width:highInfo.width,height:highInfo.height};
-  }finally{ffmpegProgressHandler=null;}
+  }finally{ffmpegProgressHandler=null;ffmpegLogHandler=null;}
  };
  const share=async()=>{
   if(!file||busy)return;
