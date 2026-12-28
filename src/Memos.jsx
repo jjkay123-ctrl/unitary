@@ -27,7 +27,22 @@ const urlFor = (path, seconds = 3600) => path
     })
   : Promise.resolve('');
 
+function getStorageContentType(file) {
+  const declared = (file?.type || '').toLowerCase().split(';')[0].trim();
+  if (declared && declared !== 'application/octet-stream' && declared !== 'binary/octet-stream') return declared;
+  const ext = (file?.name || '').split('.').pop()?.toLowerCase();
+  const byExtension = {
+    jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp', heic: 'image/heic', heif: 'image/heif',
+    mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', '3gp': 'video/3gpp',
+    mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav', ogg: 'audio/ogg', oga: 'audio/ogg', opus: 'audio/ogg', weba: 'audio/webm'
+  };
+  const resolved = byExtension[ext];
+  if (!resolved) throw new Error('This file has an unknown media type. Choose a supported photo, video or audio file.');
+  return resolved;
+}
+
 async function uploadStorageFile(path, file, onProgress = () => {}) {
+  const contentType = getStorageContentType(file);
   const { data, error } = await supabase.auth.getSession();
   if (error) throw error;
   const token = data?.session?.access_token;
@@ -40,7 +55,7 @@ async function uploadStorageFile(path, file, onProgress = () => {}) {
     xhr.open('POST', `${baseUrl}/storage/v1/object/${BUCKET}/${encodedPath}`);
     xhr.setRequestHeader('apikey', apiKey);
     xhr.setRequestHeader('Authorization', `Bearer ${token}`);
-    xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
+    xhr.setRequestHeader('Content-Type', contentType);
     xhr.setRequestHeader('Cache-Control', 'max-age=86400');
     xhr.setRequestHeader('x-upsert', 'false');
     xhr.upload.onprogress = event => {
