@@ -443,13 +443,10 @@ export default function Memos({ user, active = true }) {
     try{
       const items=await makeUploadItems(draft);
       if(items.length>1) setNotice('Video will be posted as '+items.length+' statuses.');
-      const totalUploadBytes = items.reduce((sum,item)=>sum+(item.file?.size||0)+(item.poster?.size||0),0) || 1;
+      const totalUploadBytes = items.reduce((sum,item)=>sum+(item.file?.size||0)+(item.audioFile?.size||0)+(item.poster?.size||0),0) || 1;
       let completedUploadBytes = 0;
       for(let i=0;i<items.length;i++){
         const item=items[i]; const id=crypto.randomUUID();
-        const createdDate=new Date();
-        const createdAt=createdDate.toISOString();
-        const expiresAt=new Date(createdDate.getTime()+24*60*60*1000).toISOString();
         let mediaPath=null,posterPath=null,audioPath=null;
         try{
           if(item.file){
@@ -467,7 +464,7 @@ export default function Memos({ user, active = true }) {
             audioPath=user.id+'/'+id+'/audio.'+audioExt;
             if(item.audioFile.size>MAX_BYTES) throw new Error('The audio file is over 16 MB. Choose a shorter or smaller audio file.');
             await uploadStorageFile(audioPath,item.audioFile,(loaded,total)=>{
-              const liveBytes=completedUploadBytes+item.file.size+Math.min(loaded,total);
+              const liveBytes=completedUploadBytes+Math.min(loaded,total);
               setUploadProgress(Math.min(96,Math.round(8+(liveBytes/totalUploadBytes)*84)));
             });
             completedUploadBytes+=item.audioFile.size;
@@ -484,6 +481,9 @@ export default function Memos({ user, active = true }) {
             }
           }
           setUploadProgress(Math.min(98,Math.round(92+((i+1)/items.length)*6)));
+          const createdDate=new Date();
+          const createdAt=createdDate.toISOString();
+          const expiresAt=new Date(createdDate.getTime()+24*60*60*1000).toISOString();
           const {error:insertError}=await supabase.from('statuses').insert({
             id,user_id:user.id,media_url:mediaPath,thumbnail_url:posterPath,media_type:item.kind,
             caption:item.caption||'',text_content:item.text_content||null,background_color:item.background_color||null,
