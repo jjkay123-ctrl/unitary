@@ -16,7 +16,7 @@ async function getSharedFFmpeg(){
    const ffmpeg=new FFmpeg();
    ffmpeg.on('log',({message})=>{console.info('[Clips:FFmpeg log]',message);ffmpegLogHandler?.(message);});
    ffmpeg.on('progress',event=>ffmpegProgressHandler?.(event));
-   const baseURL=new URL(`${import.meta.env.BASE_URL}ffmpeg/`,window.location.origin).href.replace(/\\/$/,'');
+   const baseURL=new URL(`${import.meta.env.BASE_URL}ffmpeg/`,window.location.origin).href.replace(/\/$/,'');
    const coreAssetURL=`${baseURL}/ffmpeg-core.js`;
    const wasmAssetURL=`${baseURL}/ffmpeg-core.wasm`;
    console.info('[Clips:Stage A] Loading pinned single-thread FFmpeg core',{coreURL:coreAssetURL,wasmURL:wasmAssetURL});
