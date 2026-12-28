@@ -105,7 +105,7 @@ async function exportFilteredVideo(file, filterCss, onProgress) {
 }
 
 const mediaUrl = (path) => supabase.storage.from(BUCKET).createSignedUrl(path, 60 * 60);
-const FALLBACK_POSTER = 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="#241044"/><stop offset="1" stop-color="#080511"/></linearGradient></defs><rect width="720" height="1280" fill="url(#g)"/><text x="50%" y="52%" fill="#ffffff" opacity=".72" font-family="Arial,sans-serif" font-size="46" font-weight="700" text-anchor="middle">UNITARY</text></svg>');
+const FALLBACK_POSTER = '';
 
 async function createVideoPoster(file) {
   const objectUrl = URL.createObjectURL(file);
@@ -137,7 +137,9 @@ const ClipVideo = memo(function ClipVideo({
   reelId, url, poster, active, muted, videoRefs,
   onTap, onWaiting, onMetadata, onPlaying, onProgress, onError
 }) {
-  return <video
+  const [posterVisible,setPosterVisible] = useState(Boolean(poster));
+  return <>
+  <video
     ref={node => {
       if (node) {
         videoRefs.current.set(reelId, node);
@@ -151,8 +153,8 @@ const ClipVideo = memo(function ClipVideo({
     muted={active ? muted : true}
     autoPlay={active}
     preload={active ? 'auto' : 'none'}
-    poster={poster || FALLBACK_POSTER}
     className="absolute inset-0 h-full w-full object-cover"
+    onCanPlay={() => setPosterVisible(false)}
     onClick={() => onTap(reelId)}
     onLoadStart={() => { if (active) onWaiting(reelId, true); }}
     onLoadedMetadata={() => onMetadata(reelId)}
@@ -161,7 +163,9 @@ const ClipVideo = memo(function ClipVideo({
     onPlaying={() => onPlaying(reelId)}
     onTimeUpdate={() => onProgress(reelId)}
     onError={event => onError(reelId, event.currentTarget.error?.code)}
-  />;
+  />
+  {poster&&posterVisible&&<img src={poster} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-cover transition-opacity duration-300 opacity-100" onLoad={e=>{e.currentTarget.dataset.loaded='true'}}/>}
+  </>;
 }, (a,b) => a.reelId===b.reelId && a.url===b.url && a.poster===b.poster && a.active===b.active && a.muted===b.muted && a.videoRefs===b.videoRefs);
 
 function Avatar({ profile }) {
@@ -267,13 +271,7 @@ export default function Reels({ user }) {
       const hydrated = await Promise.all(list.map(async r=>{
         const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
         const preferLow = Boolean(connection && (connection.saveData || ['slow-2g','2g','3g'].includes(connection.effectiveType) || (connection.downlink && connection.downlink < 1.5)));
-        let clipUrl = r.is_new_clip ? ((preferLow && r.video_url_low) ? r.video_url_low : (r.video_url_high || r.url)) : signedUrlCache.current.get(r.id);
-        if (!r.is_new_clip && !clipUrl) {
-          const signed = await mediaUrl(r.media_path);
-          if (signed.error) throw signed.error;
-          clipUrl = signed.data.signedUrl;
-          signedUrlCache.current.set(r.id, clipUrl);
-        }
+        let clipUrl = r.is_new_clip ? ((preferLow && r.video_url_low) ? r.video_url_low : (r.video_url_high || r.url)) : (r.media_path ? supabase.storage.from(BUCKET).getPublicUrl(r.media_path).data.publicUrl : '');
         let posterUrl = r.is_new_clip ? (r.thumbnail_url || r.poster) : (posterUrlCache.current.get(r.id) || '');
         if (!r.is_new_clip && !posterUrl && r.poster_path) {
           const posterResult = await mediaUrl(r.poster_path);
@@ -285,7 +283,7 @@ export default function Reels({ user }) {
         return {
           ...r,
           url:clipUrl,
-          poster:posterUrl || FALLBACK_POSTER,
+          poster:posterUrl || '',
           profile:profileMap.get(r.user_id),
           taggedProfiles:(r.tagged_user_ids||[]).map(id=>profileMap.get(id)).filter(Boolean),
           likes:(likesRes.data||[]).filter(x=>x.reel_id===r.id),
@@ -313,10 +311,10 @@ export default function Reels({ user }) {
         ratios.set(entry.target.dataset.reelId, entry.isIntersecting ? entry.intersectionRatio : 0);
       });
       const visible = [...ratios.entries()]
-        .filter(([,ratio])=>ratio >= 0.6)
+        .filter(([,ratio])=>ratio >= 0.7)
         .sort((a,b)=>b[1]-a[1])[0];
       setActiveId(visible?.[0] || null);
-    },{root:scrollRef.current,threshold:0.6});
+    },{root:scrollRef.current,threshold:0.7});
     videoRefs.current.forEach(video=>video&&observer.observe(video));
     return ()=>observer.disconnect();
   },[reels,savedOnly,savedIds]);
@@ -324,21 +322,29 @@ export default function Reels({ user }) {
   useEffect(()=>{
     for (const [id,video] of videoRefs.current.entries()) {
       if (!video) continue;
+      const currentIndex = filteredReels.findIndex(item=>item.id===activeId);
+      const index = filteredReels.findIndex(item=>item.id===id);
+      const distance = Math.abs(index-currentIndex);
       if (id===activeId) {
-        video.preload = 'auto';
-        video.muted = muted;
-        const desiredUrl = video.dataset.sourceUrl || '';
-        if (desiredUrl && !video.getAttribute('src')) {
-          video.setAttribute('src', desiredUrl);
-        }
-        if (video.readyState < 2) setBufferingId(id);
+        video.preload='auto';
+        video.muted=muted;
+        const desiredUrl=video.dataset.sourceUrl||'';
+        if(desiredUrl&&!video.getAttribute('src')) video.setAttribute('src',desiredUrl);
+        if(video.readyState<2) setBufferingId(id);
         video.play().catch(()=>setBufferingId(value=>value===id?null:value));
       } else {
         video.pause();
-        video.preload = 'none';
+        if(distance===1){
+          video.preload='metadata';
+          const desiredUrl=video.dataset.sourceUrl||'';
+          if(desiredUrl&&!video.getAttribute('src')) video.setAttribute('src',desiredUrl);
+        } else if(distance>2){
+          video.preload='none';
+          if(video.hasAttribute('src')){video.removeAttribute('src');video.load();}
+        } else video.preload='none';
       }
     }
-  },[activeId,muted]);
+  },[activeId,muted,filteredReels]);
 
   useEffect(()=>{
     if (!activeId) return;
@@ -362,16 +368,8 @@ export default function Reels({ user }) {
         qualityStalls.current.set(id, recent);
         if (recent.length >= 2) {
           const resumeAt = video.currentTime || 0;
-          video.pause();
-          video.dataset.sourceUrl = row.video_url_low;
-          updateReel(id, item => ({...item, url:item.video_url_low, quality:'low'}));
-          video.src = row.video_url_low;
-          video.addEventListener('loadedmetadata', () => {
-            try { video.currentTime = Math.min(resumeAt, Math.max(0, video.duration - 0.1)); } catch {}
-            if (id === activeId) video.play().catch(() => {});
-          }, {once:true});
           qualityStalls.current.set(id, []);
-          return;
+          // Keep the active source stable; do not replace it during playback.
         }
       }
     }
@@ -391,7 +389,6 @@ export default function Reels({ user }) {
         const started = stallStartedAt.current.get(id) || Date.now();
         if (current && id === activeId && Date.now() - started >= 15000 && current.readyState < 3) {
           setBufferingId(id);
-          setError('This Clip is still buffering. Playback will resume from the current position when data arrives.');
         }
       }, 15000);
       retryTimers.current.set(id, timer);
@@ -403,15 +400,18 @@ export default function Reels({ user }) {
     if (video && id === activeId) video.play().catch(() => setBufferingId(id));
   };
 
+  const [soundPrompt,setSoundPrompt] = useState(true);
+  const [pauseIconId,setPauseIconId] = useState(null);
+  const pauseIconTimer=useRef(null);
   const handleVideoTap = id => {
     const video = videoRefs.current.get(id);
     if (!video || id !== activeId) return;
-    if (video.paused) {
-      setBufferingId(id);
-      video.play().catch(() => setBufferingId(value => value === id ? null : value));
-      return;
+    if (soundPrompt) {
+      setSoundPrompt(false);setMuted(false);video.muted=false;
+      video.play().catch(()=>{});return;
     }
-    setMuted(value => !value);
+    if (video.paused) {video.play().catch(()=>{});setPauseIconId(null);}
+    else {video.pause();setPauseIconId(id);clearTimeout(pauseIconTimer.current);pauseIconTimer.current=setTimeout(()=>setPauseIconId(null),700);}
   };
 
   const handleVideoPlaying = id => {
@@ -633,27 +633,24 @@ export default function Reels({ user }) {
     if (!next) return;
     const nextVideo = videoRefs.current.get(next.id);
     if (!nextVideo || nextVideo === current) return;
-    nextVideo.preload = 'metadata';
-    const nextUrl = nextVideo.dataset.sourceUrl || next.url || '';
-    if (nextUrl && !nextVideo.getAttribute('src')) {
-      nextVideo.setAttribute('src', nextUrl);
-    }
+    nextVideo.pause();nextVideo.preload='metadata';
+    const nextUrl=nextVideo.dataset.sourceUrl||next.url||'';
+    if(nextUrl&&!nextVideo.getAttribute('src')) nextVideo.setAttribute('src',nextUrl);
   },[activeId,filteredReels]);
 
   return <div className="fixed inset-x-0 top-0 bottom-[66px] lg:bottom-0 z-[25] flex justify-center bg-black text-white">
     <div className="relative flex h-full w-full max-w-[520px] flex-col overflow-hidden border-x border-white/10 bg-black">
-      <header className="absolute left-0 right-0 top-0 z-20 flex items-center justify-between bg-gradient-to-b from-black/70 to-transparent px-4 pb-7 pt-4">
-        <div className="flex items-center gap-2"><Clapperboard size={19}/><div><h1 className="text-lg font-bold">Clips</h1><p className="text-xs text-white/55">Short videos, filters, editing and entertainment.</p></div></div>
-        <div className="flex items-center gap-2">
+      <header className="pointer-events-none absolute left-0 right-0 top-0 z-20 flex items-center justify-end bg-gradient-to-b from-black/60 to-transparent px-4 pb-7 pt-4">
+        <div className="pointer-events-auto flex items-center gap-2">
           <button onClick={()=>setSavedOnly(v=>!v)} className={'rounded-full px-3 py-1.5 text-xs font-semibold '+(savedOnly?'bg-violet-600':'bg-black/40')}>{savedOnly?'Saved':'For you'}</button>
-          <button onClick={()=>setComposerOpen(true)} aria-label="Create Reel" className="rounded-full bg-violet-600 p-2"><Plus size={19}/></button>
+          <button onClick={()=>setComposerOpen(true)} aria-label="Create Clip" className="rounded-full bg-violet-600 p-2"><Plus size={19}/></button>
         </div>
       </header>
       {(error||notice||downloadLink)&&<div className="absolute left-3 right-3 top-16 z-30 rounded-xl border border-white/15 bg-[#160d27]/95 px-3 py-2 text-xs shadow-xl">{error||notice}{downloadLink&&<a href={downloadLink.url} className="ml-2 inline-flex rounded-lg bg-violet-600 px-3 py-2 font-semibold text-white" onClick={()=>{setNotice('');setDownloadLink(null);}}>{'Download now'}</a>}<button onClick={()=>{setError('');setNotice('');setDownloadLink(null);}} className="float-right ml-2">×</button></div>}
-      <div ref={scrollRef} className="h-full snap-y snap-mandatory overflow-y-auto overscroll-contain">
+      <div ref={scrollRef} className="h-full overflow-y-auto snap-y snap-mandatory overscroll-contain" style={{scrollSnapType:'y mandatory',overscrollBehavior:'contain'}}>
         {loading?<div className="flex h-full items-center justify-center gap-2 text-sm text-white/70"><LoaderCircle className="animate-spin"/> Loading Clips…</div>
         :filteredReels.length===0?<div className="flex h-full flex-col items-center justify-center px-8 text-center"><div className="mb-4 rounded-3xl bg-violet-600/20 p-5"><Clapperboard size={34}/></div><h2 className="text-xl font-bold">{savedOnly?'No saved Clips yet':'Your Clips feed is ready'}</h2><p className="mt-2 text-sm leading-6 text-white/60">{savedOnly?'Save Clips to find them here.':'Be the first to share a short video with your community.'}</p>{!savedOnly&&<button onClick={()=>setComposerOpen(true)} className="mt-5 rounded-full bg-violet-600 px-5 py-3 text-sm font-semibold">Create your first Clip</button>}</div>
-        :filteredReels.map(reel=><article key={reel.id} className="relative h-full min-h-full snap-start snap-always overflow-hidden bg-black" data-reel-id={reel.id}>
+        :filteredReels.map(reel=><article key={reel.id} className="relative h-full min-h-full flex-none snap-start snap-always overflow-hidden bg-black" style={{height:'100%',scrollSnapAlign:'start',scrollSnapStop:'always',position:'relative'}} data-reel-id={reel.id}>
           <ClipVideo
             key={reel.id}
             reelId={reel.id}
@@ -670,10 +667,10 @@ export default function Reels({ user }) {
             onError={(id,code)=>{if(code===2){handleVideoWaiting(id);}else{setBufferingId(null);setError(code===3||code===4?'This video format cannot be decoded by this browser. Use an MP4 with H.264 video and AAC audio.':'This Clip could not play.');}}}
           />
           {reel.is_new_clip&&(reel.overlays||[]).map((overlay,index)=><div key={overlay.id||index} className="pointer-events-none absolute z-[4] -translate-x-1/2 -translate-y-1/2 font-extrabold" style={{left:(overlay.x??50)+'%',top:(overlay.y??50)+'%',color:overlay.color||'#fff',fontSize:Math.min(54,Math.max(14,overlay.size||28)),textShadow:'0 2px 8px #000'}}>{overlay.value}</div>)}
-          {bufferingId===reel.id&&activeId===reel.id&&<div data-buffering-spinner="true" className="pointer-events-none absolute right-4 top-1/2 z-[5] -translate-y-1/2"><div className="rounded-full bg-black/55 p-2"><LoaderCircle size={20} className="animate-spin"/></div></div>}
+          {bufferingId===reel.id&&activeId===reel.id&&<div data-buffering-spinner="true" className="pointer-events-none absolute inset-0 z-[6] flex items-center justify-center"><div className="rounded-full bg-black/45 p-2"><LoaderCircle size={22} className="animate-spin"/></div></div>}
+          {pauseIconId===reel.id&&<div className="pointer-events-none absolute inset-0 z-[7] flex items-center justify-center"><div className="rounded-full bg-black/50 p-4"><Play size={30}/></div></div>}
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/30"/>
-          <div className="pointer-events-none absolute bottom-4 left-4 z-10 rounded-md bg-black/50 px-2 py-1 text-[10px] font-black tracking-widest text-white/80">UNITARY</div>
-          <div className="absolute bottom-5 left-4 right-[76px] z-10">
+          <div className="absolute bottom-5 left-4 right-[76px] z-10 flex flex-col gap-3">
             <div className="mb-3 flex items-center gap-2">
               <Avatar profile={reel.profile}/>
               <div className="min-w-0"><p className="max-w-[180px] truncate text-sm font-semibold">{reel.profile?.display_name||reel.profile?.full_name||'Unitary member'}</p><p className="text-xs text-white/65">{reel.profile?.username?'@'+reel.profile.username:''}</p></div>
@@ -684,7 +681,7 @@ export default function Reels({ user }) {
             {reel.is_new_clip&&reel.music_title&&<p className="mt-2 flex items-center gap-1 text-xs text-white/80"><Music2 size={12}/>{reel.music_title}</p>}
             {reel.is_new_clip&&reel.location&&<p className="mt-1 flex items-center gap-1 text-xs text-white/75"><MapPin size={12}/>{reel.location}</p>}
             {reel.is_new_clip&&reel.taggedProfiles?.length>0&&<p className="mt-1 text-xs text-white/75">With {reel.taggedProfiles.map(p=>'@'+p.username).join(', ')}</p>}
-            <p className="mt-2 text-[10px] text-white/55">{muted?'Tap the video for sound':'Sound on · Tap video to mute'}</p>
+            {soundPrompt&&<p className="text-[10px] text-white/65">Tap for sound</p>}
           </div>
           <div className="absolute bottom-24 right-3 z-10 flex flex-col items-center gap-5">
             <button onClick={()=>toggleLike(reel)} disabled={pendingLikeIds.includes(reel.id)} aria-pressed={reel.likes.some(x=>x.user_id===user.id)} aria-label="Like Reel" className={'flex flex-col items-center gap-1 '+(reel.likes.some(x=>x.user_id===user.id)?'text-pink-400':'text-white')}><Heart size={28} fill={reel.likes.some(x=>x.user_id===user.id)?'currentColor':'none'}/><span className="text-[11px]">{reel.likes.length}</span></button>
