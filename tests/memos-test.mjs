@@ -11,6 +11,16 @@ const errors = [];
 page.on('pageerror', error => errors.push(error.message));
 const memoText = 'UNITARY MEMOS QA ' + new Date().toISOString();
 
+async function expectPublished(label) {
+  const notice = page.getByText('Your Memo has been posted.', { exact: true });
+  try {
+    await notice.waitFor({ state: 'visible', timeout: 30000 });
+  } catch {
+    const visibleText = await page.locator('body').innerText().catch(() => 'Unable to read page text.');
+    throw new Error(label + ' did not publish. Current page message: ' + visibleText.slice(-2200));
+  }
+}
+
 try {
   await page.goto(BASE_URL, { waitUntil: 'domcontentloaded' });
   await page.getByLabel('Email address').fill(email);
@@ -20,9 +30,9 @@ try {
   await page.getByRole('button', { name: 'Memos' }).click();
   await page.getByRole('heading', { name: 'Memos' }).waitFor({ timeout: 15000 });
 
-  // Exercise the photo crop editor with a tiny in-memory image; no device gallery is needed.
+  // Exercise the photo crop editor using a valid generated PNG fixture.
   await page.getByRole('button', { name: 'Add a Memo' }).click();
-  const tinyPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p9sAAAAASUVORK5CYII=', 'base64');
+  const tinyPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAY0lEQVR4nO3PQQ3AIADAQEAXwpCIrIngcVnSU9DOs+/4s6UDXjWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgfeDVAfybqfv2AAAAAElFTkSuQmCC', 'base64');
   await page.locator('#memo-gallery').setInputFiles({ name: 'memos-crop-test.png', mimeType: 'image/png', buffer: tinyPng });
   await page.getByRole('button', { name: 'Crop and position' }).click();
   await page.getByTestId('memo-crop-editor').waitFor({ state: 'visible', timeout: 10000 });
@@ -30,7 +40,7 @@ try {
   console.log('PASS: photo crop editor and adjustment controls open.');
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await page.getByRole('button', { name: 'Publish Memo' }).click();
-  await page.getByText('Your Memo has been posted.', { exact: true }).waitFor({ timeout: 30000 });
+  await expectPublished('Cropped photo Memo');
   await page.getByRole('button').filter({ hasText: 'My status' }).first().click();
   await page.getByRole('button', { name: 'Delete' }).click();
   await page.getByRole('heading', { name: 'Memos' }).waitFor({ timeout: 15000 });
@@ -41,14 +51,8 @@ try {
   await page.getByTestId('memo-text-editor').fill(memoText);
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await page.getByRole('button', { name: 'Publish Memo' }).click();
-
-  await page.waitForTimeout(10000);
-  const publishedNotice = page.getByText('Your Memo has been posted.', { exact: true });
-  if (!(await publishedNotice.isVisible().catch(() => false))) {
-    const visibleText = await page.locator('body').innerText().catch(() => 'Unable to read page text.');
-    throw new Error('Photo Memo did not publish. Current page message: ' + visibleText.slice(-2200));
-  }
-  console.log('PASS: photo Memo is published.');
+  await expectPublished('Text Memo');
+  console.log('PASS: text Memo is published.');
 
   const myStatus = page.getByRole('button').filter({ hasText: 'My status' }).first();
   await myStatus.click();
