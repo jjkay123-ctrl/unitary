@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import {
   Home, Clapperboard, Search, MessageCircle, UserRound, Plus,
   Sparkles, Compass, Settings, LogOut, Bell, Image as ImageIcon,
-  Users, Bookmark, Menu, Camera, LoaderCircle
+  Users, Bookmark, Menu, Camera, LoaderCircle, Sun, Moon
 } from 'lucide-react';
 import { supabase, supabaseConfigured } from './supabaseClient.js';
 const HomeFeed = lazy(() => import('./HomeFeed.jsx'));
@@ -36,6 +36,14 @@ function EmptyPanel({ icon: Icon, title, description }) {
 
 export default function App() {
   const [user, setUser] = useState(null);
+  const [theme, setTheme] = useState(() => {
+    try { return localStorage.getItem('unitary-theme') === 'light' ? 'light' : 'dark'; }
+    catch { return 'dark'; }
+  });
+  useEffect(() => {
+    document.documentElement.dataset.unitaryTheme = theme;
+    try { localStorage.setItem('unitary-theme', theme); } catch {}
+  }, [theme]);
   const [loading, setLoading] = useState(supabaseConfigured);
   const [activeTab, setActiveTab] = useState(() => (new URLSearchParams(window.location.search).has('incomingCall') || new URLSearchParams(window.location.search).has('incomingGroupCall')) ? 'messages' : 'home');
   const [busy, setBusy] = useState(false);
@@ -245,6 +253,7 @@ export default function App() {
             </div>
             <div className="hidden text-sm font-semibold text-purple-100/70 lg:block">{activeItem?.label || 'Unitary'}</div>
             <div className="flex items-center gap-2">
+              <button type="button" onClick={() => setTheme(value => value === 'dark' ? 'light' : 'dark')} aria-label={theme === 'dark' ? 'Switch to light cosmic theme' : 'Switch to dark cosmic theme'} title={theme === 'dark' ? 'Light theme' : 'Dark theme'} className="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-white/5 text-purple-100/80 transition hover:bg-white/10">{theme === 'dark' ? <Sun size={19}/> : <Moon size={19}/>}</button>
               <span className="hidden max-w-[180px] truncate text-xs text-purple-100/60 sm:block">{user.email}</span>
               <button onClick={() => setActiveTab('profile')} aria-label="Open profile" className="h-10 w-10 overflow-hidden rounded-full border border-purple-200/20 bg-purple-500/20 font-semibold text-white">{profileAvatar ? <img src={profileAvatar} alt="" className="h-full w-full object-cover"/> : displayName.slice(0, 1).toUpperCase()}</button>
               <button onClick={handleSignOut} disabled={busy} aria-label="Log out" title="Log out" className="flex h-10 w-10 items-center justify-center rounded-full text-purple-100/70 hover:bg-white/10 lg:hidden"><LogOut size={19}/></button>
