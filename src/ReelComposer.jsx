@@ -21,77 +21,99 @@ export default function ReelComposer({user,onClose,onPublished,initialFile=null}
  const searchUsers=async q=>{Q(q);const {data}=await supabase.from('profiles').select('id,username,display_name,avatar_url').ilike('username','%'+q.replace(/^[@#]/,'')+'%').limit(8);US(data||[])};
  const addOverlay=(value,kind)=>{O(v=>[...v,{id:crypto.randomUUID(),value,kind,x:50,y:48,color,size}]);PN('')};
  const process=async()=>{
-  let ff;
+  let ff,activeStage='A';
   const log=[];
   const inputName='input.'+((file.name.split('.').pop()||'mp4').toLowerCase().replace(/[^a-z0-9]/g,'')||'mp4');
+  const fail=(stageName,error)=>{
+   const message=error?.message||String(error)||'Unknown error';
+   console.error('[Clips:Stage '+stageName+']',error);
+   throw new Error('Failed at Stage '+stageName+': '+message);
+  };
   try{
-   console.info('[Clips:encode] Starting FFmpeg load', {name:file.name,size:file.size,type:file.type});
-   const {FFmpeg}=await import('@ffmpeg/ffmpeg'),{fetchFile,toBlobURL}=await import('@ffmpeg/util');
-   ff=new FFmpeg();
-   ff.on('log',({message})=>{log.push(message);console.info('[Clips:ffmpeg]',message);});
-   ff.on('progress',e=>PR(Math.min(35,Math.round((e.progress||0)*35))));
-   await ff.load({coreURL:await toBlobURL('https://unpkg.com/@ffmpeg/core@0.12.10/dist/umd/ffmpeg-core.js','text/javascript'),wasmURL:await toBlobURL('https://unpkg.com/@ffmpeg/core@0.12.10/dist/umd/ffmpeg-core.wasm','application/wasm')});
-   console.info('[Clips:encode] FFmpeg loaded');
-   await ff.writeFile(inputName,await fetchFile(file));
-   try{await ff.exec(['-i',inputName]);}catch{}
-   const probe=log.join('\n');
-   const durationMatch=probe.match(/Duration:\s*(\d{2}):(\d{2}):(\d{2}(?:\.\d+)?)/);
-   const inputDuration=durationMatch?(Number(durationMatch[1])*3600+Number(durationMatch[2])*60+Number(durationMatch[3])):0;
-   if(!inputDuration)throw new Error('Could not read the video duration.');
-   const hasAudio=/Stream #\d+:\d+(?:\([^)]+\))?: Audio:/i.test(probe);
-   const trimStart=Math.max(0,Math.min(start,inputDuration));
-   const trimEnd=end>trimStart?Math.min(end,inputDuration):inputDuration;
-   const clipDuration=Math.max(.1,trimEnd-trimStart);
-   console.info('[Clips:encode] Input inspected', {duration:inputDuration,hasAudio,trimStart,trimEnd});
-   const run=async(name,width,bitrate,maxrate,bufsize)=>{
-    const args=['-i',inputName];
-    if(!hasAudio)args.push('-f','lavfi','-i','anullsrc=channel_layout=stereo:sample_rate=44100');
-    args.push('-ss',String(trimStart),'-t',String(clipDuration),'-map','0:v:0');
-    if(hasAudio)args.push('-map','0:a:0?');else args.push('-map','1:a:0');
-    args.push('-vf','scale='+"'"+'min('+width+',iw)'+"'"+':-2','-c:v','libx264','-profile:v','main','-level:v','4.0','-pix_fmt','yuv420p','-preset','veryfast','-b:v',bitrate,'-maxrate',maxrate,'-bufsize',bufsize,'-c:a','aac','-b:a','96k','-ar','44100','-ac','2','-movflags','+faststart','-y',name);
-    console.info('[Clips:encode] Converting',name,{width,bitrate,hasAudio});
-    const code=await ff.exec(args);
-    if(code!==0)throw new Error('FFmpeg conversion exited with code '+code);
-    const bytes=await ff.readFile(name);
-    const blob=new Blob([bytes],{type:'video/mp4'});
-    if(!blob.size)throw new Error('FFmpeg produced an empty '+name);
-    console.info('[Clips:encode] Conversion complete',name,{bytes:blob.size});
-    return blob;
-   };
-   const high=await run('high.mp4',720,'1500k','1500k','3000k');PR(55);
-   const low=await run('low.mp4',480,'400k','400k','800k');PR(70);
-   const probeVideo=document.createElement('video');
-   const requestedCodecSupport=probeVideo.canPlayType('video/mp4; codecs="avc1.640028, mp4a.40.2"');
-   const mainCodecSupport=probeVideo.canPlayType('video/mp4; codecs="avc1.4D0028, mp4a.40.2"');
-   console.info('[Clips:verify] Browser MP4 support', {requestedCodecSupport,mainCodecSupport});
-   if(!mainCodecSupport)throw new Error('This browser cannot play H.264 Main profile MP4 video.');
-   const verify=async(blob,label)=>{
-    const url=URL.createObjectURL(blob),v=document.createElement('video');
-    v.preload='auto';v.muted=true;v.playsInline=true;v.src=url;
+   activeStage='A';ST('Stage A · Loading single-thread FFmpeg core');PR(0);
+   try{
+    const [{FFmpeg},{fetchFile,toBlobURL}]=await Promise.all([import('@ffmpeg/ffmpeg'),import('@ffmpeg/util')]);
+    ff=new FFmpeg();
+    ff.on('log',({message})=>{log.push(message);console.info('[Clips:ffmpeg]',message);});
+    ff.on('progress',event=>{
+     const value=Math.max(0,Math.min(1,event.progress||0));
+     if(activeStage==='C')PR(Math.round(value*35));
+     if(activeStage==='D')PR(35+Math.round(value*35));
+    });
+    const coreURL=await toBlobURL('https://unpkg.com/@ffmpeg/core@0.12.10/dist/umd/ffmpeg-core.js','text/javascript');
+    const wasmURL=await toBlobURL('https://unpkg.com/@ffmpeg/core@0.12.10/dist/umd/ffmpeg-core.wasm','application/wasm');
+    await Promise.race([
+     ff.load({coreURL,wasmURL}),
+     new Promise((_,reject)=>setTimeout(()=>reject(new Error('FFmpeg core loading exceeded 30 seconds. Check the network connection to unpkg.com and retry.')),30000))
+    ]);
+    console.info('[Clips:Stage A] Single-thread FFmpeg core loaded from unpkg.com');
+   }catch(error){fail('A',error);}
+   activeStage='B';ST('Stage B · Writing and inspecting input');PR(0);
+   let hasAudio=false,inputDuration=0,trimStart=0,trimEnd=0,clipDuration=0;
+   try{
+    await ff.writeFile(inputName,await fetchFile(file));
+    try{await ff.exec(['-i',inputName]);}catch{}
+    const probe=log.join('\\n');
+    const durationMatch=probe.match(/Duration:\\s*(\\d{2}):(\\d{2}):(\\d{2}(?:\\.\\d+)?)/);
+    inputDuration=durationMatch?(Number(durationMatch[1])*3600+Number(durationMatch[2])*60+Number(durationMatch[3])):0;
+    if(!inputDuration)throw new Error('FFmpeg could not read the input duration or media streams.');
+    hasAudio=/Stream #\\d+:\\d+(?:\\([^)]+\\))?: Audio:/i.test(probe);
+    trimStart=Math.max(0,Math.min(start,inputDuration));
+    trimEnd=end>trimStart?Math.min(end,inputDuration):inputDuration;
+    clipDuration=Math.max(.1,trimEnd-trimStart);
+    console.info('[Clips:Stage B] Input inspected',{duration:inputDuration,hasAudio,trimStart,trimEnd});
+   }catch(error){fail('B',error);}
+   const convert=async(name,width,bitrate,maxrate,bufsize,stageName)=>{
+    activeStage=stageName;ST('Stage '+stageName+' · Converting '+(stageName==='C'?'HIGH':'LOW')); 
     try{
-     await new Promise((resolve,reject)=>{
-      let metadata=false,canplay=false,settled=false;
-      const finish=()=>{if(metadata&&canplay&&!settled){settled=true;clearTimeout(timer);resolve();}};
-      const fail=()=>{if(!settled){settled=true;clearTimeout(timer);reject(new Error(label+' failed browser decode verification.'));}};
-      const timer=setTimeout(()=>{if(!settled){settled=true;reject(new Error(label+' did not become playable in time.'));}},20000);
-      v.addEventListener('loadedmetadata',()=>{metadata=true;if(!v.videoWidth)fail();else finish();},{once:true});
-      v.addEventListener('canplay',()=>{canplay=true;finish();},{once:true});
-      v.addEventListener('error',fail,{once:true});
-      v.load();
-     });
-     if(!v.videoWidth)throw new Error(label+' has no video dimensions.');
-     console.info('[Clips:verify] Browser decode passed',label,{width:v.videoWidth,height:v.videoHeight,duration:v.duration});
-     return {width:v.videoWidth,height:v.videoHeight,duration:v.duration};
-    }finally{v.pause();v.removeAttribute('src');v.load();URL.revokeObjectURL(url);}
+     const args=['-i',inputName];
+     if(!hasAudio)args.push('-f','lavfi','-i','anullsrc=channel_layout=stereo:sample_rate=44100');
+     args.push('-ss',String(trimStart),'-t',String(clipDuration),'-map','0:v:0');
+     if(hasAudio)args.push('-map','0:a:0?');else args.push('-map','1:a:0');
+     args.push('-vf','scale='+"'"+'min('+width+',iw)'+"'"+':-2','-c:v','libx264','-profile:v','main','-level:v','4.0','-pix_fmt','yuv420p','-preset','ultrafast','-b:v',bitrate,'-maxrate',maxrate,'-bufsize',bufsize,'-c:a','aac','-b:a','96k','-ar','44100','-ac','2','-movflags','+faststart','-y',name);
+     const code=await ff.exec(args);
+     if(code!==0)throw new Error('FFmpeg conversion exited with code '+code);
+     console.info('[Clips:Stage '+stageName+'] Conversion command completed',name);
+     return name;
+    }catch(error){fail(stageName,error);}
    };
-   const highInfo=await verify(high,'HIGH MP4');
-   await verify(low,'LOW MP4');
-   PR(80);
+   const highName=await convert('high.mp4',720,'1500k','1500k','3000k','C');
+   PR(35);
+   const lowName=await convert('low.mp4',480,'400k','400k','800k','D');
+   PR(70);
+   activeStage='E';ST('Stage E · Reading output and verifying H.264/AAC'); 
+   let high,low,highInfo;
+   try{
+    const highBytes=await ff.readFile(highName),lowBytes=await ff.readFile(lowName);
+    high=new Blob([highBytes],{type:'video/mp4'});low=new Blob([lowBytes],{type:'video/mp4'});
+    if(!high.size)throw new Error('HIGH output file is empty.');
+    if(!low.size)throw new Error('LOW output file is empty.');
+    const probeVideo=document.createElement('video');
+    const mainCodecSupport=probeVideo.canPlayType('video/mp4; codecs="avc1.4D0028, mp4a.40.2"');
+    if(!mainCodecSupport)throw new Error('This browser cannot play H.264 Main profile MP4 video.');
+    const verify=async(blob,label)=>{
+     const url=URL.createObjectURL(blob),v=document.createElement('video');
+     v.preload='auto';v.muted=true;v.playsInline=true;v.src=url;
+     try{
+      await new Promise((resolve,reject)=>{
+       let metadata=false,canplay=false,settled=false;
+       const finish=()=>{if(metadata&&canplay&&!settled){settled=true;clearTimeout(timer);resolve();}};
+       const failVideo=()=>{if(!settled){settled=true;clearTimeout(timer);reject(new Error(label+' failed browser decode verification.'));}};
+       const timer=setTimeout(()=>{if(!settled){settled=true;reject(new Error(label+' did not become playable within 20 seconds.'));}},20000);
+       v.addEventListener('loadedmetadata',()=>{metadata=true;if(!v.videoWidth)failVideo();else finish();},{once:true});
+       v.addEventListener('canplay',()=>{canplay=true;finish();},{once:true});
+       v.addEventListener('error',failVideo,{once:true});v.load();
+      });
+      if(!v.videoWidth)throw new Error(label+' has no video dimensions.');
+      return {width:v.videoWidth,height:v.videoHeight,duration:v.duration};
+     }finally{v.pause();v.removeAttribute('src');v.load();URL.revokeObjectURL(url);}
+    };
+    highInfo=await verify(high,'HIGH MP4');await verify(low,'LOW MP4');
+    console.info('[Clips:Stage E] Output verification passed',{highBytes:high.size,lowBytes:low.size,highInfo});
+    PR(80);
+   }catch(error){fail('E',error);}
    return {high,low,duration:clipDuration,trimStart,trimEnd,width:highInfo.width,height:highInfo.height};
-  }catch(e){
-   console.error('[Clips:encode] Processing/verification failed', {message:e?.message,logs:log.slice(-40)});
-   throw new Error('Could not process this video, try another');
-  }finally{try{ff?.terminate();}catch{}}
+  }finally{try{ff?.terminate();}catch(error){console.error('[Clips:FFmpeg cleanup]',error);}}
  };
  const share=async()=>{
   if(!file||busy)return;B(true);ER('');const id=crypto.randomUUID(),base=user.id+'/'+id+'/',uploaded=[];
