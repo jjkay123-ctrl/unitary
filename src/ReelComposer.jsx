@@ -21,7 +21,7 @@ export default function ReelComposer({user,onClose,onPublished,initialFile=null}
  const searchUsers=async q=>{Q(q);const {data}=await supabase.from('profiles').select('id,username,display_name,avatar_url').ilike('username','%'+q.replace(/^[@#]/,'')+'%').limit(8);US(data||[])};
  const addOverlay=(value,kind)=>{O(v=>[...v,{id:crypto.randomUUID(),value,kind,x:50,y:48,color,size}]);PN('')};
  const process=async()=>{
-  let ff,activeStage='A';
+  let ff,fetchFile,activeStage='A';
   const log=[];
   const inputName='input.'+((file.name.split('.').pop()||'mp4').toLowerCase().replace(/[^a-z0-9]/g,'')||'mp4');
   const fail=(stageName,error)=>{
