@@ -23,7 +23,7 @@ export default function ReelComposer({user,onClose,onPublished}){
    const ext=(file.name.split('.').pop()||'mp4').toLowerCase();await ff.writeFile('in.'+ext,await fetchFile(file));
    const run=async(name,w,vb,ab)=>{await ff.exec(['-ss',String(start),'-i','in.'+ext,'-t',String(Math.max(.1,end-start)),'-vf','scale='+w+':'+(w===720?1280:854)+':force_original_aspect_ratio=decrease','-c:v','libx264','-b:v',vb,'-c:a','aac','-b:a',ab,'-movflags','+faststart','-y',name]);return new Blob([await ff.readFile(name)],{type:'video/mp4'})};
    const high=await run('high.mp4',720,'1500k','96k');PR(60);const low=await run('low.mp4',480,'400k','64k');ff.terminate();return {high,low};
-  }catch(e){console.warn('Clip processing unavailable; original will be uploaded as both qualities.',e);return {high:file,low:file}}
+  }catch(e){console.warn('Faststart processing failed; refusing to publish an unoptimized Clip.',e);throw new Error('This Clip could not be optimized for fast playback. Please retry when video processing is available.');}
  };
  const share=async()=>{
   if(!file||busy)return;B(true);ER('');const id=crypto.randomUUID(),base=user.id+'/'+id+'/',uploaded=[];
