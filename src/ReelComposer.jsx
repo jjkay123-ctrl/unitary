@@ -11,30 +11,106 @@ export default function ReelComposer({user,onClose,onPublished}){
  const galleryItems=useMemo(()=>gallery.map(f=>({file:f,url:URL.createObjectURL(f)})),[gallery]);
  useEffect(()=>()=>galleryItems.forEach(x=>URL.revokeObjectURL(x.url)),[galleryItems]);
  useEffect(()=>()=>{if(preview)URL.revokeObjectURL(preview);if(coverURL.current)URL.revokeObjectURL(coverURL.current)},[preview]);
- const pick=async f=>{if(!f)return;ER('');if(!f.type.startsWith('video/'))return ER('Choose a video file.');if(f.size>MAX)return ER('Videos must be 100 MB or smaller.');try{const d=await durationOf(f);if(d>LIMIT)return ER('Videos must be 3 minutes or shorter.');F(f);D(d);A(0);E(d);S('edit')}catch(e){ER(e.message)}};
+ const pick=async f=>{if(!f)return;ER('');if(!f.type.startsWith('video/'))return ER('Choose a video file.');if(f.size>MAX)return ER('Videos must be 100 MB or smaller.');try{const d=await durationOf(f);if(d>LIMIT)return ER('Videos must be 3 minutes or shorter.');F(f);D(d);A(0);E(d);S('edit')}catch(e){console.warn('[Clips:select] Browser cannot preview source; FFmpeg will inspect and convert it.',e);F(f);D(0);A(0);E(0);S('edit')}};
  const back=()=>{if(busy)return;if(step==='details')S('edit');else if(step==='edit')S('select');else onClose()};
  const searchUsers=async q=>{Q(q);const {data}=await supabase.from('profiles').select('id,username,display_name,avatar_url').ilike('username','%'+q.replace(/^[@#]/,'')+'%').limit(8);US(data||[])};
  const addOverlay=(value,kind)=>{O(v=>[...v,{id:crypto.randomUUID(),value,kind,x:50,y:48,color,size}]);PN('')};
  const process=async()=>{
+  let ff;
+  const log=[];
+  const inputName='input.'+((file.name.split('.').pop()||'mp4').toLowerCase().replace(/[^a-z0-9]/g,'')||'mp4');
   try{
-   const {FFmpeg}=await import('@ffmpeg/ffmpeg'),{fetchFile,toBlobURL}=await import('@ffmpeg/util'),ff=new FFmpeg();
-   ff.on('progress',e=>PR(Math.min(55,Math.round(e.progress*55))));
+   console.info('[Clips:encode] Starting FFmpeg load', {name:file.name,size:file.size,type:file.type});
+   const {FFmpeg}=await import('@ffmpeg/ffmpeg'),{fetchFile,toBlobURL}=await import('@ffmpeg/util');
+   ff=new FFmpeg();
+   ff.on('log',({message})=>{log.push(message);console.info('[Clips:ffmpeg]',message);});
+   ff.on('progress',e=>PR(Math.min(35,Math.round((e.progress||0)*35))));
    await ff.load({coreURL:await toBlobURL('https://unpkg.com/@ffmpeg/core@0.12.10/dist/umd/ffmpeg-core.js','text/javascript'),wasmURL:await toBlobURL('https://unpkg.com/@ffmpeg/core@0.12.10/dist/umd/ffmpeg-core.wasm','application/wasm')});
-   const ext=(file.name.split('.').pop()||'mp4').toLowerCase();await ff.writeFile('in.'+ext,await fetchFile(file));
-   const run=async(name,w,vb,ab)=>{await ff.exec(['-ss',String(start),'-i','in.'+ext,'-t',String(Math.max(.1,end-start)),'-vf','scale='+w+':'+(w===720?1280:854)+':force_original_aspect_ratio=decrease','-c:v','libx264','-b:v',vb,'-c:a','aac','-b:a',ab,'-movflags','+faststart','-y',name]);return new Blob([await ff.readFile(name)],{type:'video/mp4'})};
-   const high=await run('high.mp4',720,'1500k','96k');PR(60);const low=await run('low.mp4',480,'400k','64k');ff.terminate();return {high,low};
-  }catch(e){console.warn('Faststart processing failed; refusing to publish an unoptimized Clip.',e);throw new Error('This Clip could not be optimized for fast playback. Please retry when video processing is available.');}
+   console.info('[Clips:encode] FFmpeg loaded');
+   await ff.writeFile(inputName,await fetchFile(file));
+   try{await ff.exec(['-i',inputName]);}catch{}
+   const probe=log.join('\n');
+   const durationMatch=probe.match(/Duration:\s*(\d{2}):(\d{2}):(\d{2}(?:\.\d+)?)/);
+   const inputDuration=durationMatch?(Number(durationMatch[1])*3600+Number(durationMatch[2])*60+Number(durationMatch[3])):0;
+   if(!inputDuration)throw new Error('Could not read the video duration.');
+   const hasAudio=/Stream #\d+:\d+(?:\([^)]+\))?: Audio:/i.test(probe);
+   const trimStart=Math.max(0,Math.min(start,inputDuration));
+   const trimEnd=end>trimStart?Math.min(end,inputDuration):inputDuration;
+   const clipDuration=Math.max(.1,trimEnd-trimStart);
+   console.info('[Clips:encode] Input inspected', {duration:inputDuration,hasAudio,trimStart,trimEnd});
+   const run=async(name,width,bitrate,maxrate,bufsize)=>{
+    const args=['-i',inputName];
+    if(!hasAudio)args.push('-f','lavfi','-i','anullsrc=channel_layout=stereo:sample_rate=44100');
+    args.push('-ss',String(trimStart),'-t',String(clipDuration),'-map','0:v:0');
+    if(hasAudio)args.push('-map','0:a:0?');else args.push('-map','1:a:0');
+    args.push('-vf','scale='+"'"+'min('+width+',iw)'+"'"+':-2','-c:v','libx264','-profile:v','main','-level:v','4.0','-pix_fmt','yuv420p','-preset','veryfast','-b:v',bitrate,'-maxrate',maxrate,'-bufsize',bufsize,'-c:a','aac','-b:a','96k','-ar','44100','-ac','2','-movflags','+faststart','-y',name);
+    console.info('[Clips:encode] Converting',name,{width,bitrate,hasAudio});
+    const code=await ff.exec(args);
+    if(code!==0)throw new Error('FFmpeg conversion exited with code '+code);
+    const bytes=await ff.readFile(name);
+    const blob=new Blob([bytes],{type:'video/mp4'});
+    if(!blob.size)throw new Error('FFmpeg produced an empty '+name);
+    console.info('[Clips:encode] Conversion complete',name,{bytes:blob.size});
+    return blob;
+   };
+   const high=await run('high.mp4',720,'1500k','1500k','3000k');PR(55);
+   const low=await run('low.mp4',480,'400k','400k','800k');PR(70);
+   const probeVideo=document.createElement('video');
+   const requestedCodecSupport=probeVideo.canPlayType('video/mp4; codecs="avc1.640028, mp4a.40.2"');
+   const mainCodecSupport=probeVideo.canPlayType('video/mp4; codecs="avc1.4D0028, mp4a.40.2"');
+   console.info('[Clips:verify] Browser MP4 support', {requestedCodecSupport,mainCodecSupport});
+   if(!mainCodecSupport)throw new Error('This browser cannot play H.264 Main profile MP4 video.');
+   const verify=async(blob,label)=>{
+    const url=URL.createObjectURL(blob),v=document.createElement('video');
+    v.preload='auto';v.muted=true;v.playsInline=true;v.src=url;
+    try{
+     await new Promise((resolve,reject)=>{
+      let metadata=false,canplay=false,settled=false;
+      const finish=()=>{if(metadata&&canplay&&!settled){settled=true;clearTimeout(timer);resolve();}};
+      const fail=()=>{if(!settled){settled=true;clearTimeout(timer);reject(new Error(label+' failed browser decode verification.'));}};
+      const timer=setTimeout(()=>{if(!settled){settled=true;reject(new Error(label+' did not become playable in time.'));}},20000);
+      v.addEventListener('loadedmetadata',()=>{metadata=true;if(!v.videoWidth)fail();else finish();},{once:true});
+      v.addEventListener('canplay',()=>{canplay=true;finish();},{once:true});
+      v.addEventListener('error',fail,{once:true});
+      v.load();
+     });
+     if(!v.videoWidth)throw new Error(label+' has no video dimensions.');
+     console.info('[Clips:verify] Browser decode passed',label,{width:v.videoWidth,height:v.videoHeight,duration:v.duration});
+     return {width:v.videoWidth,height:v.videoHeight,duration:v.duration};
+    }finally{v.pause();v.removeAttribute('src');v.load();URL.revokeObjectURL(url);}
+   };
+   const highInfo=await verify(high,'HIGH MP4');
+   await verify(low,'LOW MP4');
+   PR(80);
+   return {high,low,duration:clipDuration,width:highInfo.width,height:highInfo.height};
+  }catch(e){
+   console.error('[Clips:encode] Processing/verification failed', {message:e?.message,logs:log.slice(-40)});
+   throw new Error('Could not process this video, try another');
+  }finally{try{ff?.terminate();}catch{}}
  };
  const share=async()=>{
   if(!file||busy)return;B(true);ER('');const id=crypto.randomUUID(),base=user.id+'/'+id+'/',uploaded=[];
   try{
-   ST('Preparing video');PR(0);const out=await process();
+   ST('Preparing and verifying H.264/AAC video');PR(0);const out=await process();
    let poster=cover;
-   if(!poster){const v=document.createElement('video'),u=URL.createObjectURL(file);v.src=u;v.muted=true;await new Promise((ok,no)=>{v.onloadedmetadata=ok;v.onerror=no});v.currentTime=Math.min(.5,v.duration-.05);await new Promise(ok=>v.onseeked=ok);poster=await frameOf(v);URL.revokeObjectURL(u)}
-   const dims=await new Promise((ok,no)=>{const v=document.createElement('video'),u=URL.createObjectURL(file);v.onloadedmetadata=()=>{ok({width:v.videoWidth,height:v.videoHeight});URL.revokeObjectURL(u)};v.onerror=no;v.src=u});
+   const convertedUrl=URL.createObjectURL(out.high);
+   const convertedVideo=document.createElement('video');
+   convertedVideo.preload='auto';convertedVideo.muted=true;convertedVideo.playsInline=true;convertedVideo.src=convertedUrl;
+   let dims;
+   try{
+    await new Promise((resolve,reject)=>{
+     const timer=setTimeout(()=>reject(new Error('Converted video metadata could not be read.')),15000);
+     convertedVideo.onloadedmetadata=()=>{clearTimeout(timer);resolve();};
+     convertedVideo.onerror=()=>{clearTimeout(timer);reject(new Error('Converted video could not be opened for its thumbnail.'));};
+     convertedVideo.load();
+    });
+    dims={width:convertedVideo.videoWidth,height:convertedVideo.videoHeight};
+    if(!poster){convertedVideo.currentTime=Math.min(.5,Math.max(0,convertedVideo.duration-.05));await new Promise((resolve,reject)=>{convertedVideo.onseeked=resolve;convertedVideo.onerror=reject;});poster=await frameOf(convertedVideo);}
+   }finally{convertedVideo.pause();convertedVideo.removeAttribute('src');convertedVideo.load();URL.revokeObjectURL(convertedUrl);}
+   if(!dims.width||!dims.height||!poster)throw new Error('Could not prepare the converted Clip and thumbnail.');
    ST('Uploading');const bucket=supabase.storage.from('clips');
    for(const [name,blob,type] of [['high.mp4',out.high,'video/mp4'],['low.mp4',out.low,'video/mp4'],['poster.jpg',poster,'image/jpeg']]){const {error}=await bucket.upload(base+name,blob,{contentType:type,cacheControl:'31536000',upsert:false});if(error)throw error;uploaded.push(base+name);PR(Math.round(uploaded.length/3*100))}
-   const row={id,user_id:user.id,caption,mentions:caption.match(/@[\\w.]+/g)||[],hashtags:caption.match(/#[\\w]+/g)||[],tagged_user_ids:tagged.map(p=>p.id),location:location||null,music_title:music||null,overlays:overlays.map(({kind,value,x,y,color,size})=>({kind,value,x,y,color,size})),trim_start:start,trim_end:end,video_url_high:bucket.getPublicUrl(base+'high.mp4').data.publicUrl,video_url_low:bucket.getPublicUrl(base+'low.mp4').data.publicUrl,thumbnail_url:bucket.getPublicUrl(base+'poster.jpg').data.publicUrl,duration_seconds:end-start,width:Math.round(dims.width*Math.min(1,720/dims.width,1280/dims.height)),height:Math.round(dims.height*Math.min(1,720/dims.width,1280/dims.height)),status:'ready',created_at:new Date().toISOString()};
+   const row={id,user_id:user.id,caption,mentions:caption.match(/@[\\w.]+/g)||[],hashtags:caption.match(/#[\\w]+/g)||[],tagged_user_ids:tagged.map(p=>p.id),location:location||null,music_title:music||null,overlays:overlays.map(({kind,value,x,y,color,size})=>({kind,value,x,y,color,size})),trim_start:start,trim_end:end,video_url_high:bucket.getPublicUrl(base+'high.mp4').data.publicUrl,video_url_low:bucket.getPublicUrl(base+'low.mp4').data.publicUrl,thumbnail_url:bucket.getPublicUrl(base+'poster.jpg').data.publicUrl,duration_seconds:out.duration,width:Math.round(dims.width*Math.min(1,720/dims.width,1280/dims.height)),height:Math.round(dims.height*Math.min(1,720/dims.width,1280/dims.height)),status:'ready',created_at:new Date().toISOString()};
    const {error}=await supabase.from('clips').insert(row);if(error)throw error;
    onPublished({...row,url:row.video_url_high,poster:row.thumbnail_url,is_new_clip:true});onClose();
   }catch(e){if(uploaded.length)await supabase.storage.from('clips').remove(uploaded);ER((e.message||'Publishing failed')+'. Your edits are preserved. Tap Retry.')}finally{B(false)}
