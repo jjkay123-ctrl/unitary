@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from './supabaseClient.js';
 import ReelComposer from './ReelComposer.jsx';
-import { Heart, MessageCircle, Bookmark, Share2, MoreHorizontal, Plus, X, Volume2, VolumeX, Trash2, Send, UserPlus, Check, LoaderCircle, Download, Flag, Clapperboard, Play, Music2, MapPin } from 'lucide-react';
+import { Heart, MessageCircle, Bookmark, Share2, MoreHorizontal, Plus, X, Volume2, VolumeX, Trash2, Send, UserPlus, Check, LoaderCircle, Download, Flag, Clapperboard, Play, Music2, MapPin, RefreshCw } from 'lucide-react';
 
 const BUCKET = 'post-media';
 const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
@@ -238,6 +238,7 @@ export default function Reels({ user, onComposerChange }) {
   const stallStartedAt = useRef(new Map());
   const qualityStalls = useRef(new Map());
   const scrollRef = useRef(null);
+  const touchStartY = useRef(0);
   const uploadInput = useRef(null);
 
   useEffect(() => () => { if (previewUrl) URL.revokeObjectURL(previewUrl); }, [previewUrl]);
@@ -245,6 +246,8 @@ export default function Reels({ user, onComposerChange }) {
 
   const loadReels = useCallback(async () => {
     if (!supabase || !user?.id) return;
+    posterUrlCache.current.clear();
+    signedUrlCache.current.clear();
     setLoading(true); setError('');
     try {
       const { data: rows, error: reelsError } = await supabase
@@ -257,13 +260,13 @@ export default function Reels({ user, onComposerChange }) {
       const legacyRows = rows || [];
       let clipRows = [];
       try {
-        const { data: modern, error: modernError } = await supabase.from('clips').select('*').eq('status','ready').order('created_at',{ascending:false}).limit(60);
+        const { data: modern, error: modernError } = await supabase.from('clips').select('*,playable_video_url').eq('status','ready').order('created_at',{ascending:false}).limit(60);
         if (modernError) throw modernError;
-        clipRows = (modern || []).map(r => ({...r,is_new_clip:true,media_path:null,poster_path:null,status:'PUBLISHED',published_at:r.created_at,url:r.video_url_high,poster:r.thumbnail_url}));
+        clipRows = (modern || []).map(r => ({...r,is_new_clip:true,media_path:null,poster_path:null,status:'PUBLISHED',published_at:r.created_at,url:r.playable_video_url || r.video_url_high || r.video_url || r.url,poster:r.thumbnail_url}));
       } catch (modernError) {
         if (modernError?.code !== '42P01' && !String(modernError?.message||'').toLowerCase().includes('does not exist')) console.warn('New Clips table is not ready:',modernError.message);
       }
-      const list = [...clipRows, ...legacyRows].sort((a,b)=>new Date(b.published_at||b.created_at)-new Date(a.published_at||a.created_at));
+      const list = [...clipRows, ...legacyRows].sort((a,b)=>{const ownFirst=Number(b.user_id===user.id)-Number(a.user_id===user.id);return ownFirst || new Date(b.published_at||b.created_at)-new Date(a.published_at||a.created_at);});
       if (!list.length) { setReels([]); setLoading(false); return; }
       const ids = [...new Set(list.flatMap(r=>[r.user_id,...(r.tagged_user_ids||[])]))];
       const reelIds = list.map(r=>r.id);
@@ -627,11 +630,12 @@ export default function Reels({ user, onComposerChange }) {
       <header className="pointer-events-none absolute left-0 right-0 top-0 z-20 flex items-center justify-end bg-gradient-to-b from-black/60 to-transparent px-4 pb-7 pt-4">
         <div className="pointer-events-auto flex items-center gap-2">
           <button onClick={()=>setSavedOnly(v=>!v)} className={'rounded-full px-3 py-1.5 text-xs font-semibold '+(savedOnly?'bg-violet-600':'bg-black/40')}>{savedOnly?'Saved':'For you'}</button>
+          <button onClick={loadReels} aria-label="Refresh Clips" title="Refresh Clips" className="rounded-full bg-black/40 p-2"><RefreshCw size={17}/></button>
           <button onClick={openClipPicker} aria-label="Create Clip" className="rounded-full bg-violet-600 p-2"><Plus size={19}/></button>
         </div>
       </header>
       {(error||notice||downloadLink)&&<div className="absolute left-3 right-3 top-16 z-30 rounded-xl border border-white/15 bg-[#160d27]/95 px-3 py-2 text-xs shadow-xl">{error||notice}{downloadLink&&<a href={downloadLink.url} className="ml-2 inline-flex rounded-lg bg-violet-600 px-3 py-2 font-semibold text-white" onClick={()=>{setNotice('');setDownloadLink(null);}}>{'Download now'}</a>}<button onClick={()=>{setError('');setNotice('');setDownloadLink(null);}} className="float-right ml-2">×</button></div>}
-      <div ref={scrollRef} className="h-full overflow-y-auto snap-y snap-mandatory overscroll-contain" style={{scrollSnapType:'y mandatory',overscrollBehavior:'contain'}}>
+      <div ref={scrollRef} onTouchStart={e=>{if(scrollRef.current?.scrollTop===0)touchStartY.current=e.touches?.[0]?.clientY||0;}} onTouchEnd={e=>{const start=touchStartY.current;touchStartY.current=0;const end=e.changedTouches?.[0]?.clientY||0;if(start&&end-start>80&&scrollRef.current?.scrollTop===0)loadReels();}} className="h-full overflow-y-auto snap-y snap-mandatory overscroll-contain" style={{scrollSnapType:'y mandatory',overscrollBehavior:'contain'}}>
         {loading?<div className="flex h-full items-center justify-center gap-2 text-sm text-white/70"><LoaderCircle className="animate-spin"/> Loading Clips…</div>
         :filteredReels.length===0?<div className="flex h-full flex-col items-center justify-center px-8 text-center"><div className="mb-4 rounded-3xl bg-violet-600/20 p-5"><Clapperboard size={34}/></div><h2 className="text-xl font-bold">{savedOnly?'No saved Clips yet':'Your Clips feed is ready'}</h2><p className="mt-2 text-sm leading-6 text-white/60">{savedOnly?'Save Clips to find them here.':'Be the first to share a short video with your community.'}</p>{!savedOnly&&<button onClick={openClipPicker} className="mt-5 rounded-full bg-violet-600 px-5 py-3 text-sm font-semibold">Create your first Clip</button>}</div>
         :filteredReels.map(reel=><article key={reel.id} className="relative h-full min-h-full flex-none snap-start snap-always overflow-hidden bg-black" style={{height:'100%',scrollSnapAlign:'start',scrollSnapStop:'always',position:'relative'}} data-reel-id={reel.id}>
@@ -676,7 +680,7 @@ export default function Reels({ user, onComposerChange }) {
           </div>
         </article>)}
       </div>
-      <input ref={clipPickerRef} type="file" accept="video/*" className="pointer-events-none absolute h-px w-px opacity-0" onChange={handleClipPicked}/>{composerOpen&&selectedClipFile&&<ReelComposer user={user} initialFile={selectedClipFile} onClose={()=>{setComposerOpen(false);setSelectedClipFile(null);onComposerChange?.(false);}} onPublished={clip=>{setSelectedClipFile(null);const item={...clip,media_path:null,poster_path:null,status:'PUBLISHED',published_at:clip.created_at,profile:{username:user.username,display_name:user.display_name},likes:[],comments:[],saved:false};setReels(old=>[item,...old]);setActiveId(item.id);setNotice('Your Clip is published · '+(clip.processing_path||'UNKNOWN')+' · '+(((clip.processing_ms||0)/1000).toFixed(1))+'s');}}/>}{commentsReel&&<div className="absolute inset-0 z-40 flex items-end justify-center bg-black/65">
+      <input ref={clipPickerRef} type="file" accept="video/*" className="pointer-events-none absolute h-px w-px opacity-0" onChange={handleClipPicked}/>{composerOpen&&selectedClipFile&&<ReelComposer user={user} initialFile={selectedClipFile} onClose={()=>{setComposerOpen(false);setSelectedClipFile(null);onComposerChange?.(false);}} onPublished={async clip=>{setSelectedClipFile(null);setSavedOnly(false);const item={...clip,media_path:null,poster_path:null,status:'PUBLISHED',published_at:clip.created_at,profile:{username:user.username,display_name:user.display_name},likes:[],comments:[],saved:false};setReels(old=>[item,...old.filter(x=>x.id!==item.id)]);setActiveId(item.id);setNotice('Clip insert confirmed · id: '+clip.id+' · status: '+clip.status+' · video_url_high: '+(clip.video_url_high||'null')+' · user_id: '+clip.user_id);await loadReels();setActiveId(item.id);}}/>}{commentsReel&&<div className="absolute inset-0 z-40 flex items-end justify-center bg-black/65">
         <section className="max-h-[75%] w-full rounded-t-3xl border border-white/10 bg-[#120a24] p-4">
           <div className="mb-3 flex items-center justify-between"><h2 className="font-bold">Comments · {commentsReel.comments.length}</h2><button onClick={()=>setCommentsReel(null)} aria-label="Close comments"><X/></button></div>
           <div className="max-h-[48vh] space-y-3 overflow-y-auto pb-3">{commentsReel.comments.filter(c=>!c.parent_id).map(c=><div key={c.id} className="text-sm"><p><span className="font-semibold text-violet-200">{c.profile?.username?'@'+c.profile.username:'Member'} </span><span>{c.content}</span></p><button onClick={()=>{setReplyParent(c.id);setReplyDraft('');}} className="mt-1 text-[11px] text-violet-200/75">Reply</button>{commentsReel.comments.filter(r=>r.parent_id===c.id).map(r=><p key={r.id} className="ml-4 mt-1 border-l border-white/15 pl-2 text-xs"><span className="font-semibold text-violet-200">{r.profile?.username?'@'+r.profile.username:'Member'} </span>{r.content}</p>)}{replyParent===c.id&&<form onSubmit={e=>{e.preventDefault();sendComment(c.id);}} className="ml-4 mt-2 flex gap-2"><input value={replyDraft} onChange={e=>setReplyDraft(e.target.value)} maxLength={1000} placeholder="Write a reply…" className="min-w-0 flex-1 rounded-full border border-white/15 bg-black/30 px-3 py-2 text-xs"/><button disabled={commentBusy||!replyDraft.trim()} className="rounded-full bg-violet-600 px-3 text-xs">Send</button></form>}</div>)}{!commentsReel.comments.length&&<p className="py-8 text-center text-sm text-white/50">No comments yet. Start the conversation.</p>}</div>

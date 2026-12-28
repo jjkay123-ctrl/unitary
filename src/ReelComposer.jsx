@@ -231,9 +231,9 @@ export default function ReelComposer({user,onClose,onPublished,initialFile=null}
     const highURL=bucket.getPublicUrl(highPath).data.publicUrl,posterURL=bucket.getPublicUrl(posterPath).data.publicUrl;
     const scale=Math.min(1,720/dims.width,1280/dims.height);
     const row={id,user_id:user.id,caption,mentions:caption.match(/@[\\w.]+/g)||[],hashtags:caption.match(/#[\\w]+/g)||[],tagged_user_ids:tagged.map(p=>p.id),location:location||null,music_title:music||null,overlays:overlays.map(({kind,value,x,y,color,size})=>({kind,value,x,y,color,size})),trim_start:out.trimStart??0,trim_end:out.trimEnd??out.duration,video_url_high:highURL,video_url_low:highURL,thumbnail_url:posterURL,duration_seconds:out.duration,width:Math.round(dims.width*scale),height:Math.round(dims.height*scale),status:'ready',created_at:new Date().toISOString()};
-    const {error}=await supabase.from('clips').insert(row);if(error)throw error;
+    const {data:inserted,error}=await supabase.from('clips').insert(row).select('id,status,video_url_high,video_url,playable_video_url,user_id').single();if(error)throw error;if(!inserted?.id)throw new Error('Clip insert returned no row; Share was not confirmed.');const confirmed={...row,...inserted};console.info('[Clips:inserted]',{id:confirmed.id,status:confirmed.status,video_url_high:confirmed.video_url_high,user_id:confirmed.user_id});
     PR(100);const totalMs=Math.round(performance.now()-publishStarted);console.info('[Clips:published]',{path:out.path,elapsedMs:totalMs,conversionMs:Math.round(out.elapsed),fileBytes:out.high.size});
-    onPublished({...row,url:row.video_url_high,poster:row.thumbnail_url,is_new_clip:true,processing_path:out.path,processing_ms:totalMs});onClose();
+    onPublished({...confirmed,url:confirmed.playable_video_url||confirmed.video_url_high||confirmed.video_url,poster:confirmed.thumbnail_url,is_new_clip:true,processing_path:out.path,processing_ms:totalMs});onClose();
    }catch(error){console.error('[Clips:upload]',error);throw new Error('Upload failed: '+(error?.message||String(error)));}
   }catch(error){
    console.error('[Clips:Share] Publishing failed',error);
