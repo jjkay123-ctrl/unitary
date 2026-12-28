@@ -185,6 +185,8 @@ export default function Memos({ user, active = true }) {
   const [recording,setRecording] = useState(false);
   const [galleryOpen,setGalleryOpen] = useState(false);
   const [galleryFiles,setGalleryFiles] = useState([]);
+  const [selectedGalleryKeys,setSelectedGalleryKeys] = useState([]);
+  const [batchFiles,setBatchFiles] = useState([]);
   const [galleryDurations,setGalleryDurations] = useState({});
   const [trimStart,setTrimStart] = useState(0);
   const [trimEnd,setTrimEnd] = useState(60);
@@ -266,8 +268,8 @@ export default function Memos({ user, active = true }) {
     return () => supabase.removeChannel(ch);
   },[active,load,user?.id]);
 
-  const galleryPreviews = useMemo(() => galleryFiles.map((file,index)=>({file,index,key:file.name+'-'+file.size+'-'+index,url:URL.createObjectURL(file)})),[galleryFiles]);
-  useEffect(()=>()=>galleryPreviews.forEach(item=>URL.revokeObjectURL(item.url)),[galleryPreviews]);
+  const galleryPreviews = useMemo(() => galleryFiles.map((file,index)=>({file,index,key:file.name+'-'+file.size+'-'+index,url:file.type.startsWith('audio/')?'':URL.createObjectURL(file)})),[galleryFiles]);
+  useEffect(()=>()=>galleryPreviews.forEach(item=>{if(item.url)URL.revokeObjectURL(item.url);}),[galleryPreviews]);
 
   const grouped = useMemo(() => {
     const map = new Map();
@@ -305,7 +307,7 @@ export default function Memos({ user, active = true }) {
   useEffect(()=>{if(!active&&cameraOn)stopCamera();},[active,cameraOn,stopCamera]);
   useEffect(()=>()=>{ stopCamera(); clearTimeout(holdTimerRef.current); clearTimeout(timerRef.current); cancelAnimationFrame(progressFrameRef.current); },[stopCamera]);
 
-  const chooseFile = async f => {
+  const chooseFile = async (f, batch=[]) => {
     if (!f) return;
     setDraftError(''); setError('');
     if (!f.type.startsWith('image/') && !f.type.startsWith('video/')) return setDraftError('Choose a photo or video.');
@@ -322,15 +324,16 @@ export default function Memos({ user, active = true }) {
       setMediaKind('video');
     } else { setMediaKind('photo'); setFilmstrip([]); }
     setCropMode(false); setCropZoom(1); setCropX(50); setCropY(50);
-    setFile(f);setAudioFile(null);setGalleryFiles([]);setGalleryOpen(false);
+    setFile(f);setBatchFiles(batch);setAudioFile(batch.find(x=>x.type.startsWith('audio/'))||null);setGalleryFiles([]);setSelectedGalleryKeys([]);setGalleryOpen(false);
     const p = URL.createObjectURL(f); setPreview(p);
     setStep('edit'); setScreen('compose'); stopCamera();
   };
   const chooseGallery = e => {
-    const fs = Array.from(e.target.files||[]).filter(f=>f.type.startsWith('image/')||f.type.startsWith('video/'));
-    setGalleryFiles(fs);setGalleryDurations({});
+    const fs = Array.from(e.target.files||[]).filter(f=>f.type.startsWith('image/')||f.type.startsWith('video/')||f.type.startsWith('audio/'));
+    const visual=fs.find(f=>f.type.startsWith('image/')||f.type.startsWith('video/'));
+    setGalleryFiles(fs);setSelectedGalleryKeys(fs.map((f,i)=>f.name+'-'+f.size+'-'+i));setGalleryDurations({});
     if(fs.length>1) setGalleryOpen(true);
-    else if(fs[0]) chooseFile(fs[0]);
+    else if(visual) chooseFile(visual,fs);
     e.target.value='';
   };
 
@@ -427,13 +430,23 @@ export default function Memos({ user, active = true }) {
   };
 
   const makeUploadItems = async draft => {
-    if(draft.mediaKind==='text') return [{kind:'text',text_content:draft.text,caption:draft.caption,background_color:draft.background,font_style:draft.font,overlays:[...(draft.overlays||[]),...(draft.drawPaths?.length?[{id:'drawing',kind:'drawing',points:draft.drawPaths}]:[])],duration:5}];
-    if(draft.mediaKind==='photo') {
-      const photo=await compressPhoto(draft.file, {enabled:draft.cropMode,zoom:draft.cropZoom,x:draft.cropX,y:draft.cropY});
-      return [{kind:'photo',file:photo,audioFile:draft.audioFile||null,caption:draft.caption,overlays:[...(draft.overlays||[]),...(draft.drawPaths?.length?[{id:'drawing',kind:'drawing',points:draft.drawPaths}]:[])],duration:5}];
+    const overlays=[...(draft.overlays||[]),...(draft.drawPaths?.length?[{id:'drawing',kind:'drawing',points:draft.drawPaths}]:[])];
+    if(draft.mediaKind==='text') return [{kind:'text',text_content:draft.text,caption:draft.caption,background_color:draft.background,font_style:draft.font,overlays,duration:5}];
+    const mediaFiles=(draft.batchFiles||[]).filter(f=>f.type.startsWith('image/')||f.type.startsWith('video/'));
+    const sources=mediaFiles.length?mediaFiles:[draft.file];
+    const items=[];
+    for(const source of sources){
+      if(source.type.startsWith('image/')){
+        const photo=await compressPhoto(source,{enabled:source===draft.file&&draft.cropMode,zoom:draft.cropZoom,x:draft.cropX,y:draft.cropY});
+        items.push({kind:'photo',file:photo,caption:draft.caption,overlays,duration:5});
+      } else {
+        const parts=await getVideoParts(source);
+        items.push(...parts.map(p=>({kind:'video',file:p.file,poster:p.poster,caption:draft.caption,overlays,duration:Math.max(1,Math.min(60,Math.round(p.duration)))})));
+      }
     }
-    const parts=await getVideoParts(draft.file);
-    return parts.map(p=>({kind:'video',file:p.file,poster:p.poster,caption:draft.caption,overlays:[...(draft.overlays||[]),...(draft.drawPaths?.length?[{id:'drawing',kind:'drawing',points:draft.drawPaths}]:[])],duration:Math.max(1,Math.min(60,Math.round(p.duration)))}));
+    const audio=draft.audioFile||(draft.batchFiles||[]).find(f=>f.type.startsWith('audio/'));
+    if(audio&&items.length) (items.find(x=>x.kind==='photo')||items[0]).audioFile=audio;
+    return items;
   };
 
   const publish = async draft => {
@@ -634,12 +647,12 @@ export default function Memos({ user, active = true }) {
           <div className="flex flex-1 flex-col items-center justify-center gap-4 bg-gradient-to-br from-[#17102c] to-black"><Camera size={44} className="text-purple-200"/><p className="text-sm text-purple-100/65">Camera preview</p><button onClick={openCamera} className="rounded-full bg-purple-600 px-5 py-3 text-sm font-semibold">Open camera</button></div>}
         <div className="absolute left-4 right-4 top-[max(env(safe-area-inset-top),1rem)] flex justify-between"><button onClick={()=>setCameraFacing(x=>x==='environment'?'user':'environment')} className="rounded-full bg-black/45 p-3"><RotateCw/></button><button onClick={async()=>{try{const track=streamRef.current?.getVideoTracks()[0];await track?.applyConstraints({advanced:[{torch:!flash}]});setFlash(!flash);}catch{setError('Flash is not supported by this camera.');}}} className="rounded-full bg-black/45 p-3"><Flashlight/></button></div>
         <div className="absolute bottom-[max(env(safe-area-inset-bottom),1.25rem)] left-0 right-0 flex items-center justify-around">
-          <label className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/20"><ImageIcon/><input type="file" accept="image/*,video/*" multiple className="hidden" onChange={chooseGallery}/></label>
+          <label className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/20"><ImageIcon/><input type="file" accept="image/*,video/*,audio/*" multiple className="hidden" onChange={chooseGallery}/></label>
           <button onPointerDown={()=>{recordingGestureRef.current=false;holdTimerRef.current=window.setTimeout(()=>{recordingGestureRef.current=true;startRecording();},250);}} onPointerUp={()=>{clearTimeout(holdTimerRef.current);if(recorderRef.current?.state==='recording')stopRecording();else if(!recordingGestureRef.current)capturePhoto();}} onPointerCancel={()=>{clearTimeout(holdTimerRef.current);if(recorderRef.current?.state==='recording')stopRecording();}} onPointerLeave={()=>{clearTimeout(holdTimerRef.current);if(recorderRef.current?.state==='recording')stopRecording();}} className={'h-[74px] w-[74px] rounded-full border-[6px] border-white '+(recording?'bg-rose-500':'bg-white/20')}>{recording?<span className="text-xs font-bold">REC</span>:null}</button>
           <button onClick={()=>{setText('');setMediaKind('text');setStep('edit');setScreen('compose');stopCamera();}} className="rounded-xl bg-white/20 px-3 py-3 text-sm font-semibold">Text</button>
         </div>
         {recording&&<p className="absolute bottom-28 left-0 right-0 text-center text-xs font-semibold">Recording · up to 60 seconds</p>}
-        {galleryOpen&&<div className="absolute inset-0 z-40 overflow-y-auto bg-[#0b0715] p-3"><div className="mb-3 flex items-center justify-between"><p className="font-semibold">Choose media</p><button onClick={()=>setGalleryOpen(false)} className="rounded-full bg-white/10 p-2"><X/></button></div><div className="grid grid-cols-3 gap-2">{galleryPreviews.map(item=><button key={item.key} onClick={()=>chooseFile(item.file)} className="relative aspect-square overflow-hidden rounded-xl bg-white/10">{item.file.type.startsWith('video/')?<video src={item.url} muted playsInline preload="metadata" onLoadedMetadata={e=>setGalleryDurations(old=>({...old,[item.key]:e.currentTarget.duration}))} className="h-full w-full object-cover"/>:<img src={item.url} alt="Gallery item" className="h-full w-full object-cover"/>}{item.file.type.startsWith('video/')&&<span className="absolute bottom-1 right-1 rounded bg-black/70 px-1.5 py-0.5 text-[10px]">{galleryDurations[item.key]?Math.floor(galleryDurations[item.key]/60)+':'+String(Math.floor(galleryDurations[item.key]%60)).padStart(2,'0'):'Video'}</span>}</button>)}</div></div>}
+        {galleryOpen&&<div className="absolute inset-0 z-40 overflow-y-auto bg-[#0b0715] p-3"><div className="mb-3 flex items-center justify-between"><div><p className="font-semibold">Choose media</p><p className="text-xs text-purple-100/60">Select photos, videos and audio together.</p></div><button onClick={()=>setGalleryOpen(false)} className="rounded-full bg-white/10 p-2"><X/></button></div><div className="grid grid-cols-3 gap-2">{galleryPreviews.map(item=>{const selected=selectedGalleryKeys.includes(item.key);return <button key={item.key} onClick={()=>setSelectedGalleryKeys(old=>selected?old.filter(k=>k!==item.key):[...old,item.key])} className={'relative aspect-square overflow-hidden rounded-xl border-2 '+(selected?'border-purple-400':'border-transparent')+' bg-white/10'}>{item.file.type.startsWith('video/')?<video src={item.url} muted playsInline preload="metadata" className="h-full w-full object-cover"/>:item.file.type.startsWith('image/')?<img src={item.url} alt="Gallery item" className="h-full w-full object-cover"/>:<div className="flex h-full flex-col items-center justify-center gap-2 p-2 text-center"><span className="text-3xl">♫</span><span className="w-full truncate text-[10px]">{item.file.name}</span></div>}{selected&&<span className="absolute right-1 top-1 rounded-full bg-purple-600 px-2 py-0.5 text-xs">{selectedGalleryKeys.indexOf(item.key)+1}</span>}</button>})}</div><button disabled={!selectedGalleryKeys.some(k=>{const f=galleryPreviews.find(x=>x.key===k)?.file;return f?.type.startsWith('image/')||f?.type.startsWith('video/');})} onClick={()=>{const chosen=galleryPreviews.filter(x=>selectedGalleryKeys.includes(x.key)).map(x=>x.file);const first=chosen.find(f=>f.type.startsWith('image/')||f.type.startsWith('video/'));if(first)chooseFile(first,chosen);}} className="sticky bottom-0 mt-4 w-full rounded-xl bg-purple-600 py-3 font-semibold disabled:opacity-40">Use {selectedGalleryKeys.length} selected items</button></div>}
       </div>}
       {step==='edit'&&<div className="mx-auto max-w-sm">
         <div className="relative aspect-[9/16] max-h-[58vh] overflow-hidden rounded-3xl border border-white/10 bg-black" onPointerMove={e=>{if(drawingRef.current){const r=e.currentTarget.getBoundingClientRect();const point={x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height,color:penColor};drawPathsRef.current.push(point);}}} onPointerUp={()=>{drawingRef.current=false;setDrawPaths([...drawPathsRef.current]);}}>
@@ -676,7 +689,7 @@ export default function Memos({ user, active = true }) {
         <button onClick={()=>setAudienceOpen(x=>!x)} className="mt-4 flex w-full items-center justify-between rounded-xl bg-white/5 p-4 text-left"><span>{audience==='contacts'?'My contacts':audience==='except'?'My contacts except…':'Only share with…'}</span><Users size={18}/></button>
         {audienceOpen&&<div className="mt-2 space-y-2">{[['contacts','My contacts'],['except','My contacts except…'],['only','Only share with…']].map(([v,label])=><button key={v} onClick={()=>{saveAudience(v);setAudienceOpen(false);}} className="flex w-full justify-between rounded-lg p-3 text-sm hover:bg-white/10">{label}{audience===v&&<Check size={16}/>}</button>)}</div>}
         {audience!=='contacts'&&<div className="mt-3 max-h-56 space-y-2 overflow-y-auto">{contacts.map(p=><label key={p.id} className="flex items-center gap-3 rounded-xl p-2"><Avatar profile={p} size="h-9 w-9"/><span className="min-w-0 flex-1 truncate text-sm">{displayName(p)}</span><input type="checkbox" checked={audienceIds.includes(p.id)} onChange={e=>setAudienceIds(old=>e.target.checked?[...old,p.id]:old.filter(id=>id!==p.id))}/></label>)}{contacts.length===0&&<p className="text-xs text-purple-100/50">No people you follow are available to select yet.</p>}</div>}
-        <div className="mt-6 flex items-center justify-between"><button onClick={()=>setStep('edit')} className="rounded-xl bg-white/10 px-4 py-3">Back</button><button onClick={()=>publish({file,mediaKind,text,caption,background,font,overlays,drawPaths,audience,audienceIds,cropMode,cropZoom,cropX,cropY})} disabled={uploading} aria-label="Publish Memo" data-testid="publish-memo" className="flex h-14 w-14 items-center justify-center rounded-full bg-emerald-500 text-white disabled:opacity-50">{uploading?<LoaderCircle className="animate-spin"/>:<Send size={23}/>}</button></div>
+        <div className="mt-6 flex items-center justify-between"><button onClick={()=>setStep('edit')} className="rounded-xl bg-white/10 px-4 py-3">Back</button><button onClick={()=>publish({file,mediaKind,text,caption,background,font,overlays,drawPaths,audience,audienceIds,cropMode,cropZoom,cropX,cropY,audioFile,batchFiles})} disabled={uploading} aria-label="Publish Memo" data-testid="publish-memo" className="flex h-14 w-14 items-center justify-center rounded-full bg-emerald-500 text-white disabled:opacity-50">{uploading?<LoaderCircle className="animate-spin"/>:<Send size={23}/>}</button></div>
         {uploading&&<div className="mt-3 h-2 overflow-hidden rounded-full bg-white/10"><div className="h-full bg-emerald-400 transition-all" style={{width:uploadProgress+'%'}}/></div>}
         {draftError&&<p className="mt-3 text-sm text-rose-200">{draftError}</p>}
       </div>}
