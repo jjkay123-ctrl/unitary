@@ -164,7 +164,7 @@ const ClipVideo = memo(function ClipVideo({
     onTimeUpdate={() => onProgress(reelId)}
     onError={event => onError(reelId, event.currentTarget.error?.code)}
   />
-  {poster&&posterVisible&&<img src={poster} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-cover transition-opacity duration-300 opacity-100" onLoad={e=>{e.currentTarget.dataset.loaded='true'}}/>}
+  {poster&&<img src={poster} alt="" className={'pointer-events-none absolute inset-0 h-full w-full object-cover transition-opacity duration-300 '+(posterVisible?'opacity-100':'opacity-0')} onLoad={e=>{e.currentTarget.dataset.loaded='true'}}/>}
   </>;
 }, (a,b) => a.reelId===b.reelId && a.url===b.url && a.poster===b.poster && a.active===b.active && a.muted===b.muted && a.videoRefs===b.videoRefs);
 
@@ -344,7 +344,7 @@ export default function Reels({ user }) {
         } else video.preload='none';
       }
     }
-  },[activeId,muted,filteredReels]);
+  },[activeId,muted,reels]);
 
   useEffect(()=>{
     if (!activeId) return;
