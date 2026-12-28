@@ -260,11 +260,13 @@ export default function Reels({ user, onComposerChange }) {
       const legacyRows = rows || [];
       let clipRows = [];
       try {
-        const { data: modern, error: modernError } = await supabase.from('clips').select('*,playable_video_url').eq('status','ready').order('created_at',{ascending:false}).limit(60);
+        const { data: modern, error: modernError } = await supabase.from('clips').select('*').eq('status','ready').order('created_at',{ascending:false}).limit(60);
         if (modernError) throw modernError;
         clipRows = (modern || []).map(r => ({...r,is_new_clip:true,media_path:null,poster_path:null,status:'PUBLISHED',published_at:r.created_at,url:r.playable_video_url || r.video_url_high || r.video_url || r.url,poster:r.thumbnail_url}));
       } catch (modernError) {
-        if (modernError?.code !== '42P01' && !String(modernError?.message||'').toLowerCase().includes('does not exist')) console.warn('New Clips table is not ready:',modernError.message);
+        const missingClipsTable = modernError?.code === '42P01' || String(modernError?.message||'').toLowerCase().includes('does not exist');
+        if (!missingClipsTable) throw modernError;
+        console.warn('New Clips table is not ready:',modernError.message);
       }
       const list = [...clipRows, ...legacyRows].sort((a,b)=>{const ownFirst=Number(b.user_id===user.id)-Number(a.user_id===user.id);return ownFirst || new Date(b.published_at||b.created_at)-new Date(a.published_at||a.created_at);});
       if (!list.length) { setReels([]); setLoading(false); return; }
@@ -637,7 +639,8 @@ export default function Reels({ user, onComposerChange }) {
       {(error||notice||downloadLink)&&<div className="absolute left-3 right-3 top-16 z-30 rounded-xl border border-white/15 bg-[#160d27]/95 px-3 py-2 text-xs shadow-xl">{error||notice}{downloadLink&&<a href={downloadLink.url} className="ml-2 inline-flex rounded-lg bg-violet-600 px-3 py-2 font-semibold text-white" onClick={()=>{setNotice('');setDownloadLink(null);}}>{'Download now'}</a>}<button onClick={()=>{setError('');setNotice('');setDownloadLink(null);}} className="float-right ml-2">×</button></div>}
       <div ref={scrollRef} onTouchStart={e=>{if(scrollRef.current?.scrollTop===0)touchStartY.current=e.touches?.[0]?.clientY||0;}} onTouchEnd={e=>{const start=touchStartY.current;touchStartY.current=0;const end=e.changedTouches?.[0]?.clientY||0;if(start&&end-start>80&&scrollRef.current?.scrollTop===0)loadReels();}} className="h-full overflow-y-auto snap-y snap-mandatory overscroll-contain" style={{scrollSnapType:'y mandatory',overscrollBehavior:'contain'}}>
         {loading?<div className="flex h-full items-center justify-center gap-2 text-sm text-white/70"><LoaderCircle className="animate-spin"/> Loading Clips…</div>
-        :filteredReels.length===0?<div className="flex h-full flex-col items-center justify-center px-8 text-center"><div className="mb-4 rounded-3xl bg-violet-600/20 p-5"><Clapperboard size={34}/></div><h2 className="text-xl font-bold">{savedOnly?'No saved Clips yet':'Your Clips feed is ready'}</h2><p className="mt-2 text-sm leading-6 text-white/60">{savedOnly?'Save Clips to find them here.':'Be the first to share a short video with your community.'}</p>{!savedOnly&&<button onClick={openClipPicker} className="mt-5 rounded-full bg-violet-600 px-5 py-3 text-sm font-semibold">Create your first Clip</button>}</div>
+        :error?<div role="alert" className="flex h-full flex-col items-center justify-center px-8 text-center text-sm text-rose-200">Clips could not be loaded. Tap Refresh Clips to retry.</div>
+         :filteredReels.length===0?<div className="flex h-full flex-col items-center justify-center px-8 text-center"><div className="mb-4 rounded-3xl bg-violet-600/20 p-5"><Clapperboard size={34}/></div><h2 className="text-xl font-bold">{savedOnly?'No saved Clips yet':'Your Clips feed is ready'}</h2><p className="mt-2 text-sm leading-6 text-white/60">{savedOnly?'Save Clips to find them here.':'Be the first to share a short video with your community.'}</p>{!savedOnly&&<button onClick={openClipPicker} className="mt-5 rounded-full bg-violet-600 px-5 py-3 text-sm font-semibold">Create your first Clip</button>}</div>
         :filteredReels.map(reel=><article key={reel.id} className="relative h-full min-h-full flex-none snap-start snap-always overflow-hidden bg-black" style={{height:'100%',scrollSnapAlign:'start',scrollSnapStop:'always',position:'relative'}} data-reel-id={reel.id}>
           <ClipVideo
             key={reel.id}
