@@ -50,11 +50,11 @@ async function getSharedFFmpeg(){
 }
 
 async function inspectClipFile(file){
- const {Input,ALL_FORMATS,BlobSource}=await import('mediabunny');
+ const {Input,ALL_FORMATS,BlobSource,canEncodeVideo,canEncodeAudio}=await import('mediabunny');
  const inputMedia=new Input({formats:ALL_FORMATS,source:new BlobSource(file)});
  const videoTrack=await inputMedia.getPrimaryVideoTrack();if(!videoTrack)throw new Error('No video track was found.');
  const audioTrack=await inputMedia.getPrimaryAudioTrack();
- const [videoCodec,audioCodec,duration,videoDecodable]=await Promise.all([videoTrack.getCodec(),audioTrack?audioTrack.getCodec():Promise.resolve(null),inputMedia.computeDuration(),videoTrack.canDecode()]);
+ const [videoCodec,audioCodec,duration,videoDecodable,videoEncodable,audioEncodable]=await Promise.all([videoTrack.getCodec(),audioTrack?audioTrack.getCodec():Promise.resolve(null),inputMedia.computeDuration(),videoTrack.canDecode(),canEncodeVideo('avc'),audioTrack?canEncodeAudio('aac'):Promise.resolve(true)]);
  const probe=document.createElement('video'),url=URL.createObjectURL(file);
  const browserCodecSupport=!!probe.canPlayType('video/mp4; codecs="avc1.42E01E, mp4a.40.2"');
  let browserPlayable=false;
@@ -63,7 +63,7 @@ async function inspectClipFile(file){
  finally{probe.pause();probe.removeAttribute('src');probe.load();URL.revokeObjectURL(url);}
  const isMp4=file.type==='video/mp4'||/\.mp4$/i.test(file.name);
  const direct=videoCodec==='avc'&&(!audioTrack||audioCodec==='aac')&&browserCodecSupport&&browserPlayable&&isMp4;
- return {direct,duration:Number(duration)||0,videoCodec:videoCodec||'unknown',audioCodec:audioCodec||'none',browserPlayable,browserCodecSupport,webCodecsCanDecode:videoDecodable};
+ return {direct,duration:Number(duration)||0,videoCodec:videoCodec||'unknown',audioCodec:audioCodec||'none',browserPlayable,browserCodecSupport,webCodecsReady:videoDecodable&&videoEncodable&&audioEncodable};
 }
 async function createPosterFromBlob(blob,at=.5){
  const url=URL.createObjectURL(blob),v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='auto';v.src=url;
@@ -75,8 +75,8 @@ export default function ReelComposer({user,onClose,onPublished,initialFile=null}
  const [step,S]=useState(initialFile?'edit':'select'),[file,F]=useState(initialFile),[gallery,G]=useState([]),[duration,D]=useState(0),[mediaTab,MT]=useState('REEL'),[cameraOpen,CA]=useState(false),[cameraError,CE]=useState(''),[caption,C]=useState(''),[start,A]=useState(0),[end,E]=useState(0),[muted,M]=useState(true),[playing,P]=useState(true),[music,U]=useState(''),[musicSearch,MS]=useState(''),[location,L]=useState(''),[tagged,T]=useState([]),[query,Q]=useState(''),[users,US]=useState([]),[overlays,O]=useState([]),[draft,DR]=useState(''),[color,CO]=useState('#ffffff'),[size,SI]=useState(28),[panel,PN]=useState(''),[cover,CV]=useState(null),[coverTime,CT]=useState(.5),[busy,B]=useState(false),[stage,ST]=useState(''),[progress,PR]=useState(0),[error,ER]=useState(''),[videoReadiness,VR]=useState(initialFile?'checking':''),[converterDownload,CD]=useState('');
  const clipInfoRef=useRef(null),input=useRef(null),video=useRef(null),coverVideo=useRef(null),cameraVideo=useRef(null),cameraStream=useRef(null),preview=useMemo(()=>file?URL.createObjectURL(file):'', [file]),coverURL=useRef('');
  const galleryItems=useMemo(()=>gallery.map(f=>({file:f,url:URL.createObjectURL(f)})),[gallery]);
- useEffect(()=>{if(!initialFile)return;let active=true;inspectClipFile(initialFile).then(info=>{if(!active)return;clipInfoRef.current=info;D(info.duration);A(0);E(info.duration);VR(info.direct?'direct':'convert');}).catch(e=>{console.warn('[Clips:initial probe]',e);if(active){D(0);A(0);E(0);VR('convert');clipInfoRef.current={direct:false,webCodecsCanDecode:false};}});return()=>{active=false;}},[initialFile]);
- useEffect(()=>{if(videoReadiness!=='convert'||clipInfoRef.current?.webCodecsCanDecode)return;let active=true;ffmpegDownloadHandler=({loaded,total})=>{if(active)CD((loaded/1048576).toFixed(1)+' MB'+(total?' / '+(total/1048576).toFixed(1)+' MB':''));};let idleId=null,timerId=null;const preload=()=>{if(!active)return;getSharedFFmpeg().then(()=>{if(active)CD('Converter cached');}).catch(error=>{console.info('[Clips:FFmpeg] Background fallback preload unavailable; it will retry only if needed.',error);if(active)CD('');});};if('requestIdleCallback' in window)idleId=window.requestIdleCallback(preload,{timeout:6000});else timerId=setTimeout(preload,2500);return()=>{active=false;ffmpegDownloadHandler=null;if(idleId!==null&&'cancelIdleCallback' in window)window.cancelIdleCallback(idleId);if(timerId!==null)clearTimeout(timerId);};},[videoReadiness]);
+ useEffect(()=>{if(!initialFile)return;let active=true;inspectClipFile(initialFile).then(info=>{if(!active)return;clipInfoRef.current=info;D(info.duration);A(0);E(info.duration);VR(info.direct?'direct':'convert');}).catch(e=>{console.warn('[Clips:initial probe]',e);if(active){D(0);A(0);E(0);VR('convert');clipInfoRef.current={direct:false,webCodecsReady:false};}});return()=>{active=false;}},[initialFile]);
+ useEffect(()=>{if(videoReadiness!=='convert'||clipInfoRef.current?.webCodecsReady)return;let active=true;ffmpegDownloadHandler=({loaded,total})=>{if(active)CD((loaded/1048576).toFixed(1)+' MB'+(total?' / '+(total/1048576).toFixed(1)+' MB':''));};let idleId=null,timerId=null;const preload=()=>{if(!active)return;getSharedFFmpeg().then(()=>{if(active)CD('Converter cached');}).catch(error=>{console.info('[Clips:FFmpeg] Background fallback preload unavailable; it will retry only if needed.',error);if(active)CD('');});};if('requestIdleCallback' in window)idleId=window.requestIdleCallback(preload,{timeout:6000});else timerId=setTimeout(preload,2500);return()=>{active=false;ffmpegDownloadHandler=null;if(idleId!==null&&'cancelIdleCallback' in window)window.cancelIdleCallback(idleId);if(timerId!==null)clearTimeout(timerId);};},[videoReadiness]);
  useEffect(()=>()=>galleryItems.forEach(x=>URL.revokeObjectURL(x.url)),[galleryItems]);
  useEffect(()=>()=>{if(preview)URL.revokeObjectURL(preview);if(coverURL.current)URL.revokeObjectURL(coverURL.current)},[preview]);
  useEffect(()=>{if(!cameraOpen)return;let live=true;const media=navigator.mediaDevices;if(!media?.getUserMedia){CE('Camera is not supported in this browser. Choose a video from your files instead.');return()=>{live=false;};}media.getUserMedia({video:{facingMode:'environment'},audio:false}).then(stream=>{if(!live){stream.getTracks().forEach(t=>t.stop());return;}cameraStream.current=stream;if(cameraVideo.current){cameraVideo.current.onloadedmetadata=()=>cameraVideo.current?.play().catch(()=>{});cameraVideo.current.srcObject=stream;}}).catch(e=>{CE(e?.name==='NotAllowedError'?'Camera permission was denied. You can choose a video from your files instead.':'Camera could not start. Choose a video from your files instead.');});return()=>{live=false;cameraStream.current?.getTracks().forEach(t=>t.stop());cameraStream.current=null;if(cameraVideo.current)cameraVideo.current.srcObject=null;}},[cameraOpen]);
@@ -184,7 +184,7 @@ export default function ReelComposer({user,onClose,onPublished,initialFile=null}
    const elapsed=performance.now()-started;console.info('[Clips:DIRECT] Original H.264/AAC file selected for direct upload',{size:file.size,duration,elapsedMs:elapsed});
    return {high:file,low:file,duration:Math.max(.1,trimEnd-trimStart),trimStart:0,trimEnd:duration||trimEnd,path:'DIRECT',elapsed};
   }
-  if(info.webCodecsCanDecode){
+  if(info.webCodecsReady){
    try{
     ST('WebCodecs · Preparing H.264/AAC');PR(1);
     const {Input,ALL_FORMATS,BlobSource,Output,BufferTarget,Mp4OutputFormat,Conversion}=await import('mediabunny');
