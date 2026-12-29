@@ -5,6 +5,7 @@ import {
   Users, Bookmark, Menu, Camera, LoaderCircle, Sun, Moon
 } from 'lucide-react';
 import { supabase, supabaseConfigured } from './supabaseClient.js';
+import UltronCompanion from './UltronCompanion.jsx';
 const HomeFeed = lazy(() => import('./HomeFeed.jsx'));
 const Reels = lazy(() => import('./Reels.jsx'));
 const Memos = lazy(() => import('./Memos.jsx'));
@@ -267,9 +268,11 @@ export default function App() {
 
             {activeTab === 'reels' && <Suspense fallback={<ComponentLoading />}><Reels user={user} onComposerChange={setClipComposerOpen} /></Suspense>}
             <Suspense fallback={null}><Memos user={user} active={activeTab === 'memos'} /></Suspense>
+            {activeTab === 'assistant' && <UltronCompanion onBack={() => setActiveTab('profile')} />}
             {activeTab === 'search' && <EmptyPanel icon={Compass} title="Discover" description="Find people and explore posts from the Unitary community. Discovery will appear here when the people and posts data are connected." />}
             {activeTab === 'profile' && (
               <div className="space-y-5">
+                <button type="button" onClick={() => setActiveTab('assistant')} className="flex w-full items-center gap-4 rounded-3xl border border-purple-300/20 bg-purple-500/10 p-5 text-left transition hover:bg-purple-500/15"><span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-purple-400/15 text-purple-100"><Sparkles size={24}/></span><span className="min-w-0 flex-1"><span className="block font-semibold text-white">Open Ultron companion</span><span className="mt-1 block text-xs leading-5 text-purple-100/65">Set up the optional voice assistant for Android or desktop.</span></span><span className="text-purple-200">→</span></button>
                 <div className="rounded-3xl border border-white/10 bg-[#10091f]/75 p-6 backdrop-blur-xl">
                   <div className="flex items-center gap-4">
                     <div className="relative h-20 w-20 shrink-0"><div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-full border-2 border-purple-300/50 bg-purple-500/20 text-3xl font-bold">{profileAvatar ? <img src={profileAvatar} alt="Profile" className="h-full w-full object-cover"/> : displayName.slice(0, 1).toUpperCase()}</div><input ref={avatarInput} type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="hidden" onChange={event => uploadProfilePicture(event.target.files?.[0])}/><button type="button" aria-label="Upload profile picture" title="Upload profile picture" disabled={avatarBusy} onClick={() => avatarInput.current?.click()} className="absolute -bottom-1 -right-1 flex h-8 w-8 items-center justify-center rounded-full border-2 border-[#10091f] bg-violet-600 text-white disabled:opacity-50">{avatarBusy ? <LoaderCircle size={15} className="animate-spin"/> : <Camera size={15}/>}</button></div>
