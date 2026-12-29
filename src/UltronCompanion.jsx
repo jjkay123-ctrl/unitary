@@ -2,7 +2,7 @@ import { ArrowLeft, Bot, ExternalLink, Smartphone, Monitor, Github, ShieldCheck 
 
 const links = {
   repo: 'https://github.com/jjkay123-ctrl/OpenUltron',
-  android: 'https://github.com/jjkay123-ctrl/OpenUltron/releases',
+  android: 'https://github.com/codeWithNitish01/OpenUltron/releases/tag/android-v1.0.11-test',
   pc: 'https://github.com/jjkay123-ctrl/OpenUltron/blob/main/docs/getting-started/voice-assistant.md',
   phone: 'https://github.com/jjkay123-ctrl/OpenUltron/blob/main/docs/getting-started/android.md',
 };
